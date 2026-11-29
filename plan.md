@@ -5,9 +5,10 @@ apps, so annotation handling doesn't drift apart the way the two C wrappers arou
 opentile-go did (WSILabs/opentile-go#120). Tracked in
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1).
 
-**Status (2026-11-29):** planning. A draft model exists ([model.md](model.md)). The corpus
-layout is described but has no files yet ([corpus/](corpus/README.md)). The spike hasn't
-run, and there's no library repo.
+**Status (2026-11-29):** planning. The model is at draft 1, with its open questions settled
+([model.md](model.md)). The corpus has its layout, slides and two samples, and more samples
+are being made ([corpus/](corpus/README.md)). The earlier attempts are summarized in
+[prior-art/](prior-art/README.md). The spike hasn't run, and there's no library repo.
 
 ## Decisions so far
 
@@ -39,7 +40,7 @@ Expected in the next few months:
 ### 1. Canonical model spec: [model.md](model.md)
 
 - [x] First draft from what openscope-qt reads and writes today.
-- [ ] Review the open questions in model.md and settle them.
+- [x] Settle the open questions in model.md (draft 1, 2026-11-29).
 - [ ] A JSON Schema for the document (`annotations/schema/`), checked against the corpus.
 - [ ] Per-format gap tables: [formats.md](formats.md).
 - [ ] Tag v1 of the spec.

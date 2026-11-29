@@ -83,8 +83,8 @@ input.
 - JSON object key order doesn't matter.
 - Coordinates match within 1e-6 px for formats stored in pixels, and within 1e-3 px for
   ones converted from physical units (NDPA).
-- A ring matches whether or not its last position repeats the first. **Open:** settle
-  this with ring closure in the model.
+- Rings are compared closed: readers close open rings ([model.md](../model.md#geometry)),
+  so a ring matches whether or not the file repeated its first position.
 - Numbers compare as numbers (`2` equals `2.0`).
 
 ## Runner contract

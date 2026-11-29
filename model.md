@@ -1,11 +1,10 @@
 # Canonical annotation model (draft)
 
-**Status:** draft 0, 2026-11-29. Not versioned yet. It's written from what openscope-qt
-reads and writes today: QuPath's GeoJSON conventions plus wsi-viewer's layer documents.
-Every app should be able to read and write it without loss. Points still to settle are
-marked **Open** and collected at the end.
-
-Plan and context: [plan.md](plan.md).
+**Status:** draft 1, 2026-11-29. The questions left open in draft 0 are settled; see
+[Decisions](#decisions). It's written from what openscope-qt reads and writes today:
+QuPath's GeoJSON conventions plus wsi-viewer's layer documents. Every app should be able
+to read and write it without loss. It becomes spec 1.0 once the corpus has expected JSON
+for it ([plan.md](plan.md), step 1).
 
 ## Coordinates
 
@@ -14,7 +13,9 @@ Plan and context: [plan.md](plan.md).
 - No physical units in the model. Formats that store microns or nanometers (Aperio
   measurements, NDPA's nm from the slide center) are converted by their reader and writer
   using the slide's geometry (see [Slide geometry](#slide-geometry)).
-- Only 2D. Readers ignore a third coordinate. **Open:** keep z and focal plane as a property?
+- Only 2D. Readers ignore a third coordinate. A format's focal plane or z (Aperio's
+  `ImageFocus`, NDPA's `z`) is kept as a property under the format's own name; it has no
+  canonical meaning in 1.0.
 
 ## Document
 
@@ -22,7 +23,8 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
 
 ```json
 {
-  "version": "1.0",
+  "wsiAnnotations": { "version": "1.0" },
+  "slide": { "width": 51200, "height": 38144, "mppX": 0.4561, "mppY": 0.4561 },
   "classes": [
     { "name": "Tumor", "color": "#c83232" },
     { "name": "Stroma", "color": "#96c864", "visible": false }
@@ -45,7 +47,8 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
 
 | Key | Type | Meaning |
 |-----|------|---------|
-| `version` | string | Spec version, `"major.minor"`. **Open:** the key's name and form (openscope-qt doesn't write one yet). See [Versioning](#versioning). |
+| `wsiAnnotations` | object | `{ "version": "major.minor" }`: the spec version the file follows. Writers may add `"writer": { "name", "version" }`. See [Versioning](#versioning). |
+| `slide` | object | Optional: the slide's geometry, so formats in physical units convert without the slide at hand. See [Slide geometry](#slide-geometry). |
 | `classes` | array | The document's class list, in display order. Optional. |
 | `layers` | array | The layers, in drawing order (the first is drawn first, at the bottom). Required, and may be empty. |
 | anything else | any | Kept as-is (for example openscope-qt's `openscope` block in autosave files). |
@@ -76,6 +79,7 @@ taking the color from the feature's `classification.color`.
 | `locked` | bool | `false` | Its features can't be edited or deleted. Written only when `true` (wsi-viewer has no lock). |
 | `type` | string | `"canvas"` | wsi-viewer's renderer hint. Kept as-is. |
 | `features` | FeatureCollection, or a bare array of features | | The features, in drawing order. Writers write a FeatureCollection. |
+| anything else | any | | Kept as-is. |
 
 ## Features
 
@@ -98,11 +102,13 @@ than WGS 84):
 
 ### id
 
-- A string. Readers turn numeric ids into strings (`'g'`, 17 digits).
+- A string, **unique within the document** (across all layers). Readers turn numeric ids
+  into strings (`'g'`, 17 digits).
 - openscope-qt generates `<tool>_<epoch ms>` (wsi-viewer style), for example
   `polygon_1764400000123`.
-- **Open:** must ids be unique within a document? What do readers do with duplicates or
-  missing ids (generate one, or keep it missing)?
+- **Missing id:** readers generate one in the same style.
+- **Duplicate id:** readers keep the first feature with it, give each later one a new id,
+  and report the change.
 
 ### Geometry
 
@@ -116,14 +122,12 @@ than WGS 84):
 - `GeometryCollection` isn't supported. Readers skip such features and report it.
 - A feature without valid geometry is skipped with a warning. The rest of the file still
   loads.
-- **Open:** ring closure. GeoJSON requires the last position to repeat the first. Draft
-  rule: readers accept closed or open rings; writers write closed rings. openscope-qt's
-  rectangles, squares, circles and ellipses are closed; check its other tools and its
-  operation results.
-- **Open:** winding order. RFC 7946's counterclockwise rule assumes y up. Draft rule:
-  readers must not depend on winding; writers don't promise one.
+- **Ring closure:** writers write closed rings (the last position repeats the first), as
+  GeoJSON requires. Readers accept open rings too, and close them.
+- **Winding order:** readers must not depend on it, and writers don't promise one.
+  (RFC 7946's counterclockwise rule assumes y up, which pixel coordinates aren't.)
 - Self-intersecting polygons are allowed in the file. Operations may repair them, but I/O
-  never changes geometry.
+  never changes geometry (beyond closing open rings).
 
 ### Properties
 
@@ -134,7 +138,7 @@ writers write it back.** These are the ones with a defined meaning:
 |----------|------|------|---------|
 | `name` | string | QuPath | Display name. |
 | `classification` | `{name, color}` | QuPath | The feature's class. `color` is `[r, g, b]`. |
-| `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. wsi-viewer reads the same key as a CSS color string. **Open:** which form to write. |
+| `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. |
 | `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |
 | `isLocked` | bool | QuPath | The feature can't be edited or deleted. |
 | `objectType` | string | QuPath | `"annotation"` or `"detection"`. Plain GeoJSON writers add `"annotation"` when it's missing, so QuPath imports the file. |
@@ -149,10 +153,15 @@ writers write it back.** These are the ones with a defined meaning:
 Display color is resolved in this order: the feature's `color`, then its
 `classification.color`, then its layer's `color`.
 
-**Colors on input.** Readers accept `[r, g, b]` (extra values ignored), `"#rrggbb"`, and
-QuPath's older packed ARGB integer, wherever a color appears. Writers write `[r, g, b]` in
-feature properties (QuPath's form) and `"#rrggbb"` for layers and classes (wsi-viewer's
-form).
+**Colors.** Readers accept `[r, g, b]` (extra values ignored), `"#rrggbb"`, and QuPath's
+older packed ARGB integer, wherever a color appears. Writers write `[r, g, b]` in feature
+properties (QuPath's form, the most common in files) and `"#rrggbb"` for layers and
+classes (wsi-viewer's form). wsi-viewer reads a feature's `color` only as a CSS string
+today, so it has to learn to read arrays (see [Gaps](#gaps-in-todays-apps)).
+
+**Sizes.** Stroke widths, marker sizes and arrowhead sizes are screen pixels: they look
+the same at every zoom. A level-0 option, for figures and export at a fixed scale, may
+come in a later minor version.
 
 ### Shape hints
 
@@ -168,18 +177,21 @@ Hints let editors keep a circle a circle while resizing, and let writers use a f
 native ellipse or circle where it has one (Aperio, NDPA). An app that edits the geometry
 into something else drops the hint.
 
-Readers check a hint against the geometry and ignore one that doesn't fit. These are
-openscope-qt's checks (`SelectEditor::shapeOf`); the shape needs a single polygon with one
-closed ring of n positions, the last repeating the first:
+Readers check a hint against the geometry and ignore one that doesn't fit. The shape
+needs a single polygon with one closed ring of n positions, the last repeating the first.
+Tolerances are relative to the bounding box's larger side.
 
 | Hint | Holds when |
 |------|------------|
-| `shape: "ellipse"` | n = 129, and positions 0 and 32 are the east and south points of the bounding box (still axis-aligned), within 1e-6 of the box size. |
-| `radius` | n = 129 (or 33, from before circles had 128 segments). |
-| `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6 of the box size. |
+| `shape: "ellipse"` | n = 129, and positions 0 and 32 are the east and south points of the bounding box (still axis-aligned), within 1e-6. |
+| `radius` | n = 129 (or 33, from before circles had 128 segments), and every position is the same distance from the bounding box's center, within 1e-6: the ring is still round. |
+| `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6. |
 
-A 5-position axis-aligned ring without the hint is a rectangle. **Open:** whether the
-`radius` check should also test that the ring is round.
+A 5-position axis-aligned ring without the hint is a rectangle.
+
+Rotated rectangles and ellipses (an earlier attempt had them, see
+[prior-art/](prior-art/README.md)) aren't in 1.0: they're stored as plain polygons with no
+hint. An `angle` hint may come in a later minor version.
 
 ## Other inputs
 
@@ -193,46 +205,59 @@ Readers also accept these, and put them in a single layer named after the file:
 
 Some formats need the slide's dimensions to convert coordinates: NDPA stores nm from the
 slide center, and Aperio stores microns in its measurements. Their readers and writers
-take a small struct, which opentile-go can fill in without the library depending on it:
+take the slide's geometry, which opentile-go can fill in without the library depending on
+it, and a document can carry it in an optional `slide` block:
 
-- level-0 width and height in px;
-- µm per px in x and y;
-- for Hamamatsu, the X/Y offset of the image center from the slide center, in nm.
+| Key | Type | Meaning |
+|-----|------|---------|
+| `width`, `height` | number | Level-0 size in px. |
+| `mppX`, `mppY` | number | µm per level-0 px. |
+| `offsetXnm`, `offsetYnm` | number | Hamamatsu only: the image center's offset from the slide center, in nm (NDPI tags 65422 and 65423). |
 
-**Open:** should a document be able to carry this (an optional `slide` block), so a file
-converts without the slide at hand?
+- Writers fill in what they know, and leave out what they don't.
+- When a converter has both the slide and the block, **the slide wins**, and a mismatch is
+  reported (the annotations may belong to another scan).
+- A conversion that needs a value that's in neither fails and says which value is
+  missing, rather than guessing.
 
 ## Versioning
 
-Draft rules:
-
-- `version` is `"major.minor"`. A minor version only adds optional keys or values.
-- A reader handles every minor version of its major version. It keeps keys it doesn't know
-  (properties, and document and layer keys), so a newer minor version survives a round
-  trip through an older reader.
+- `wsiAnnotations.version` is `"major.minor"`. A minor version only adds optional keys or
+  values.
+- A reader handles every minor version of its major version. It keeps keys it doesn't
+  know (properties, and document and layer keys), so a newer minor version survives a
+  round trip through an older reader.
 - A reader given a newer major version reports it and either stops or reads best effort
   (the app chooses). It never writes that version back.
-- A file without `version` is read as 1.0.
+- A file without `wsiAnnotations` is read as 1.0. That covers today's wsi-viewer and
+  openscope-qt files, and plain GeoJSON.
 
-## Gaps in today's openscope-qt
+## Gaps in today's apps
 
-Things the draft asks for that openscope-qt doesn't do yet:
+**openscope-qt:**
 
 - It keeps unknown feature properties, but not unknown document or layer keys.
-- It writes no `version`.
+- It writes no `wsiAnnotations` block and no `slide` block.
+- Its `radius` check doesn't test roundness yet.
+- It doesn't re-id duplicate feature ids on read.
 
-## Open questions
+**wsi-viewer:**
 
-Gathered from above:
+- It reads a feature's `color` only as a CSS string; it has to accept `[r, g, b]` too.
 
-1. The `version` key's name and form.
-2. id uniqueness, and duplicates or missing ids on read.
-3. Ring closure on write.
-4. Winding order.
-5. Whether the `radius` check should test roundness.
-6. An optional `slide` block in the document.
-7. z and focal plane.
-8. The form of a feature's `color` on write: `[r, g, b]` for QuPath, or a string for
-   wsi-viewer.
-9. Whether stroke width and marker sizes should stay in screen px (as openscope-qt and
-   wsi-viewer use them) or have a level-0 option for print and export.
+## Decisions
+
+The questions left open in draft 0, settled on 2026-11-29:
+
+| Question | Decision |
+|----------|----------|
+| Version key | A namespaced `wsiAnnotations: { version }` object, which can't collide with another app's top-level `version` and has room for the writer's name. |
+| Feature ids | Unique within the document. Readers generate missing ones, and keep the first of duplicates, re-id the rest and report it. |
+| Ring closure | Writers close rings; readers accept open ones and close them. |
+| Winding order | Readers don't depend on it; writers don't promise one. |
+| `radius` check | Also tests that the ring is round. |
+| Slide geometry | An optional `slide` block. The slide itself wins when both are present. |
+| z and focal plane | Not in 1.0; kept as format-named properties. |
+| Feature `color` | Written as `[r, g, b]` (QuPath's form). wsi-viewer learns to read arrays. |
+| Size units | Screen px in 1.0; a level-0 option may come later. |
+| Rotated shapes | Not in 1.0; plain polygons. An `angle` hint may come later. |
