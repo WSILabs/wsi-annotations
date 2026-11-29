@@ -1,0 +1,112 @@
+# Annotation conformance corpus (layout draft)
+
+Test files that every implementation of the [canonical model](../model.md) runs in CI:
+the shared library and each of its bindings, and any app that keeps its own reader or
+writer. Its job is to catch drift between implementations, so it comes before the
+library ([plan](../plan.md), step 2).
+
+So far there's one file, `formats/ndpa/CMU-1.ndp-view-shapes.ndpa`: one of each NDP.view
+shape type on CMU-1.ndpi. It has no expected JSON yet.
+
+## Layout
+
+```
+corpus/
+  slides.json             the slides annotations are made on: URL, checksum, license
+  slides/                 the slides themselves, fetched, never committed (README inside)
+  canonical/              documents in the canonical model
+    <case>.json
+  formats/                files in other formats, with what they should read as
+    <format>/
+      <slide>.<case>.<ext>             the file (e.g. .geojson, .xml, .ndpa)
+      <slide>.<case>.expected.json     the canonical document it reads as
+      <slide>.<case>.drops.json        what writing expected.json back to this format drops
+  geometry/               operation fixtures
+    <operation>/
+      <case>.json              input, parameters and expected results
+  tools/
+    fetch_slides.py       downloads slides.json into slides/ and checks them
+  SOURCES.md              where each file came from and under what license
+```
+
+`<slide>` is the slide's file name without its extension (`CMU-1-Small-Region`), so a
+reader that needs slide geometry (NDPA) finds the slide in `slides.json`, and tests can
+run without it from a `<slide>.slide.json` holding just the geometry.
+
+`<format>` is one of `geojson`, `qupath`, `wsi-viewer`, `aperio`, `ndpa`, `ventana`, and
+later `asap`, `halo`, `histomicstk`, `sedeen`, `dicom-ann`, `coco`.
+
+## Tests
+
+**Canonical documents.** Each `canonical/<case>.json` is read and written back, and must
+come out equal (see [Comparing documents](#comparing-documents)). The cases cover:
+
+- every geometry type, including holes and multi-part shapes;
+- classes (listed, hidden, and named by features but not listed);
+- several layers, with every layer key, including `locked`;
+- every property in the model, plus unknown properties of every JSON type, which must
+  survive;
+- shape hints that hold, and ones that don't (which readers must ignore);
+- edge cases: empty layers, a class list with no features, fractional and negative
+  coordinates, open and closed rings, numeric ids.
+
+**Format reading.** Each format file reads as its `expected.json`.
+
+**Format writing.** Writing `expected.json` to the format, then reading it back, gives
+`expected.json` minus what the format can't hold. The writer's report of what it dropped
+must match `drops.json`. Real-world files aren't required to come back byte for byte.
+
+**Bad input.** Files under `formats/<format>/bad/` must load what's valid and report the
+rest, without crashing: features with no or broken geometry, unsupported types such as
+`GeometryCollection`, truncated XML.
+
+**Geometry.** Each fixture gives an input, an operation with parameters, and expected
+results, as measurements rather than exact coordinates (implementations may differ in
+vertex placement):
+
+```json
+{
+  "operation": "union",
+  "input": [ { "type": "Polygon", "coordinates": [ ... ] }, ... ],
+  "params": {},
+  "expect": { "area": 12345.0, "polygons": 1, "holes": 1, "tolerance": 1e-6 }
+}
+```
+
+`tolerance` is relative to the expected area. Offsets and simplification may need looser
+tolerances, set per fixture. openscope-qt's operation tests (`tests/test_annotations.cpp`)
+are the first source of cases: holes, multipolygons, touching edges, self-intersecting
+input.
+
+## Comparing documents
+
+- JSON object key order doesn't matter.
+- Coordinates match within 1e-6 px for formats stored in pixels, and within 1e-3 px for
+  ones converted from physical units (NDPA).
+- A ring matches whether or not its last position repeats the first. **Open:** settle
+  this with ring closure in the model.
+- Numbers compare as numbers (`2` equals `2.0`).
+
+## Runner contract
+
+Each implementation ships a test, run in its CI, that walks the corpus at a pinned
+commit of this repo and reports one line per case:
+
+```
+PASS formats/ndpa/one-of-each read
+FAIL formats/aperio/holes write: drops differ (expected holes, got none)
+SKIP formats/halo/basic read: format not supported
+```
+
+An implementation may skip whole formats it doesn't support, but not single cases
+within a format it does.
+
+## Files we can commit
+
+- Files we make ourselves (in openscope-qt, ImageScope, NDP.view, QuPath, …), on our own
+  or synthetic slides, with any personal paths and user names removed.
+- Public files only when their license allows redistribution, recorded in `SOURCES.md`.
+- **Never** files that carry patient information. Slides are never committed: they're
+  public test slides listed in `slides.json` (GitHub refuses files over 100 MB anyway).
+- Small files only. Large inputs for speed tests come from generators in `tools/`, run
+  with a fixed seed.

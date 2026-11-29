@@ -1,0 +1,29 @@
+{
+  "comment": "Slides the corpus's annotation files are made on. Not committed: tools/fetch_slides.py downloads them into slides/, checks them, and links them into each formats/<format>/ folder listed in 'for'.",
+  "slides": [
+    {
+      "name": "CMU-1-Small-Region.svs",
+      "url": "https://openslide.cs.cmu.edu/download/openslide-testdata/Aperio/CMU-1-Small-Region.svs",
+      "sha256": "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7",
+      "size": 1938955,
+      "license": "CC0-1.0",
+      "for": ["aperio", "asap", "halo", "histomicstk", "imagej", "omero", "qupath", "sedeen", "sliderunner", "tiatoolbox", "wsi-viewer"]
+    },
+    {
+      "name": "CMU-1.ndpi",
+      "url": "https://openslide.cs.cmu.edu/download/openslide-testdata/Hamamatsu/CMU-1.ndpi",
+      "sha256": "edf4a1ccf395c7000ae93ad3b44c07d97043810e00be0c1d167dd09bbe436e46",
+      "size": 198030965,
+      "license": "CC0-1.0",
+      "for": ["ndpa"]
+    },
+    {
+      "name": "Ventana-1.bif",
+      "url": "https://openslide.cs.cmu.edu/download/openslide-testdata/Ventana/Ventana-1.bif",
+      "sha256": "2eb05cd8f628c36408c3fde09beeeebaaae90181c4f840d5475ec7594bdcbbb6",
+      "size": 227377284,
+      "license": "CC0-1.0",
+      "for": ["bioimagene", "ventana"]
+    }
+  ]
+}

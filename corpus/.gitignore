@@ -1,0 +1,8 @@
+# Slides are fetched (tools/fetch_slides.py), never committed: the downloads in
+# slides/, and their links in the format folders.
+slides/*
+!slides/README.md
+formats/**/*.svs
+formats/**/*.ndpi
+formats/**/*.bif
+formats/**/*.part

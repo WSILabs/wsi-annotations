@@ -1,0 +1,10 @@
+# Format samples stay byte-for-byte as their app wrote them: no line-ending conversion.
+formats/**/*.ndpa -text
+formats/**/*.xml -text
+formats/**/*.annotations -text
+formats/**/*.geojson -text
+formats/**/*.sqlite binary
+formats/**/*.db binary
+formats/**/*.dcm binary
+formats/**/*.roi binary
+formats/**/*.zip binary

@@ -1,0 +1,121 @@
+# Unified annotations: plan
+
+One annotation model, one format library and one conformance corpus for all WSILabs
+apps, so annotation handling doesn't drift apart the way the two C wrappers around
+opentile-go did (WSILabs/opentile-go#120). Tracked in
+[WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1).
+
+**Status (2026-11-29):** planning. A draft model exists ([model.md](model.md)). The corpus
+layout is described but has no files yet ([corpus/](corpus/README.md)). The spike hasn't
+run, and there's no library repo.
+
+## Decisions so far
+
+| Question | Decision |
+|----------|----------|
+| What the library is for | Reading and writing every annotation format through one model. Shape operations are an optional extra. |
+| Partial use | An app may use only the model and I/O and keep its own geometry. openscope-qt keeps C++ Clipper2 for its interactive tools. |
+| Operations nobody has thought of | Interop rather than plugins: hand geometry to the libraries people already use and take the result back without losing properties, classes or layers. That means `__geo_interface__`/shapely in Python, and WKB and GeoJSON in the C API and Go. |
+| Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
+| Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
+| Slidebox (web) | The browser speaks canonical GeoJSON only. Import, export and occasional operations run server side through the library. A WASM build of the same core comes only if in-browser geometry editing ever needs it, never a separate JavaScript geometry library. |
+| Core language | Go or Rust, decided by the spike (step 3). |
+| Library repo | Created at step 4, with a name that doesn't depend on the language (e.g. `wsi-annotations`). |
+
+## Consumers
+
+Expected in the next few months:
+
+| Consumer | Language | Uses |
+|----------|----------|------|
+| openscope-qt | C++ (C API) | I/O and model; keeps its own geometry |
+| Slidebox | server side | I/O and occasional operations |
+| Python tooling (e.g. wsi-annotation-tools) | Python | I/O, model, operations, shapely interop |
+| Go services | Go | I/O and model |
+| openscope-native | Rust (C API, or native if the core is Rust) | I/O and model |
+
+## Steps
+
+### 1. Canonical model spec: [model.md](model.md)
+
+- [x] First draft from what openscope-qt reads and writes today.
+- [ ] Review the open questions in model.md and settle them.
+- [ ] A JSON Schema for the document (`annotations/schema/`), checked against the corpus.
+- [ ] Per-format gap tables: [formats.md](formats.md).
+- [ ] Tag v1 of the spec.
+
+### 2. Conformance corpus: [corpus/](corpus/README.md)
+
+The corpus comes before the library: it catches drift even if some app ends up with its
+own implementation.
+
+- [ ] Canonical documents covering every geometry type, holes, multi-part shapes, classes,
+      layers and unknown properties.
+- [ ] Format samples with their expected canonical JSON: GeoJSON (plain and QuPath),
+      wsi-viewer, Aperio XML, NDPA. Real files where the license allows.
+- [ ] Geometry fixtures with expected results for each operation, starting from
+      openscope-qt's operation tests.
+- [ ] A small runner contract (what a binding must report) so every binding's CI can run it.
+
+### 3. Spike: is pure-Go Clipper2 good enough?
+
+[bolom009/go-clipper2](https://pkg.go.dev/github.com/bolom009/go-clipper2) claims to be a
+pure-Go port of Clipper2, the engine openscope-qt uses. Go's other options buffer only
+through GEOS via cgo.
+
+- [ ] Correctness: Clipper2's own test cases and our geometry fixtures, compared with C++
+      Clipper2 on the same input. Union, difference, intersection, XOR; offset with round,
+      square and miter joins; simplify; input with holes, multipolygons and
+      self-intersections.
+- [ ] Speed: 10k+ vertex polygons and 100k-shape documents, against C++ Clipper2.
+- [ ] Maintenance: activity, open issues, test coverage, license.
+- [ ] Find out what epit3d/goclipper2 is (cgo bindings or a port).
+
+**Decision rule:** if go-clipper2 matches C++ Clipper2 on the corpus, with no crashes and
+acceptable speed, the core is **Go** (one toolchain and C API build, shared with
+opentile-go). Otherwise it's **Rust** (PyO3 wheels, a cbindgen header, clean WASM).
+Record the results and the decision here.
+
+### 4. Library v1
+
+- [ ] New repo laid out like WSILabs/opentile-go#120: core, C API with a generated header,
+      Python bindings, release binaries per platform. Consumers use pinned releases.
+- [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
+- [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
+      in and out of the C API and Go.
+- [ ] Operations: booleans, offset/buffer, simplify, fill holes, remove small holes and
+      pieces, split, convex hull, area/perimeter/length, affine transforms. Later: raster
+      masks to polygons and back (ML output, SAM).
+- [ ] Passes the whole corpus in CI on every platform.
+
+Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
+apps.
+
+### 5. Vendor formats, in order
+
+1. Aperio ImageScope XML ([spec](aperio-annotation-format.md)) and Hamamatsu NDPA
+   ([spec](ndpa-annotation-format.md)). NDPA needs slide geometry (mpp, size, scanner
+   offsets): the library takes a small struct that opentile-go can fill in, without
+   depending on opentile-go.
+2. ASAP/CAMELYON XML; HALO XML (reading first).
+3. HistomicsTK / Digital Slide Archive JSON.
+4. DICOM Microscopy Bulk Simple Annotations.
+5. Old BioImagene XML (close to Aperio's). Current Roche/VENTANA software only if it
+   turns out to export portable files.
+6. COCO and mask export for ML.
+
+The full list, with the maybes, is in [formats.md](formats.md#not-yet-researched).
+
+### 6. Adoption
+
+- openscope-qt switches its file I/O to the library once v1 passes the corpus
+  (WSILabs/openscope-qt#2).
+- Slidebox: server side, as above.
+- Python tools and Go services move over as they're touched.
+
+## Open questions
+
+- Library repo name.
+- Whether the spec's version follows the library's releases or is versioned separately.
+  Separately seems safer: several library versions will read the same spec version.
+- Which real-world sample files we're allowed to commit (see [corpus/](corpus/README.md)).
