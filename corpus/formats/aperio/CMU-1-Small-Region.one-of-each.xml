@@ -1,0 +1,926 @@
+<Annotations MicronsPerPixel="0.499000">
+	<Annotation Id="1" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="65280" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="0" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="2490.4" Area="287569.0" LengthMicrons="1242.7" AreaMicrons="71605.0" Text="pospen text" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="1">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="positive pen desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="1355" Y="334" Z="0"/>
+					<Vertex X="1156" Y="345" Z="0"/>
+					<Vertex X="1127" Y="356" Z="0"/>
+					<Vertex X="1088" Y="377" Z="0"/>
+					<Vertex X="1067" Y="388" Z="0"/>
+					<Vertex X="1049" Y="402" Z="0"/>
+					<Vertex X="1031" Y="420" Z="0"/>
+					<Vertex X="1017" Y="434" Z="0"/>
+					<Vertex X="999" Y="466" Z="0"/>
+					<Vertex X="992" Y="487" Z="0"/>
+					<Vertex X="989" Y="505" Z="0"/>
+					<Vertex X="989" Y="519" Z="0"/>
+					<Vertex X="989" Y="537" Z="0"/>
+					<Vertex X="989" Y="555" Z="0"/>
+					<Vertex X="989" Y="566" Z="0"/>
+					<Vertex X="992" Y="580" Z="0"/>
+					<Vertex X="999" Y="598" Z="0"/>
+					<Vertex X="1010" Y="612" Z="0"/>
+					<Vertex X="1024" Y="626" Z="0"/>
+					<Vertex X="1035" Y="640" Z="0"/>
+					<Vertex X="1053" Y="658" Z="0"/>
+					<Vertex X="1071" Y="676" Z="0"/>
+					<Vertex X="1088" Y="694" Z="0"/>
+					<Vertex X="1103" Y="704" Z="0"/>
+					<Vertex X="1117" Y="722" Z="0"/>
+					<Vertex X="1124" Y="736" Z="0"/>
+					<Vertex X="1135" Y="765" Z="0"/>
+					<Vertex X="1145" Y="786" Z="0"/>
+					<Vertex X="1149" Y="804" Z="0"/>
+					<Vertex X="1156" Y="825" Z="0"/>
+					<Vertex X="1159" Y="843" Z="0"/>
+					<Vertex X="1159" Y="857" Z="0"/>
+					<Vertex X="1163" Y="875" Z="0"/>
+					<Vertex X="1163" Y="886" Z="0"/>
+					<Vertex X="1163" Y="900" Z="0"/>
+					<Vertex X="1163" Y="911" Z="0"/>
+					<Vertex X="1156" Y="914" Z="0"/>
+					<Vertex X="1145" Y="918" Z="0"/>
+					<Vertex X="1127" Y="918" Z="0"/>
+					<Vertex X="1106" Y="918" Z="0"/>
+					<Vertex X="1063" Y="918" Z="0"/>
+					<Vertex X="1024" Y="914" Z="0"/>
+					<Vertex X="982" Y="911" Z="0"/>
+					<Vertex X="939" Y="907" Z="0"/>
+					<Vertex X="889" Y="900" Z="0"/>
+					<Vertex X="829" Y="897" Z="0"/>
+					<Vertex X="779" Y="897" Z="0"/>
+					<Vertex X="718" Y="893" Z="0"/>
+					<Vertex X="665" Y="889" Z="0"/>
+					<Vertex X="622" Y="886" Z="0"/>
+					<Vertex X="587" Y="882" Z="0"/>
+					<Vertex X="555" Y="875" Z="0"/>
+					<Vertex X="537" Y="864" Z="0"/>
+					<Vertex X="523" Y="854" Z="0"/>
+					<Vertex X="512" Y="843" Z="0"/>
+					<Vertex X="508" Y="825" Z="0"/>
+					<Vertex X="505" Y="800" Z="0"/>
+					<Vertex X="505" Y="754" Z="0"/>
+					<Vertex X="505" Y="722" Z="0"/>
+					<Vertex X="505" Y="679" Z="0"/>
+					<Vertex X="505" Y="637" Z="0"/>
+					<Vertex X="505" Y="594" Z="0"/>
+					<Vertex X="505" Y="562" Z="0"/>
+					<Vertex X="505" Y="527" Z="0"/>
+					<Vertex X="505" Y="505" Z="0"/>
+					<Vertex X="505" Y="484" Z="0"/>
+					<Vertex X="505" Y="466" Z="0"/>
+					<Vertex X="505" Y="452" Z="0"/>
+					<Vertex X="505" Y="441" Z="0"/>
+					<Vertex X="505" Y="430" Z="0"/>
+					<Vertex X="505" Y="416" Z="0"/>
+					<Vertex X="501" Y="413" Z="0"/>
+					<Vertex X="284" Y="374" Z="0"/>
+					<Vertex X="288" Y="374" Z="0"/>
+					<Vertex X="302" Y="374" Z="0"/>
+					<Vertex X="320" Y="374" Z="0"/>
+					<Vertex X="334" Y="374" Z="0"/>
+					<Vertex X="352" Y="377" Z="0"/>
+					<Vertex X="377" Y="377" Z="0"/>
+					<Vertex X="405" Y="384" Z="0"/>
+					<Vertex X="441" Y="391" Z="0"/>
+					<Vertex X="498" Y="402" Z="0"/>
+					<Vertex X="523" Y="406" Z="0"/>
+					<Vertex X="537" Y="409" Z="0"/>
+					<Vertex X="544" Y="413" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="2" Type="0" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="4002.4" Area="612025.0" LengthMicrons="1997.2" AreaMicrons="152394.8" Text="neg pen text" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="2">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="neg pen desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="793" Y="562" Z="0"/>
+					<Vertex X="793" Y="559" Z="0"/>
+					<Vertex X="793" Y="555" Z="0"/>
+					<Vertex X="793" Y="551" Z="0"/>
+					<Vertex X="793" Y="548" Z="0"/>
+					<Vertex X="793" Y="544" Z="0"/>
+					<Vertex X="793" Y="541" Z="0"/>
+					<Vertex X="793" Y="537" Z="0"/>
+					<Vertex X="797" Y="534" Z="0"/>
+					<Vertex X="797" Y="527" Z="0"/>
+					<Vertex X="797" Y="519" Z="0"/>
+					<Vertex X="797" Y="516" Z="0"/>
+					<Vertex X="797" Y="512" Z="0"/>
+					<Vertex X="797" Y="509" Z="0"/>
+					<Vertex X="797" Y="505" Z="0"/>
+					<Vertex X="800" Y="502" Z="0"/>
+					<Vertex X="800" Y="498" Z="0"/>
+					<Vertex X="804" Y="498" Z="0"/>
+					<Vertex X="804" Y="494" Z="0"/>
+					<Vertex X="804" Y="491" Z="0"/>
+					<Vertex X="804" Y="487" Z="0"/>
+					<Vertex X="807" Y="484" Z="0"/>
+					<Vertex X="807" Y="477" Z="0"/>
+					<Vertex X="807" Y="473" Z="0"/>
+					<Vertex X="807" Y="466" Z="0"/>
+					<Vertex X="811" Y="462" Z="0"/>
+					<Vertex X="811" Y="459" Z="0"/>
+					<Vertex X="811" Y="452" Z="0"/>
+					<Vertex X="814" Y="448" Z="0"/>
+					<Vertex X="818" Y="441" Z="0"/>
+					<Vertex X="818" Y="427" Z="0"/>
+					<Vertex X="822" Y="420" Z="0"/>
+					<Vertex X="829" Y="413" Z="0"/>
+					<Vertex X="829" Y="402" Z="0"/>
+					<Vertex X="836" Y="395" Z="0"/>
+					<Vertex X="839" Y="384" Z="0"/>
+					<Vertex X="850" Y="374" Z="0"/>
+					<Vertex X="857" Y="366" Z="0"/>
+					<Vertex X="861" Y="363" Z="0"/>
+					<Vertex X="868" Y="359" Z="0"/>
+					<Vertex X="875" Y="356" Z="0"/>
+					<Vertex X="878" Y="349" Z="0"/>
+					<Vertex X="886" Y="342" Z="0"/>
+					<Vertex X="893" Y="338" Z="0"/>
+					<Vertex X="918" Y="317" Z="0"/>
+					<Vertex X="928" Y="310" Z="0"/>
+					<Vertex X="946" Y="295" Z="0"/>
+					<Vertex X="953" Y="288" Z="0"/>
+					<Vertex X="960" Y="285" Z="0"/>
+					<Vertex X="967" Y="277" Z="0"/>
+					<Vertex X="971" Y="274" Z="0"/>
+					<Vertex X="978" Y="270" Z="0"/>
+					<Vertex X="985" Y="263" Z="0"/>
+					<Vertex X="992" Y="256" Z="0"/>
+					<Vertex X="1003" Y="249" Z="0"/>
+					<Vertex X="1007" Y="245" Z="0"/>
+					<Vertex X="1021" Y="235" Z="0"/>
+					<Vertex X="1028" Y="231" Z="0"/>
+					<Vertex X="1031" Y="228" Z="0"/>
+					<Vertex X="1046" Y="221" Z="0"/>
+					<Vertex X="1053" Y="217" Z="0"/>
+					<Vertex X="1063" Y="217" Z="0"/>
+					<Vertex X="1071" Y="210" Z="0"/>
+					<Vertex X="1078" Y="210" Z="0"/>
+					<Vertex X="1081" Y="210" Z="0"/>
+					<Vertex X="1085" Y="210" Z="0"/>
+					<Vertex X="1088" Y="206" Z="0"/>
+					<Vertex X="1092" Y="206" Z="0"/>
+					<Vertex X="1095" Y="203" Z="0"/>
+					<Vertex X="1099" Y="203" Z="0"/>
+					<Vertex X="1106" Y="203" Z="0"/>
+					<Vertex X="1110" Y="203" Z="0"/>
+					<Vertex X="1117" Y="203" Z="0"/>
+					<Vertex X="1120" Y="203" Z="0"/>
+					<Vertex X="1124" Y="203" Z="0"/>
+					<Vertex X="1131" Y="203" Z="0"/>
+					<Vertex X="1138" Y="203" Z="0"/>
+					<Vertex X="1145" Y="203" Z="0"/>
+					<Vertex X="1152" Y="199" Z="0"/>
+					<Vertex X="1159" Y="199" Z="0"/>
+					<Vertex X="1163" Y="199" Z="0"/>
+					<Vertex X="1167" Y="199" Z="0"/>
+					<Vertex X="1177" Y="199" Z="0"/>
+					<Vertex X="1181" Y="199" Z="0"/>
+					<Vertex X="1184" Y="199" Z="0"/>
+					<Vertex X="1192" Y="199" Z="0"/>
+					<Vertex X="1199" Y="199" Z="0"/>
+					<Vertex X="1206" Y="199" Z="0"/>
+					<Vertex X="1216" Y="199" Z="0"/>
+					<Vertex X="1227" Y="199" Z="0"/>
+					<Vertex X="1238" Y="199" Z="0"/>
+					<Vertex X="1248" Y="199" Z="0"/>
+					<Vertex X="1259" Y="199" Z="0"/>
+					<Vertex X="1266" Y="203" Z="0"/>
+					<Vertex X="1270" Y="203" Z="0"/>
+					<Vertex X="1273" Y="203" Z="0"/>
+					<Vertex X="1277" Y="203" Z="0"/>
+					<Vertex X="1284" Y="203" Z="0"/>
+					<Vertex X="1291" Y="203" Z="0"/>
+					<Vertex X="1298" Y="203" Z="0"/>
+					<Vertex X="1309" Y="203" Z="0"/>
+					<Vertex X="1320" Y="203" Z="0"/>
+					<Vertex X="1330" Y="203" Z="0"/>
+					<Vertex X="1334" Y="203" Z="0"/>
+					<Vertex X="1337" Y="203" Z="0"/>
+					<Vertex X="1341" Y="206" Z="0"/>
+					<Vertex X="1344" Y="206" Z="0"/>
+					<Vertex X="1348" Y="206" Z="0"/>
+					<Vertex X="1348" Y="210" Z="0"/>
+					<Vertex X="1352" Y="210" Z="0"/>
+					<Vertex X="1359" Y="213" Z="0"/>
+					<Vertex X="1366" Y="213" Z="0"/>
+					<Vertex X="1373" Y="213" Z="0"/>
+					<Vertex X="1380" Y="213" Z="0"/>
+					<Vertex X="1384" Y="217" Z="0"/>
+					<Vertex X="1391" Y="217" Z="0"/>
+					<Vertex X="1394" Y="221" Z="0"/>
+					<Vertex X="1409" Y="228" Z="0"/>
+					<Vertex X="1412" Y="231" Z="0"/>
+					<Vertex X="1416" Y="231" Z="0"/>
+					<Vertex X="1419" Y="238" Z="0"/>
+					<Vertex X="1430" Y="238" Z="0"/>
+					<Vertex X="1441" Y="242" Z="0"/>
+					<Vertex X="1458" Y="245" Z="0"/>
+					<Vertex X="1473" Y="245" Z="0"/>
+					<Vertex X="1483" Y="245" Z="0"/>
+					<Vertex X="1497" Y="249" Z="0"/>
+					<Vertex X="1508" Y="253" Z="0"/>
+					<Vertex X="1515" Y="253" Z="0"/>
+					<Vertex X="1519" Y="256" Z="0"/>
+					<Vertex X="1529" Y="263" Z="0"/>
+					<Vertex X="1537" Y="267" Z="0"/>
+					<Vertex X="1540" Y="267" Z="0"/>
+					<Vertex X="1547" Y="274" Z="0"/>
+					<Vertex X="1551" Y="277" Z="0"/>
+					<Vertex X="1558" Y="292" Z="0"/>
+					<Vertex X="1561" Y="299" Z="0"/>
+					<Vertex X="1565" Y="306" Z="0"/>
+					<Vertex X="1565" Y="313" Z="0"/>
+					<Vertex X="1569" Y="320" Z="0"/>
+					<Vertex X="1572" Y="327" Z="0"/>
+					<Vertex X="1572" Y="331" Z="0"/>
+					<Vertex X="1576" Y="338" Z="0"/>
+					<Vertex X="1576" Y="345" Z="0"/>
+					<Vertex X="1579" Y="349" Z="0"/>
+					<Vertex X="1590" Y="363" Z="0"/>
+					<Vertex X="1594" Y="370" Z="0"/>
+					<Vertex X="1594" Y="377" Z="0"/>
+					<Vertex X="1594" Y="384" Z="0"/>
+					<Vertex X="1594" Y="395" Z="0"/>
+					<Vertex X="1594" Y="402" Z="0"/>
+					<Vertex X="1590" Y="413" Z="0"/>
+					<Vertex X="1586" Y="430" Z="0"/>
+					<Vertex X="1583" Y="438" Z="0"/>
+					<Vertex X="1579" Y="448" Z="0"/>
+					<Vertex X="1576" Y="452" Z="0"/>
+					<Vertex X="1569" Y="462" Z="0"/>
+					<Vertex X="1561" Y="466" Z="0"/>
+					<Vertex X="1554" Y="470" Z="0"/>
+					<Vertex X="1551" Y="477" Z="0"/>
+					<Vertex X="1544" Y="480" Z="0"/>
+					<Vertex X="1537" Y="484" Z="0"/>
+					<Vertex X="1533" Y="487" Z="0"/>
+					<Vertex X="1529" Y="491" Z="0"/>
+					<Vertex X="1522" Y="498" Z="0"/>
+					<Vertex X="1522" Y="502" Z="0"/>
+					<Vertex X="1515" Y="505" Z="0"/>
+					<Vertex X="1512" Y="516" Z="0"/>
+					<Vertex X="1508" Y="519" Z="0"/>
+					<Vertex X="1501" Y="527" Z="0"/>
+					<Vertex X="1494" Y="534" Z="0"/>
+					<Vertex X="1487" Y="544" Z="0"/>
+					<Vertex X="1483" Y="548" Z="0"/>
+					<Vertex X="1483" Y="555" Z="0"/>
+					<Vertex X="1483" Y="559" Z="0"/>
+					<Vertex X="1483" Y="562" Z="0"/>
+					<Vertex X="1483" Y="566" Z="0"/>
+					<Vertex X="1490" Y="569" Z="0"/>
+					<Vertex X="1497" Y="573" Z="0"/>
+					<Vertex X="1505" Y="576" Z="0"/>
+					<Vertex X="1505" Y="580" Z="0"/>
+					<Vertex X="1508" Y="583" Z="0"/>
+					<Vertex X="1508" Y="587" Z="0"/>
+					<Vertex X="1508" Y="598" Z="0"/>
+					<Vertex X="1508" Y="601" Z="0"/>
+					<Vertex X="1508" Y="608" Z="0"/>
+					<Vertex X="1505" Y="612" Z="0"/>
+					<Vertex X="1505" Y="619" Z="0"/>
+					<Vertex X="1505" Y="623" Z="0"/>
+					<Vertex X="1501" Y="630" Z="0"/>
+					<Vertex X="1501" Y="633" Z="0"/>
+					<Vertex X="1497" Y="637" Z="0"/>
+					<Vertex X="1494" Y="637" Z="0"/>
+					<Vertex X="1494" Y="644" Z="0"/>
+					<Vertex X="1490" Y="644" Z="0"/>
+					<Vertex X="1490" Y="647" Z="0"/>
+					<Vertex X="1483" Y="651" Z="0"/>
+					<Vertex X="1480" Y="655" Z="0"/>
+					<Vertex X="1473" Y="662" Z="0"/>
+					<Vertex X="1465" Y="665" Z="0"/>
+					<Vertex X="1455" Y="672" Z="0"/>
+					<Vertex X="1441" Y="679" Z="0"/>
+					<Vertex X="1430" Y="690" Z="0"/>
+					<Vertex X="1416" Y="697" Z="0"/>
+					<Vertex X="1405" Y="708" Z="0"/>
+					<Vertex X="1391" Y="719" Z="0"/>
+					<Vertex X="1377" Y="726" Z="0"/>
+					<Vertex X="1355" Y="740" Z="0"/>
+					<Vertex X="1348" Y="747" Z="0"/>
+					<Vertex X="1337" Y="754" Z="0"/>
+					<Vertex X="1330" Y="761" Z="0"/>
+					<Vertex X="1316" Y="765" Z="0"/>
+					<Vertex X="1309" Y="772" Z="0"/>
+					<Vertex X="1302" Y="776" Z="0"/>
+					<Vertex X="1295" Y="783" Z="0"/>
+					<Vertex X="1284" Y="786" Z="0"/>
+					<Vertex X="1277" Y="793" Z="0"/>
+					<Vertex X="1270" Y="793" Z="0"/>
+					<Vertex X="1263" Y="797" Z="0"/>
+					<Vertex X="1245" Y="804" Z="0"/>
+					<Vertex X="1234" Y="811" Z="0"/>
+					<Vertex X="1220" Y="811" Z="0"/>
+					<Vertex X="1202" Y="818" Z="0"/>
+					<Vertex X="1192" Y="825" Z="0"/>
+					<Vertex X="1188" Y="825" Z="0"/>
+					<Vertex X="1177" Y="832" Z="0"/>
+					<Vertex X="1170" Y="836" Z="0"/>
+					<Vertex X="1170" Y="840" Z="0"/>
+					<Vertex X="1167" Y="843" Z="0"/>
+					<Vertex X="1167" Y="850" Z="0"/>
+					<Vertex X="1167" Y="854" Z="0"/>
+					<Vertex X="1167" Y="857" Z="0"/>
+					<Vertex X="1167" Y="861" Z="0"/>
+					<Vertex X="1167" Y="864" Z="0"/>
+					<Vertex X="1170" Y="864" Z="0"/>
+					<Vertex X="1174" Y="864" Z="0"/>
+					<Vertex X="1174" Y="868" Z="0"/>
+					<Vertex X="1177" Y="868" Z="0"/>
+					<Vertex X="1177" Y="872" Z="0"/>
+					<Vertex X="1184" Y="875" Z="0"/>
+					<Vertex X="1188" Y="879" Z="0"/>
+					<Vertex X="1195" Y="882" Z="0"/>
+					<Vertex X="1202" Y="889" Z="0"/>
+					<Vertex X="1209" Y="897" Z="0"/>
+					<Vertex X="1216" Y="900" Z="0"/>
+					<Vertex X="1220" Y="911" Z="0"/>
+					<Vertex X="1227" Y="918" Z="0"/>
+					<Vertex X="1231" Y="925" Z="0"/>
+					<Vertex X="1238" Y="932" Z="0"/>
+					<Vertex X="1241" Y="943" Z="0"/>
+					<Vertex X="1248" Y="950" Z="0"/>
+					<Vertex X="1252" Y="953" Z="0"/>
+					<Vertex X="1256" Y="957" Z="0"/>
+					<Vertex X="1259" Y="961" Z="0"/>
+					<Vertex X="1263" Y="964" Z="0"/>
+					<Vertex X="1266" Y="968" Z="0"/>
+					<Vertex X="1270" Y="971" Z="0"/>
+					<Vertex X="1273" Y="978" Z="0"/>
+					<Vertex X="1277" Y="982" Z="0"/>
+					<Vertex X="1277" Y="989" Z="0"/>
+					<Vertex X="1280" Y="989" Z="0"/>
+					<Vertex X="1280" Y="993" Z="0"/>
+					<Vertex X="1280" Y="1000" Z="0"/>
+					<Vertex X="1280" Y="1003" Z="0"/>
+					<Vertex X="1280" Y="1007" Z="0"/>
+					<Vertex X="1280" Y="1010" Z="0"/>
+					<Vertex X="1280" Y="1014" Z="0"/>
+					<Vertex X="1280" Y="1017" Z="0"/>
+					<Vertex X="1280" Y="1021" Z="0"/>
+					<Vertex X="1284" Y="1025" Z="0"/>
+					<Vertex X="1284" Y="1028" Z="0"/>
+					<Vertex X="1284" Y="1035" Z="0"/>
+					<Vertex X="1284" Y="1039" Z="0"/>
+					<Vertex X="1284" Y="1046" Z="0"/>
+					<Vertex X="1280" Y="1049" Z="0"/>
+					<Vertex X="1277" Y="1057" Z="0"/>
+					<Vertex X="1273" Y="1057" Z="0"/>
+					<Vertex X="1266" Y="1060" Z="0"/>
+					<Vertex X="1245" Y="1071" Z="0"/>
+					<Vertex X="1231" Y="1078" Z="0"/>
+					<Vertex X="1220" Y="1081" Z="0"/>
+					<Vertex X="1209" Y="1085" Z="0"/>
+					<Vertex X="1199" Y="1089" Z="0"/>
+					<Vertex X="1188" Y="1096" Z="0"/>
+					<Vertex X="1174" Y="1096" Z="0"/>
+					<Vertex X="1163" Y="1103" Z="0"/>
+					<Vertex X="1156" Y="1106" Z="0"/>
+					<Vertex X="1145" Y="1110" Z="0"/>
+					<Vertex X="1138" Y="1114" Z="0"/>
+					<Vertex X="1131" Y="1114" Z="0"/>
+					<Vertex X="1113" Y="1117" Z="0"/>
+					<Vertex X="1103" Y="1117" Z="0"/>
+					<Vertex X="1088" Y="1117" Z="0"/>
+					<Vertex X="1074" Y="1117" Z="0"/>
+					<Vertex X="1063" Y="1117" Z="0"/>
+					<Vertex X="1049" Y="1117" Z="0"/>
+					<Vertex X="1035" Y="1117" Z="0"/>
+					<Vertex X="1017" Y="1117" Z="0"/>
+					<Vertex X="1007" Y="1117" Z="0"/>
+					<Vertex X="996" Y="1117" Z="0"/>
+					<Vertex X="985" Y="1117" Z="0"/>
+					<Vertex X="978" Y="1117" Z="0"/>
+					<Vertex X="971" Y="1117" Z="0"/>
+					<Vertex X="953" Y="1114" Z="0"/>
+					<Vertex X="939" Y="1114" Z="0"/>
+					<Vertex X="928" Y="1110" Z="0"/>
+					<Vertex X="914" Y="1106" Z="0"/>
+					<Vertex X="896" Y="1103" Z="0"/>
+					<Vertex X="882" Y="1099" Z="0"/>
+					<Vertex X="871" Y="1099" Z="0"/>
+					<Vertex X="857" Y="1092" Z="0"/>
+					<Vertex X="846" Y="1089" Z="0"/>
+					<Vertex X="836" Y="1085" Z="0"/>
+					<Vertex X="829" Y="1085" Z="0"/>
+					<Vertex X="814" Y="1081" Z="0"/>
+					<Vertex X="804" Y="1078" Z="0"/>
+					<Vertex X="779" Y="1071" Z="0"/>
+					<Vertex X="768" Y="1071" Z="0"/>
+					<Vertex X="757" Y="1067" Z="0"/>
+					<Vertex X="747" Y="1067" Z="0"/>
+					<Vertex X="736" Y="1064" Z="0"/>
+					<Vertex X="725" Y="1060" Z="0"/>
+					<Vertex X="718" Y="1057" Z="0"/>
+					<Vertex X="711" Y="1053" Z="0"/>
+					<Vertex X="704" Y="1049" Z="0"/>
+					<Vertex X="701" Y="1046" Z="0"/>
+					<Vertex X="693" Y="1039" Z="0"/>
+					<Vertex X="683" Y="1035" Z="0"/>
+					<Vertex X="676" Y="1032" Z="0"/>
+					<Vertex X="669" Y="1028" Z="0"/>
+					<Vertex X="661" Y="1021" Z="0"/>
+					<Vertex X="654" Y="1017" Z="0"/>
+					<Vertex X="640" Y="1010" Z="0"/>
+					<Vertex X="633" Y="1007" Z="0"/>
+					<Vertex X="619" Y="996" Z="0"/>
+					<Vertex X="612" Y="993" Z="0"/>
+					<Vertex X="605" Y="993" Z="0"/>
+					<Vertex X="601" Y="989" Z="0"/>
+					<Vertex X="597" Y="985" Z="0"/>
+					<Vertex X="594" Y="982" Z="0"/>
+					<Vertex X="590" Y="975" Z="0"/>
+					<Vertex X="583" Y="971" Z="0"/>
+					<Vertex X="580" Y="964" Z="0"/>
+					<Vertex X="576" Y="961" Z="0"/>
+					<Vertex X="569" Y="953" Z="0"/>
+					<Vertex X="565" Y="946" Z="0"/>
+					<Vertex X="551" Y="936" Z="0"/>
+					<Vertex X="544" Y="921" Z="0"/>
+					<Vertex X="537" Y="907" Z="0"/>
+					<Vertex X="526" Y="893" Z="0"/>
+					<Vertex X="519" Y="882" Z="0"/>
+					<Vertex X="516" Y="864" Z="0"/>
+					<Vertex X="512" Y="850" Z="0"/>
+					<Vertex X="512" Y="829" Z="0"/>
+					<Vertex X="512" Y="818" Z="0"/>
+					<Vertex X="516" Y="800" Z="0"/>
+					<Vertex X="516" Y="786" Z="0"/>
+					<Vertex X="519" Y="783" Z="0"/>
+					<Vertex X="523" Y="765" Z="0"/>
+					<Vertex X="523" Y="754" Z="0"/>
+					<Vertex X="523" Y="751" Z="0"/>
+					<Vertex X="523" Y="747" Z="0"/>
+					<Vertex X="523" Y="744" Z="0"/>
+					<Vertex X="523" Y="740" Z="0"/>
+					<Vertex X="523" Y="736" Z="0"/>
+					<Vertex X="523" Y="733" Z="0"/>
+					<Vertex X="523" Y="729" Z="0"/>
+					<Vertex X="523" Y="726" Z="0"/>
+					<Vertex X="523" Y="722" Z="0"/>
+					<Vertex X="523" Y="715" Z="0"/>
+					<Vertex X="523" Y="712" Z="0"/>
+					<Vertex X="523" Y="708" Z="0"/>
+					<Vertex X="523" Y="704" Z="0"/>
+					<Vertex X="526" Y="704" Z="0"/>
+					<Vertex X="526" Y="701" Z="0"/>
+					<Vertex X="530" Y="697" Z="0"/>
+					<Vertex X="533" Y="694" Z="0"/>
+					<Vertex X="537" Y="690" Z="0"/>
+					<Vertex X="540" Y="687" Z="0"/>
+					<Vertex X="544" Y="683" Z="0"/>
+					<Vertex X="548" Y="679" Z="0"/>
+					<Vertex X="551" Y="679" Z="0"/>
+					<Vertex X="555" Y="672" Z="0"/>
+					<Vertex X="558" Y="672" Z="0"/>
+					<Vertex X="562" Y="665" Z="0"/>
+					<Vertex X="565" Y="665" Z="0"/>
+					<Vertex X="569" Y="658" Z="0"/>
+					<Vertex X="572" Y="658" Z="0"/>
+					<Vertex X="580" Y="655" Z="0"/>
+					<Vertex X="580" Y="647" Z="0"/>
+					<Vertex X="587" Y="647" Z="0"/>
+					<Vertex X="587" Y="644" Z="0"/>
+					<Vertex X="590" Y="644" Z="0"/>
+					<Vertex X="590" Y="640" Z="0"/>
+					<Vertex X="594" Y="640" Z="0"/>
+					<Vertex X="594" Y="637" Z="0"/>
+					<Vertex X="594" Y="633" Z="0"/>
+					<Vertex X="597" Y="630" Z="0"/>
+					<Vertex X="597" Y="623" Z="0"/>
+					<Vertex X="601" Y="623" Z="0"/>
+					<Vertex X="601" Y="619" Z="0"/>
+					<Vertex X="601" Y="612" Z="0"/>
+					<Vertex X="605" Y="612" Z="0"/>
+					<Vertex X="605" Y="605" Z="0"/>
+					<Vertex X="608" Y="605" Z="0"/>
+					<Vertex X="612" Y="601" Z="0"/>
+					<Vertex X="615" Y="598" Z="0"/>
+					<Vertex X="619" Y="598" Z="0"/>
+					<Vertex X="626" Y="598" Z="0"/>
+					<Vertex X="629" Y="598" Z="0"/>
+					<Vertex X="637" Y="598" Z="0"/>
+					<Vertex X="640" Y="598" Z="0"/>
+					<Vertex X="647" Y="598" Z="0"/>
+					<Vertex X="658" Y="598" Z="0"/>
+					<Vertex X="665" Y="598" Z="0"/>
+					<Vertex X="683" Y="598" Z="0"/>
+					<Vertex X="693" Y="598" Z="0"/>
+					<Vertex X="704" Y="598" Z="0"/>
+					<Vertex X="715" Y="598" Z="0"/>
+					<Vertex X="729" Y="601" Z="0"/>
+					<Vertex X="740" Y="605" Z="0"/>
+					<Vertex X="750" Y="608" Z="0"/>
+					<Vertex X="761" Y="612" Z="0"/>
+					<Vertex X="772" Y="612" Z="0"/>
+					<Vertex X="782" Y="615" Z="0"/>
+					<Vertex X="790" Y="619" Z="0"/>
+					<Vertex X="797" Y="623" Z="0"/>
+					<Vertex X="818" Y="623" Z="0"/>
+					<Vertex X="829" Y="623" Z="0"/>
+					<Vertex X="839" Y="623" Z="0"/>
+					<Vertex X="854" Y="623" Z="0"/>
+					<Vertex X="871" Y="623" Z="0"/>
+					<Vertex X="896" Y="623" Z="0"/>
+					<Vertex X="921" Y="623" Z="0"/>
+					<Vertex X="942" Y="626" Z="0"/>
+					<Vertex X="971" Y="626" Z="0"/>
+					<Vertex X="996" Y="626" Z="0"/>
+					<Vertex X="1017" Y="626" Z="0"/>
+					<Vertex X="1035" Y="630" Z="0"/>
+					<Vertex X="1071" Y="637" Z="0"/>
+					<Vertex X="1088" Y="640" Z="0"/>
+					<Vertex X="1106" Y="644" Z="0"/>
+					<Vertex X="1127" Y="651" Z="0"/>
+					<Vertex X="1149" Y="651" Z="0"/>
+					<Vertex X="1170" Y="651" Z="0"/>
+					<Vertex X="1188" Y="651" Z="0"/>
+					<Vertex X="1213" Y="651" Z="0"/>
+					<Vertex X="1231" Y="651" Z="0"/>
+					<Vertex X="1248" Y="651" Z="0"/>
+					<Vertex X="1263" Y="651" Z="0"/>
+					<Vertex X="1273" Y="651" Z="0"/>
+					<Vertex X="1277" Y="651" Z="0"/>
+					<Vertex X="1280" Y="651" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="2" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="65535" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="4" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="1936.2" Area="0.0" LengthMicrons="966.2" AreaMicrons="0.0" Text="ruler text" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="1">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="ruler desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="223.780551" Y="875.510757" Z="0"/>
+					<Vertex X="2055.920801" Y="249.381273" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="3" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="255" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="1" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="1849.9" Area="212624.0" LengthMicrons="923.1" AreaMicrons="52943.6" Text="some rects text" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="1">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="some rects desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="921.122265" Y="-366.021594" Z="0"/>
+					<Vertex X="1419.179809" Y="-366.021594" Z="0"/>
+					<Vertex X="1419.179809" Y="60.884872" Z="0"/>
+					<Vertex X="921.122265" Y="60.884872" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="2" Type="1" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="932.1" Area="41740.1" LengthMicrons="465.1" AreaMicrons="10393.3" Text="some rects text" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="2">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="some rects desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="1682.438796" Y="242.320120" Z="0"/>
+					<Vertex X="1803.395629" Y="242.320120" Z="0"/>
+					<Vertex X="1803.395629" Y="587.402847" Z="0"/>
+					<Vertex X="1682.438796" Y="587.402847" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="3" Type="1" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="946.3" Area="52523.2" LengthMicrons="472.2" AreaMicrons="13078.3" Text="rect 3 text" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="3">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="some rects desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="316.338105" Y="-124.107930" Z="0"/>
+					<Vertex X="494.215799" Y="-124.107930" Z="0"/>
+					<Vertex X="494.215799" Y="171.169042" Z="0"/>
+					<Vertex X="316.338105" Y="171.169042" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="4" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="16776960" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="3" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="774.8" Area="0.0" LengthMicrons="386.6" AreaMicrons="0.0" Text="arrow 1 text" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="1">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="arrow 1 desc"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="451.938807" Y="-690.568361" Z="0"/>
+					<Vertex X="804.136641" Y="-0.402908" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="5" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="16711935" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="6" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="65280" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="7" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="65535" Visible="1" Selected="1" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="8" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="255" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="9" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="4" LineColor="16776960" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="10" Name="Report Image" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="0" Incremental="0" Type="8" LineColor="16711935" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="1" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="7968.9" Area="3887981.4" LengthMicrons="3976.5" AreaMicrons="968111.3" Text="Report Image" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="1">
+				<Attributes>
+					<Attribute Name="1" Id="0" Value="Appears on Printed Report"/>
+				</Attributes>
+				<Vertices>
+					<Vertex X="-152.971242" Y="-1870.773368" Z="0"/>
+					<Vertex X="2123.863231" Y="-1870.773368" Z="0"/>
+					<Vertex X="2123.863231" Y="-163.147514" Z="0"/>
+					<Vertex X="-152.971242" Y="-163.147514" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+	<Annotation Id="11" Name="" ReadOnly="0" NameReadOnly="0" LineColorReadOnly="1" Incremental="0" Type="9" LineColor="16711935" Visible="1" Selected="0" MarkupImagePath="" MacroName="">
+		<InputAnnotationId>10</InputAnnotationId>
+		<Attributes>
+			<Attribute Name="Description" Id="0" Value=""/>
+		</Attributes>
+		<Regions>
+			<RegionAttributeHeaders>
+				<AttributeHeader Id="9999" Name="Region" ColumnWidth="-1"/>
+				<AttributeHeader Id="9997" Name="Length" ColumnWidth="-1"/>
+				<AttributeHeader Id="9996" Name="Area" ColumnWidth="-1"/>
+				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1"/>
+				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1"/>
+			</RegionAttributeHeaders>
+			<Region Id="1" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="1">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-554.974837" Y="317.122265" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="2" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="2">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-362.866928" Y="413.176220" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="3" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="3">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-337.964050" Y="167.705002" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="4" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="4">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-537.187068" Y="43.190616" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="5" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="5">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-889.384902" Y="85.881263" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="6" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="6">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-1031.687058" Y="438.079097" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="7" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="7">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-910.730226" Y="573.266145" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="8" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="8">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-594.107930" Y="644.417223" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="9" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="9">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-163.643910" Y="189.050325" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="10" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="10">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-220.564772" Y="338.467589" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="11" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="11">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-217.007218" Y="430.963990" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="12" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="12">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-305.946065" Y="598.169022" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="13" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="13">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-71.147509" Y="566.151037" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="14" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="14">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="42.694215" Y="491.442406" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="15" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="15">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="53.366877" Y="356.255358" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="16" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="16">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="60.481985" Y="313.564711" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="17" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="17">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="145.863278" Y="534.133052" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="18" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="18">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="96.057524" Y="626.629453" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="19" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="19">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-81.820171" Y="712.010746" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="20" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="20">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-92.492832" Y="776.046716" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="21" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="21">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-3.553985" Y="815.179809" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="22" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="22">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="206.341694" Y="736.913624" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="23" Type="5" Zoom="0.281092" Selected="0" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="23">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="295.280541" Y="662.204992" Z="0"/>
+				</Vertices>
+			</Region>
+			<Region Id="24" Type="5" Zoom="0.281092" Selected="1" ImageLocation="" ImageFocus="-1" Length="0.0" Area="0.0" LengthMicrons="0.0" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="0" DisplayId="24">
+				<Attributes/>
+				<Vertices>
+					<Vertex X="-145.856141" Y="7.615077" Z="0"/>
+				</Vertices>
+			</Region>
+		</Regions>
+		<Plots/>
+	</Annotation>
+</Annotations>

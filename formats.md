@@ -132,11 +132,13 @@ In rough priority order:
    DSA deployments and datasets such as NuCLS.
 4. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
    writes it.
-5. **BioImagene XML (old)**: the pre-Roche BioImagene viewer. Derived from Aperio's XML
-   (region types as enum names, COLORREF colors, plus voice notes, a grid map and
-   counters); one sample in the corpus.
-6. **Roche / VENTANA (current)**: unknown whether its software can export annotations to
-   a portable file at all.
+5. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
+   the VENTANA Image Viewer 3.x built from it, which saves and exports annotations and
+   counters as XML (its 2012 reference guide). Derived from Aperio's XML (region types as
+   enum names, COLORREF colors, plus voice notes, a grid map and counters); one sample in
+   the corpus.
+6. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+   to a portable file at all.
 7. **COCO and masks**: export for ML.
 8. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

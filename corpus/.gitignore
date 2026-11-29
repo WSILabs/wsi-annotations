@@ -6,3 +6,13 @@ formats/**/*.svs
 formats/**/*.ndpi
 formats/**/*.bif
 formats/**/*.part
+
+# Viewers' working sidecars, named after the slide. Commit a copy named
+# <slide>.<case>.<ext> instead, so the viewer can keep editing its own file.
+formats/**/*.ndpi.ndpa
+formats/**/CMU-1-Small-Region.xml
+formats/**/CMU-1-Small-Region.session.xml
+formats/**/Ventana-1.xml
+
+# Vendor manuals: copyrighted, kept locally for reference only.
+formats/**/*.pdf

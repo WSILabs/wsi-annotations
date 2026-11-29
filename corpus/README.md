@@ -5,8 +5,8 @@ the shared library and each of its bindings, and any app that keeps its own read
 writer. Its job is to catch drift between implementations, so it comes before the
 library ([plan](../plan.md), step 2).
 
-So far there's one file, `formats/ndpa/CMU-1.ndp-view-shapes.ndpa`: one of each NDP.view
-shape type on CMU-1.ndpi. It has no expected JSON yet.
+So far: two NDP.view sets on CMU-1.ndpi, an ImageScope set on CMU-1-Small-Region.svs and
+an old BioImagene file (see each format folder's README). None has expected JSON yet.
 
 ## Layout
 
