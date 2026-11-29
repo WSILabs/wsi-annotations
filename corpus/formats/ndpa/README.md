@@ -9,7 +9,7 @@ Has:
 | `CMU-1.ndp-view-shapes.ndpa` | 8 | A closed freehand region, a rectangle, an open freehand line, a circle, a ruler and three pins (thumbtack, flag, marker), in five colors; one with details text. |
 | `CMU-1.one-of-each.ndpa` | 11 | A closed freehand region, two rectangles (one with area and perimeter display on), three circles (one showing area and radius with its title hidden), three pins (marker, pin, flag), a ruler and an open freehand line; titles and details on most. |
 
-Neither has an arrow (`pointer`) yet.
+Neither has an arrow (`pointer`): NDP.view 2 has no tool that draws one, though the format defines it.
 
 Each sample has `<…>.expected.json`, the canonical document it reads as
 (`python tools/reference_reader.py`; rules in [formats.md](../../../formats.md#reading-1)).

@@ -8,3 +8,6 @@ formats/**/*.db binary
 formats/**/*.dcm binary
 formats/**/*.roi binary
 formats/**/*.zip binary
+
+# Expected JSON is written with LF; keep it that way on checkout.
+formats/**/*.expected.json text eol=lf

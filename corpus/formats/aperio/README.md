@@ -6,9 +6,9 @@ Has:
 
 | File | Layers | Regions | Covers |
 |------|-------:|--------:|--------|
-| `CMU-1-Small-Region.one-of-each.xml` | 11 | 32 | A freehand region and a negative freehand region (layer 1); a ruler; three rectangles; an arrow; five empty layers; a "Report Image" layer (`Type="8"`) with its rectangle; a counter layer (`Type="9"`) with 24 counter points (region `Type="5"`). Five layer colors; text on every drawn region. |
+| `CMU-1-Small-Region.one-of-each.xml` | 11 | 33 | A freehand region and a negative freehand region (layer 1); a ruler; three rectangles; an arrow; an ellipse partly off the scanned area; five empty layers; a "Report Image" layer (`Type="8"`) with its rectangle; a counter layer (`Type="9"`) with 24 counter points (region `Type="5"`). Five layer colors; text on every drawn region. |
 
-Not covered yet: an ellipse (region `Type="2"`), named layers, layer attributes with values.
+Not covered yet: named layers, layer attributes with values.
 
 Each sample has:
 - `<…>.expected.json`: the canonical document it reads as (`python tools/reference_reader.py`;

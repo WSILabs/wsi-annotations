@@ -106,7 +106,9 @@ implements and the corpus's expected JSON follows.
 - **Stored measurements:** ImageScope's `Area` matches the closed polygon, but a freehand
   region's `Length` is the **open** path, without the closing segment (rectangles do
   include it). Confirmed against the corpus sample. Writers that fill in `Length` must
-  do the same.
+  do the same. For an ellipse, ImageScope's `Area` and `Length` come from its own
+  polygon and run slightly under the true ellipse (0.24% and 0.14% in the sample), so
+  compare them with a tolerance, not exactly.
 - Coordinates may be negative or past the image (counter marks and boxes drawn off the
   scanned area). Readers keep them.
 
@@ -164,7 +166,7 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
   | `freehand`, `closed` 1 (including rectangles) | `Polygon`, ring closed. |
   | `freehand`, `closed` 0 | `LineString`. |
   | `circle` | `Polygon`: the 128-segment ring. Round in nm, so with non-square pixels it's an ellipse in px: `radius` hint when the x and y radii in px agree within 1e-6, otherwise `shape: "ellipse"`. |
-  | `pointer` | `LineString` tail to head, with `type: "arrow"`. |
+  | `pointer` | `LineString` tail to head, with `type: "arrow"`. From the format notes only: NDP.view 2 has no tool that draws one, so there's no sample. |
   | `linearmeasure` | `LineString`, with `type: "measure"`. |
   | `pin` | `Point`. |
 
@@ -179,7 +181,9 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
   annotation per part.
 - **Points:** pins, which carry an icon (`pin`, `flag`, `place` in a color) rather than a
   marker shape. **Open:** map our marker shapes to icons and back.
-- **Arrows:** `pointer`, 2 points (tail to head). **Measurements:** `linearmeasure`, 2
+- **Arrows:** `pointer`, 2 points (tail to head). **Unconfirmed:** NDP.view 2 can't draw
+  one, so whether it shows a written `pointer` is untested; the fallback is a 2-point
+  open freehand line. **Measurements:** `linearmeasure`, 2
   points. Longer ones are written as open freehand lines.
 - **Circles:** native `circle` (center and radius). Ellipses are written as freehand
   polygons.
