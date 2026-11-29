@@ -8,6 +8,8 @@ over. Its structure is derived from Aperio ImageScope's
   of `<Region>`s with `<Vertices>` of `<Vertex X Y>`, as in Aperio.
 - `LineColor` is a Win32 COLORREF, as in Aperio.
 - Region `Type` is Aperio's enum **name** rather than its number (`rtPolyline`, not `0`).
+  Types seen so far: `rtPolyline`, `rtNegativePen` (a negative region, where Aperio uses
+  `NegativeROA`) and `rtRuler` (two vertices).
 - Each region has `<Text Value>` and `<Area Value>` / `<Area Microns>` (px² and µm²)
   as child elements, where Aperio uses attributes.
 - BioImagene's own additions: `<Voice Path>` (voice notes, on the slide and on each

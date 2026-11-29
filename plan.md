@@ -83,9 +83,12 @@ Record the results and the decision here.
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API and Go.
-- [ ] Operations: booleans, offset/buffer, simplify, fill holes, remove small holes and
-      pieces, split, convex hull, area/perimeter/length, affine transforms. Later: raster
-      masks to polygons and back (ML output, SAM).
+- [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
+      freehand outlines), fill holes, remove small holes and pieces, split (including
+      along a drawn line), rings inside and outside a boundary at a distance in µm, convex
+      hull, area/perimeter/length, affine transforms. Later: raster masks to polygons and
+      back (ML output, SAM). Several of these come from earlier studies
+      ([prior-art.md](prior-art.md)).
 - [ ] Passes the whole corpus in CI on every platform.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
