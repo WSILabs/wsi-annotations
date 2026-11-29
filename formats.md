@@ -71,6 +71,47 @@ The canonical document's layer list is wsi-viewer's format, so most of it maps d
 Spec: [aperio-annotation-format.md](aperio-annotation-format.md). Level-0 px, so no
 conversion is needed.
 
+### Reading
+
+These are the rules [corpus/tools/reference_reader.py](corpus/tools/reference_reader.py)
+implements and the corpus's expected JSON follows.
+
+- **Document:** `slide.mppX`/`mppY` from the root's `MicronsPerPixel` (the slide's own
+  values win when known; a difference is reported). The root's attributes are kept as
+  `aperio.attributes`.
+- **Layers:** one per `<Annotation>`, in file order. `id` is `aperio_<Id>`; `name` is
+  `Name`, or `Layer <Id>` when it's empty; `color` from `LineColor` (a COLORREF,
+  `0x00BBGGRR`); `visible` from `Visible`; `locked` when `ReadOnly="1"`; `fillOpacity`
+  0, since ImageScope draws outlines only. Empty layers are kept. The layer's attributes
+  (including `Type`: 4 normal, 8 Report Image, 9 counter), its `<Attributes>`, its
+  `<RegionAttributeHeaders>` and other leaf elements (`InputAnnotationId`, …) are kept
+  under the layer's `aperio` key, verbatim, as strings.
+- **Features:** one per `<Region>`; `id` is `aperio_<layer Id>_<region Id>`; `name` is
+  `Text` when it isn't empty. The region's attributes and `<Attributes>` are kept as
+  `properties.aperio`, verbatim, as strings, including the stored `Length` and `Area`,
+  `NegativeROA`, `Zoom` and `ImageFocus`.
+
+  | Region `Type` | Geometry |
+  |---------------|----------|
+  | 0 freehand, 1 rectangle | `Polygon`, ring closed. |
+  | 2 ellipse | `Polygon`: the 128-segment ellipse in the two corners' box, with `shape: "ellipse"`. |
+  | 3 arrow | `LineString`, **reversed** (Aperio's head is the first vertex, ours the last), with `type: "arrow"`. |
+  | 4 ruler | `LineString`, with `type: "measure"`. |
+  | 5 counter | `Point`. |
+  | other | `Polygon` (3+ vertices), `LineString` (2) or `Point` (1), reported. |
+
+- **Negative regions** (`NegativeROA="1"`) are read as ordinary polygons with the flag kept
+  in `properties.aperio`. Turning them into holes is an operation, not I/O: it changes
+  geometry, and Aperio subtracts them from the whole layer rather than one polygon.
+- **Stored measurements:** ImageScope's `Area` matches the closed polygon, but a freehand
+  region's `Length` is the **open** path, without the closing segment (rectangles do
+  include it). Confirmed against the corpus sample. Writers that fill in `Length` must
+  do the same.
+- Coordinates may be negative or past the image (counter marks and boxes drawn off the
+  scanned area). Readers keep them.
+
+### Writing
+
 - **Layers:** `<Annotation>` elements, each with its own `Name`, `LineColor` (a COLORREF)
   and `Visible`. Colors are per layer only, so features with their own color or class
   color need either a layer per color or the color dropped. **Open:** which one.
@@ -83,8 +124,7 @@ conversion is needed.
   containing it.
 - **Multi-part:** one region per part; the parts' connection is lost (**Open:** keep it
   with a region attribute?).
-- **Points:** counter regions (Type 5). **To check:** whether a 1-vertex polyline is
-  also used.
+- **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the
   last, so writers reverse). Longer arrows are dropped to their last segment or written
   as polylines.
@@ -101,7 +141,38 @@ conversion is needed.
 ## Hamamatsu NDPA
 
 Spec: [ndpa-annotation-format.md](ndpa-annotation-format.md). Coordinates in nm from the
-slide center: reading and writing need the [slide geometry](model.md#slide-geometry).
+slide center: reading and writing need the [slide geometry](model.md#slide-geometry),
+including the Hamamatsu offsets (opentile-go doesn't report those yet:
+WSILabs/opentile-go#142).
+
+### Reading
+
+Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.py).
+
+- **Coordinates:** `px = (x_nm − offsetXnm) / (mppX × 1000) + width / 2`, and the same for
+  y. Without the full slide geometry the reader fails and names the missing value.
+- **Document:** the slide block; one layer, `id` `ndpa`, `name` `NDP.view`, `fillOpacity`
+  0 (NDP.view draws outlines).
+- **Features:** one per `<ndpviewstate>`; `id` is `ndpa_<id>`; `name` from `title` and
+  `description` from `details` when they aren't empty; `color` from the annotation's
+  `color`. Everything else in the `ndpviewstate` and its `annotation` except the shape's
+  coordinates is kept as `properties.ndpa`, verbatim, as strings (a repeated element,
+  like the duplicated `specialtype`, becomes a list).
+
+  | `type` | Geometry |
+  |--------|----------|
+  | `freehand`, `closed` 1 (including rectangles) | `Polygon`, ring closed. |
+  | `freehand`, `closed` 0 | `LineString`. |
+  | `circle` | `Polygon`: the 128-segment ring. Round in nm, so with non-square pixels it's an ellipse in px: `radius` hint when the x and y radii in px agree within 1e-6, otherwise `shape: "ellipse"`. |
+  | `pointer` | `LineString` tail to head, with `type: "arrow"`. |
+  | `linearmeasure` | `LineString`, with `type: "measure"`. |
+  | `pin` | `Point`. |
+
+- Rectangles get no `square` hint: NDP.view has no square tool.
+- Confirmed against the corpus sample: lengths, areas, perimeters and the circle's
+  radius match what NDP.view displays.
+
+### Writing
 
 - **No layers, classes, holes or multi-part geometry.** A polygon with holes is written
   as its outer ring (the holes dropped and reported); multi-part features become one
@@ -112,9 +183,8 @@ slide center: reading and writing need the [slide geometry](model.md#slide-geome
   points. Longer ones are written as open freehand lines.
 - **Circles:** native `circle` (center and radius). Ellipses are written as freehand
   polygons.
-- **Rectangles:** freehand with `specialtype=rectangle`; read with the rectangle's shape
-  (and the square hint when it's square).
-- **Text:** `title` (our `name`) and `details`.
+- **Rectangles:** freehand with `specialtype=rectangle` (written twice, as NDP.view does).
+- **Text:** `title` (our `name`) and `details` (our `description`).
 - **Kept only as properties:** the view state (`lens`, `x`, `y`, `z`), `showtitle`,
   `showhistogram`, `showlineprofile`, `measuretype`.
 - Coordinates may fall outside the image (annotations made on the macro view). That's

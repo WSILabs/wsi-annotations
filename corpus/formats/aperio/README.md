@@ -10,6 +10,15 @@ Has:
 
 Not covered yet: an ellipse (region `Type="2"`), named layers, layer attributes with values.
 
+Each sample has:
+- `<…>.expected.json`: the canonical document it reads as (`python tools/reference_reader.py`;
+  rules in [formats.md](../../../formats.md#reading)).
+- `<…>.imagescope.png`: ImageScope's own rendering, for checking placement.
+
+The expected JSON was checked against ImageScope's stored measurements: every `Area`
+matches, and every `Length` once freehand regions are measured as open paths, as
+ImageScope does.
+
 **Slide:** `CMU-1-Small-Region.svs`, linked into this folder by `python tools/fetch_slides.py` (never committed).
 
 Name files `<slide>.<case>.<ext>`, with the slide's name minus its extension, and give each shape a name or text that says what it is, nothing that identifies a person or a case. See [../../README.md](../../README.md).

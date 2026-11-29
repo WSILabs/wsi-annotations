@@ -11,6 +11,14 @@ Has:
 
 Neither has an arrow (`pointer`) yet.
 
+Each sample has `<…>.expected.json`, the canonical document it reads as
+(`python tools/reference_reader.py`; rules in [formats.md](../../../formats.md#reading-1)).
+`CMU-1.one-of-each.ndpview2.png` is NDP.view's own rendering of that set. The expected
+JSON matches the lengths, areas, perimeters and radius NDP.view displays there.
+
+NDPA needs the slide's offsets from the slide center, which come from the raw NDPI tags
+until opentile-go reports them (WSILabs/opentile-go#142).
+
 **Slide:** `CMU-1.ndpi`, linked into this folder by `python tools/fetch_slides.py` (never committed).
 
 Name files `<slide>.<case>.<ext>`, with the slide's name minus its extension, and give each shape a name or text that says what it is, nothing that identifies a person or a case. See [../../README.md](../../README.md).

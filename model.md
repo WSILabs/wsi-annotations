@@ -137,6 +137,7 @@ writers write it back.** These are the ones with a defined meaning:
 | Property | Type | From | Meaning |
 |----------|------|------|---------|
 | `name` | string | QuPath | Display name. |
+| `description` | string | NDPA | Free text about the feature (NDPA's `details`). |
 | `classification` | `{name, color}` | QuPath | The feature's class. `color` is `[r, g, b]`. |
 | `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. |
 | `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |
@@ -152,6 +153,12 @@ writers write it back.** These are the ones with a defined meaning:
 
 Display color is resolved in this order: the feature's `color`, then its
 `classification.color`, then its layer's `color`.
+
+**Format properties.** A reader keeps whatever a vendor format has that the model doesn't
+under a key named after the format (`aperio`, `ndpa`, …), on the document, the layer or
+the feature, verbatim, with values as strings. A writer for the same format uses them to
+restore what it can (an NDPA circle, an Aperio layer's type), and every other writer
+passes them through. [formats.md](formats.md) lists what each reader keeps.
 
 **Colors.** Readers accept `[r, g, b]` (extra values ignored), `"#rrggbb"`, and QuPath's
 older packed ARGB integer, wherever a color appears. Writers write `[r, g, b]` in feature

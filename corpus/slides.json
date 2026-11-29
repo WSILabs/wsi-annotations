@@ -1,5 +1,5 @@
 {
-  "comment": "Slides the corpus's annotation files are made on. Not committed: tools/fetch_slides.py downloads them into slides/, checks them, and links them into each formats/<format>/ folder listed in 'for'.",
+  "comment": "Slides the corpus's annotation files are made on. Not committed: tools/fetch_slides.py downloads them into slides/, checks them, and links them into each formats/<format>/ folder listed in 'for'. 'geometry' is the model's slide block (model.md#slide-geometry), read from the slide, so readers and tests don't need the slide itself.",
   "slides": [
     {
       "name": "CMU-1-Small-Region.svs",
@@ -7,7 +7,8 @@
       "sha256": "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7",
       "size": 1938955,
       "license": "CC0-1.0",
-      "for": ["aperio", "asap", "halo", "histomicstk", "imagej", "omero", "qupath", "sedeen", "sliderunner", "tiatoolbox", "wsi-viewer"]
+      "for": ["aperio", "asap", "halo", "histomicstk", "imagej", "omero", "qupath", "sedeen", "sliderunner", "tiatoolbox", "wsi-viewer"],
+      "geometry": { "width": 2220, "height": 2967, "mppX": 0.499, "mppY": 0.499, "source": "wsitools info --json (opentile-go)" }
     },
     {
       "name": "CMU-1.ndpi",
@@ -15,7 +16,13 @@
       "sha256": "edf4a1ccf395c7000ae93ad3b44c07d97043810e00be0c1d167dd09bbe436e46",
       "size": 198030965,
       "license": "CC0-1.0",
-      "for": ["ndpa"]
+      "for": ["ndpa"],
+      "geometry": {
+        "width": 51200, "height": 38144,
+        "mppX": 0.45641259698767686, "mppY": 0.45506257110352677,
+        "offsetXnm": 4876667, "offsetYnm": -2340000,
+        "source": "width, height, mppX, mppY: wsitools info --json (opentile-go). offsetXnm, offsetYnm: NDPI tags 65422 and 65423, read with tifffile until opentile-go reports them (WSILabs/opentile-go#142)."
+      }
     },
     {
       "name": "Ventana-1.bif",

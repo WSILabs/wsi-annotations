@@ -16,3 +16,7 @@ formats/**/Ventana-1.xml
 
 # Vendor manuals: copyrighted, kept locally for reference only.
 formats/**/*.pdf
+
+# Uncompressed viewer snapshots: commit them as lossless PNG instead.
+formats/**/*.tif
+formats/**/*.tiff

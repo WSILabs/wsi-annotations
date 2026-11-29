@@ -1,0 +1,303 @@
+"""Reference reader: format samples -> canonical documents (model.md).
+
+It makes the corpus's expected JSON, and spells out the mapping rules in
+formats.md as code. It's a specification aid, not the library: plain stdlib
+Python, no geometry library, no error recovery beyond what the rules say.
+
+    python tools/reference_reader.py           # write every <slide>.<case>.expected.json
+    python tools/reference_reader.py --check   # compare instead; exit 1 on a difference
+
+Samples are found as formats/<format>/<slide>.<case>.<ext>, with <slide> a slide in
+slides.json (whose 'geometry' is the slide block). Viewers' working sidecars
+(<slide>.xml, <slide>.ndpi.ndpa) are skipped.
+"""
+
+import json
+import math
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+CORPUS = Path(__file__).resolve().parent.parent
+SPEC_VERSION = "1.0"
+ELLIPSE_SEGMENTS = 128
+DIGITS = 6  # coordinates are rounded to 1e-6 px, well inside the comparison tolerances
+
+
+# ---- shared helpers -------------------------------------------------------------
+
+def ellipse_ring(cx, cy, rx, ry):
+    """openscope-qt's ring: 128 segments from east, clockwise on screen (y down),
+    scaled so the polygon's area equals the true ellipse's, closed."""
+    n = ELLIPSE_SEGMENTS
+    k = math.sqrt(2 * math.pi / (n * math.sin(2 * math.pi / n)))
+    ring = []
+    for i in range(n + 1):
+        t = 2 * math.pi * (i % n) / n
+        ring.append([cx + math.cos(t) * rx * k, cy + math.sin(t) * ry * k])
+    return ring
+
+
+def closed(ring):
+    return ring if ring[0] == ring[-1] else ring + [ring[0]]
+
+
+def rounded(coords):
+    if isinstance(coords[0], (int, float)):
+        return [round(c, DIGITS) + 0.0 for c in coords]
+    return [rounded(c) for c in coords]
+
+
+def feature(fid, geometry_type, coordinates, properties):
+    return {
+        "type": "Feature",
+        "id": fid,
+        "geometry": {"type": geometry_type, "coordinates": rounded(coordinates)},
+        "properties": properties,
+    }
+
+
+def colorref_to_hex(value):
+    v = int(value)
+    return f"#{v & 0xFF:02x}{(v >> 8) & 0xFF:02x}{(v >> 16) & 0xFF:02x}"
+
+
+def hex_to_rgb(text):
+    s = text.lstrip("#")
+    return [int(s[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def layer(lid, name, color, features, extra=None, *, visible=True, locked=False, fill_opacity=0.0):
+    out = {
+        "id": lid,
+        "name": name,
+        "color": color,
+        "fillOpacity": fill_opacity,
+        "strokeWidth": 2,
+        "opacity": 1,
+        "visible": visible,
+    }
+    if locked:
+        out["locked"] = True
+    out["type"] = "canvas"
+    if extra:
+        out.update(extra)
+    out["features"] = {"type": "FeatureCollection", "features": features}
+    return out
+
+
+def document(slide, layers, extra=None):
+    doc = {"wsiAnnotations": {"version": SPEC_VERSION}}
+    if slide:
+        doc["slide"] = {k: v for k, v in slide.items() if k != "source"}
+    if extra:
+        doc.update(extra)
+    doc["layers"] = layers
+    return doc
+
+
+def scalar_children(element, skip=()):
+    """An element's leaf children as {tag: text}; a repeated tag becomes a list."""
+    out = {}
+    for child in element:
+        if len(child) or child.tag in skip:
+            continue
+        text = child.text or ""
+        if child.tag in out:
+            prev = out[child.tag]
+            out[child.tag] = (prev if isinstance(prev, list) else [prev]) + [text]
+        else:
+            out[child.tag] = text
+    return out
+
+
+# ---- Aperio ImageScope XML ----------------------------------------------------
+
+def read_aperio(path, slide):
+    root = ET.parse(path).getroot()
+    warnings = []
+    mpp = root.get("MicronsPerPixel")
+    geometry = dict(slide or {})
+    if mpp:
+        if slide and abs(float(mpp) - slide["mppX"]) > 1e-6 * slide["mppX"]:
+            warnings.append(f"MicronsPerPixel {mpp} differs from the slide's {slide['mppX']}")
+        geometry.setdefault("mppX", float(mpp))
+        geometry.setdefault("mppY", float(mpp))
+
+    layers = []
+    for a in root.findall("Annotation"):
+        lid = a.get("Id")
+        regions = a.find("Regions")
+        aperio = {"attributes": dict(a.attrib)}
+        attributes = a.find("Attributes")
+        if attributes is not None and len(attributes):
+            aperio["Attributes"] = [dict(x.attrib) for x in attributes]
+        headers = regions.find("RegionAttributeHeaders") if regions is not None else None
+        if headers is not None and len(headers):
+            aperio["RegionAttributeHeaders"] = [dict(h.attrib) for h in headers]
+        aperio.update(scalar_children(a, skip=("Attributes", "Regions", "Plots")))
+
+        features = []
+        for r in (regions.findall("Region") if regions is not None else []):
+            rid = r.get("Id")
+            fid = f"aperio_{lid}_{rid}"
+            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.find("Vertices")]
+            props = {}
+            if r.get("Text"):
+                props["name"] = r.get("Text")
+            region_props = {"attributes": dict(r.attrib)}
+            region_attributes = r.find("Attributes")
+            if region_attributes is not None and len(region_attributes):
+                region_props["Attributes"] = [dict(x.attrib) for x in region_attributes]
+            kind = r.get("Type")
+            if not vertices:
+                warnings.append(f"region {fid} has no vertices; skipped")
+                continue
+            if kind == "2" and len(vertices) >= 2:          # ellipse: two box corners
+                (x0, y0), (x1, y1) = vertices[0], vertices[1]
+                props["shape"] = "ellipse"
+                geom = ("Polygon", [ellipse_ring((x0 + x1) / 2, (y0 + y1) / 2, abs(x1 - x0) / 2, abs(y1 - y0) / 2)])
+            elif kind == "3" and len(vertices) >= 2:        # arrow: head at the first vertex
+                props["type"] = "arrow"
+                geom = ("LineString", vertices[::-1])
+            elif kind == "4" and len(vertices) >= 2:        # ruler
+                props["type"] = "measure"
+                geom = ("LineString", vertices)
+            elif kind == "5" or len(vertices) == 1:         # counter mark
+                geom = ("Point", vertices[0])
+            elif len(vertices) == 2:
+                geom = ("LineString", vertices)
+            else:                                           # 0 freehand, 1 rectangle
+                if kind not in ("0", "1"):
+                    warnings.append(f"region {fid} has unknown Type {kind}; read as a polygon")
+                geom = ("Polygon", [closed(vertices)])
+            props["aperio"] = region_props
+            features.append(feature(fid, geom[0], geom[1], props))
+
+        layers.append(layer(
+            f"aperio_{lid}",
+            a.get("Name") or f"Layer {lid}",
+            colorref_to_hex(a.get("LineColor", "255")),
+            features,
+            {"aperio": aperio},
+            visible=a.get("Visible", "1") != "0",
+            locked=a.get("ReadOnly") == "1",
+        ))
+    return document(geometry, layers, {"aperio": {"attributes": dict(root.attrib)}}), warnings
+
+
+# ---- Hamamatsu NDPA ---------------------------------------------------------------
+
+SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
+
+
+def read_ndpa(path, slide):
+    need = ("width", "height", "mppX", "mppY", "offsetXnm", "offsetYnm")
+    missing = [k for k in need if not slide or k not in slide]
+    if missing:
+        raise ValueError(f"NDPA needs the slide geometry; missing {', '.join(missing)}")
+    w, h = slide["width"], slide["height"]
+    nx, ny = slide["mppX"] * 1000, slide["mppY"] * 1000   # nm per px
+    ox, oy = slide["offsetXnm"], slide["offsetYnm"]
+
+    def px(xn, yn):
+        return [(float(xn) - ox) / nx + w / 2, (float(yn) - oy) / ny + h / 2]
+
+    root = ET.parse(path).getroot()
+    warnings = []
+    features = []
+    for vs in root.findall("ndpviewstate"):
+        vid = vs.get("id")
+        fid = f"ndpa_{vid}"
+        ann = vs.find("annotation")
+        if ann is None:
+            warnings.append(f"{fid} has no annotation; skipped")
+            continue
+        ndpa = {"attributes": dict(vs.attrib)}
+        ndpa.update(scalar_children(vs, skip=("annotation",)))
+        ndpa["annotation"] = {"attributes": dict(ann.attrib)}
+        ndpa["annotation"].update(scalar_children(ann, skip=SHAPE_ELEMENTS))
+
+        props = {}
+        title = (vs.findtext("title") or "").strip()
+        details = (vs.findtext("details") or "").strip()
+        if title:
+            props["name"] = title
+        if details:
+            props["description"] = details
+        if ann.get("color"):
+            props["color"] = hex_to_rgb(ann.get("color"))
+
+        kind = ann.get("type")
+        get = lambda tag: ann.findtext(tag)
+        if kind == "freehand":
+            points = [px(p.findtext("x"), p.findtext("y")) for p in ann.find("pointlist")]
+            if get("closed") == "1" and len(points) >= 3:
+                geom = ("Polygon", [closed(points)])
+            else:
+                geom = ("LineString", points)
+        elif kind == "circle":
+            cx, cy = px(get("x"), get("y"))
+            r = float(get("radius"))
+            rx, ry = r / nx, r / ny
+            if abs(rx - ry) <= 1e-6 * max(rx, ry):
+                props["radius"] = round(rx, DIGITS)
+            else:   # round in nm, not quite in px when the pixels aren't square
+                props["shape"] = "ellipse"
+            geom = ("Polygon", [ellipse_ring(cx, cy, rx, ry)])
+        elif kind in ("pointer", "linearmeasure"):
+            props["type"] = "arrow" if kind == "pointer" else "measure"
+            geom = ("LineString", [px(get("x1"), get("y1")), px(get("x2"), get("y2"))])
+        elif kind == "pin":
+            geom = ("Point", px(get("x"), get("y")))
+        else:
+            warnings.append(f"{fid} has unknown type {kind}; skipped")
+            continue
+        props["ndpa"] = ndpa
+        features.append(feature(fid, geom[0], geom[1], props))
+
+    return document(slide, [layer("ndpa", "NDP.view", "#ff0000", features)]), warnings
+
+
+# ---- driver -------------------------------------------------------------------------
+
+READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa)}
+SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
+
+
+def samples():
+    slides = {Path(s["name"]).stem: s.get("geometry")
+              for s in json.loads((CORPUS / "slides.json").read_text(encoding="utf-8"))["slides"]}
+    for fmt, (ext, reader) in READERS.items():
+        for path in sorted((CORPUS / "formats" / fmt).glob(f"*{ext}")):
+            for stem, geometry in slides.items():
+                if path.name.startswith(stem + "."):
+                    case = path.name[len(stem) + 1:-len(ext)]
+                    if case and case not in SLIDE_EXTENSIONS and "." not in case:
+                        yield path, reader, geometry
+                    break
+
+
+def main(argv):
+    check = "--check" in argv
+    failed = False
+    for path, reader, geometry in samples():
+        doc, warnings = reader(path, geometry)
+        for w in warnings:
+            print(f"  warning: {path.name}: {w}")
+        text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        out = path.with_name(path.name[: -len(path.suffix)] + ".expected.json")
+        rel = out.relative_to(CORPUS).as_posix()
+        if check:
+            same = out.exists() and json.loads(out.read_text(encoding="utf-8")) == json.loads(text)
+            print(f"{'PASS' if same else 'FAIL'} {rel}")
+            failed |= not same
+        else:
+            out.write_text(text, encoding="utf-8", newline="\n")
+            n = sum(len(l["features"]["features"]) for l in doc["layers"])
+            print(f"wrote {rel}: {len(doc['layers'])} layers, {n} features")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -6,7 +6,10 @@ writer. Its job is to catch drift between implementations, so it comes before th
 library ([plan](../plan.md), step 2).
 
 So far: two NDP.view sets on CMU-1.ndpi, an ImageScope set on CMU-1-Small-Region.svs and
-an old BioImagene file (see each format folder's README). None has expected JSON yet.
+an old BioImagene file (see each format folder's README). The NDP.view and ImageScope sets
+have expected JSON, made by `tools/reference_reader.py` and checked three ways: drawn
+over the slide, against the viewers' snapshots, and against the measurements the viewers
+show or store.
 
 ## Layout
 
@@ -21,17 +24,19 @@ corpus/
       <slide>.<case>.<ext>             the file (e.g. .geojson, .xml, .ndpa)
       <slide>.<case>.expected.json     the canonical document it reads as
       <slide>.<case>.drops.json        what writing expected.json back to this format drops
+      <slide>.<case>.<viewer>.png      the viewer's own rendering of the file, for checking
   geometry/               operation fixtures
     <operation>/
       <case>.json              input, parameters and expected results
   tools/
     fetch_slides.py       downloads slides.json into slides/ and checks them
+    reference_reader.py   writes (or, with --check, checks) the expected JSON
   SOURCES.md              where each file came from and under what license
 ```
 
 `<slide>` is the slide's file name without its extension (`CMU-1-Small-Region`), so a
-reader that needs slide geometry (NDPA) finds the slide in `slides.json`, and tests can
-run without it from a `<slide>.slide.json` holding just the geometry.
+reader that needs slide geometry (NDPA) finds it as the slide's `geometry` in
+`slides.json`, and tests run without the slide itself.
 
 `<format>` is one of `geojson`, `qupath`, `wsi-viewer`, `aperio`, `ndpa`, `ventana`, and
 later `asap`, `halo`, `histomicstk`, `sedeen`, `dicom-ann`, `coco`.
