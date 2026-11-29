@@ -13,7 +13,7 @@ annotation model and format library shared by all WSILabs apps
 - [formats.md](formats.md): what each format can and can't represent, and what writers
   drop.
 - [corpus/](corpus/README.md): layout and rules for the conformance corpus.
-- [prior-art.md](prior-art.md): earlier annotation code (2011–2023), the problems it ran
+- [prior-art/](prior-art/README.md): earlier annotation code (2011–2023), the problems it ran
   into, and what's worth carrying over.
 
 ## Coordinates

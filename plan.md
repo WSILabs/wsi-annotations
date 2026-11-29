@@ -88,7 +88,7 @@ Record the results and the decision here.
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
       hull, area/perimeter/length, affine transforms. Later: raster masks to polygons and
       back (ML output, SAM). Several of these come from earlier studies
-      ([prior-art.md](prior-art.md)).
+      ([prior-art/](prior-art/README.md)).
 - [ ] Passes the whole corpus in CI on every platform.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
