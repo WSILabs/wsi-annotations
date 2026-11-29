@@ -24,4 +24,4 @@ ImageScope does.
 Name files `<slide>.<case>.<ext>`, with the slide's name minus its extension, and give each shape a name or text that says what it is, nothing that identifies a person or a case. See [../../README.md](../../README.md).
 
 More real-world ImageScope files (from earlier work, slides not public) are in
-[../../../prior-art/samples/](../../../prior-art/samples/README.md).
+[wsi-knowledge prior-art samples](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/samples/README.md).

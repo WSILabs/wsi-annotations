@@ -5,10 +5,12 @@ apps, so annotation handling doesn't drift apart the way the two C wrappers arou
 opentile-go did (WSILabs/opentile-go#120). Tracked in
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1).
 
-**Status (2026-11-29):** planning. The model is at draft 1, with its open questions settled
-([model.md](model.md)). The corpus has its layout, slides and two samples, and more samples
-are being made ([corpus/](corpus/README.md)). The earlier attempts are summarized in
-[prior-art/](prior-art/README.md). The spike hasn't run, and there's no library repo.
+**Status (2026-11-29):** spec and corpus. The model is at draft 1, with its open questions
+settled ([model.md](model.md)). The corpus has ImageScope and NDP.view samples with their
+expected JSON and a reference reader ([corpus/](corpus/README.md)). The earlier attempts are
+summarized in [prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md).
+This repo was split out of wsi-knowledge on 2026-11-29, before the spike, so the schema,
+writers and spike land where the library will live. The spike hasn't run.
 
 ## Decisions so far
 
@@ -21,7 +23,7 @@ are being made ([corpus/](corpus/README.md)). The earlier attempts are summarize
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | The browser speaks canonical GeoJSON only. Import, export and occasional operations run server side through the library. A WASM build of the same core comes only if in-browser geometry editing ever needs it, never a separate JavaScript geometry library. |
 | Core language | Go or Rust, decided by the spike (step 3). |
-| Library repo | Created at step 4, with a name that doesn't depend on the language (e.g. `wsi-annotations`). |
+| Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. A C build, if there is one, is released as `libwsiann`, the way opentile-go releases libopentile. |
 
 ## Consumers
 
@@ -41,7 +43,7 @@ Expected in the next few months:
 
 - [x] First draft from what openscope-qt reads and writes today.
 - [x] Settle the open questions in model.md (draft 1, 2026-11-29).
-- [ ] A JSON Schema for the document (`annotations/schema/`), checked against the corpus.
+- [ ] A JSON Schema for the document (`schema/`), checked against the corpus.
 - [ ] Per-format gap tables: [formats.md](formats.md).
 - [ ] Tag v1 of the spec.
 
@@ -79,7 +81,8 @@ Record the results and the decision here.
 
 ### 4. Library v1
 
-- [ ] New repo laid out like WSILabs/opentile-go#120: core, C API with a generated header,
+- [x] Repo created (this one).
+- [ ] Laid out like WSILabs/opentile-go#120: core, C API with a generated header,
       Python bindings, release binaries per platform. Consumers use pinned releases.
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
@@ -89,7 +92,7 @@ Record the results and the decision here.
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
       hull, area/perimeter/length, affine transforms. Later: raster masks to polygons and
       back (ML output, SAM). Several of these come from earlier studies
-      ([prior-art/](prior-art/README.md)).
+      ([prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)).
 - [ ] Passes the whole corpus in CI on every platform.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
@@ -119,7 +122,6 @@ The full list, with the maybes, is in [formats.md](formats.md#not-yet-researched
 
 ## Open questions
 
-- Library repo name.
 - Whether the spec's version follows the library's releases or is versioned separately.
   Separately seems safer: several library versions will read the same spec version.
 - Which real-world sample files we're allowed to commit (see [corpus/](corpus/README.md)).

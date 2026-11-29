@@ -197,7 +197,7 @@ Tolerances are relative to the bounding box's larger side.
 A 5-position axis-aligned ring without the hint is a rectangle.
 
 Rotated rectangles and ellipses (an earlier attempt had them, see
-[prior-art/](prior-art/README.md)) aren't in 1.0: they're stored as plain polygons with no
+[prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)) aren't in 1.0: they're stored as plain polygons with no
 hint. An `angle` hint may come in a later minor version.
 
 ## Other inputs
