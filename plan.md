@@ -241,12 +241,17 @@ Steps:
       rotated rectangle, minimum width, minimum bounding circle; and P7's convex hull.
       **P6 done** (2026-11-30): `overlap` (IoU, Dice) and the Hausdorff distance, for
       comparing annotators or a model with ground truth.
+      **P7-P9 done** (2026-11-30): concave hull, validity with reasons and `make_valid`,
+      affine transforms. Every priority in operations.md is now built.
       No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
       front, split along the drawn front, each side classified by an arrow) was one study's
       workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side
       is which is the caller's logic, with a predicate. The corpus has the band split as a
       fixture (`split/band-along-its-line`).
 - [ ] Go bindings, when a Go service needs them.
+- [ ] Before the first release: macOS back in pull-request CI (since 2026-11-30 it runs on
+      master and on demand only, as its runners kept queueing until cancelled), and wheels
+      built for every platform (cibuildwheel).
 - [ ] Passes the whole corpus in CI on every platform and target.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the

@@ -329,6 +329,31 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_hausdorff_distance(
     const wsiannotations_geometry* a, const wsiannotations_geometry* b, double densify,
     const wsiannotations_units* units, double* out);
 
+
+/* ---- concave hull, validity, affine transforms ---- */
+
+/* A tighter outline than the convex hull around g's vertices, as GEOS's concave hull:
+ * ratio 1 is the convex hull, 0 the tightest; one polygon, no holes. For outlining a
+ * cluster of detected cells. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_concave_hull(
+    const wsiannotations_geometry* g, double ratio, wsiannotations_geometry** out);
+
+/* Whether g is valid (OGC rules; lines and points always are). *valid is 1 or 0; when 0,
+ * *reason (owned by the library, valid until the next call on this thread) says why and
+ * where[2] where. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_is_valid(
+    const wsiannotations_geometry* g, int* valid, const char** reason, double where[2]);
+
+/* Valid areas covering what g encloses (each polygon read even-odd: a bow tie becomes two
+ * triangles, overlapping parts merge). Lines and points come back as they are. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_make_valid(
+    const wsiannotations_geometry* g, wsiannotations_geometry** out);
+
+/* x' = a x + b y + xoff, y' = d x + e y + yoff, with m[6] = {a, b, d, e, xoff, yoff}
+ * (shapely's order). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_affine_transform(
+    const wsiannotations_geometry* g, const double m[6], wsiannotations_geometry** out);
+
 #ifdef __cplusplus
 }
 #endif

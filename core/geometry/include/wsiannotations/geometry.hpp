@@ -9,6 +9,7 @@
 // so a 200 µm buffer is round in µm (an ellipse in pixels).
 #pragma once
 
+#include <string>
 #include <vector>
 
 namespace wsiannotations::geometry {
@@ -232,6 +233,45 @@ Overlap overlap(const MultiPolygon& a, const MultiPolygon& b, const Units& units
 // densify in (0, 1], each segment is first split into 1 / densify equal parts, which brings
 // it closer to the true Hausdorff distance.
 double hausdorffDistance(const Shape& a, const Shape& b, double densify = 0, const Units& units = {});
+
+// ---- concave hull (operations.md, P7) ----
+
+// A tighter outline than the convex hull around the shape's vertices, as GEOS computes it
+// (and shapely's concave_hull): the Delaunay triangulation of the vertices, with border
+// triangles removed longest edge first while their longest border edge is over
+// min + ratio * (max - min) of the triangulation's edge lengths. ratio 1 gives the convex
+// hull, 0 the tightest; the result stays one polygon without holes. For outlining a
+// cluster of detected cells.
+Ring concaveHull(const Shape& s, double ratio);
+
+// ---- validity (operations.md, P8) ----
+
+// Whether the areas are valid by the OGC rules (lines and points always are), and if not
+// why and where: "Too few points", "Ring self-intersection", "Self-intersection" (rings
+// crossing, or parts overlapping), "Hole lies outside shell", "Nested holes", "Nested
+// shells". As shapely's is_valid_reason, but the wording of the reasons is ours.
+struct Validity {
+    bool valid = true;
+    std::string reason;  // empty when valid
+    Point where;
+};
+Validity validity(const MultiPolygon& areas);
+
+// Valid areas covering what the input encloses, read as every operation (and openscope-qt)
+// reads areas: each polygon's rings even-odd (a bow tie becomes two triangles; a hole
+// crossing its shell adds its outside part), then the parts merged (overlapping parts
+// count once). In shapely's terms, its "linework" make_valid on each part, then a union.
+// Parts that collapse to lines or points are dropped.
+MultiPolygon makeValid(const MultiPolygon& areas);
+
+// ---- affine transforms (operations.md, P9) ----
+
+// x' = a x + b y + xoff, y' = d x + e y + yoff: shapely's affine_transform matrix order
+// [a, b, d, e, xoff, yoff]. Applied to every vertex.
+struct Affine {
+    double a = 1, b = 0, d = 0, e = 1, xoff = 0, yoff = 0;
+};
+Shape affineTransform(const Shape& s, const Affine& m);
 
 // ---- measures ----
 

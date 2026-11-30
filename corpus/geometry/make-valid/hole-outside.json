@@ -1,0 +1,61 @@
+{
+  "description": "A hole outside its shell. Made valid: its area.",
+  "operation": "make-valid",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            25.0,
+            20.0
+          ],
+          [
+            25.0,
+            25.0
+          ],
+          [
+            20.0,
+            25.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            25.0,
+            20.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 125.0,
+    "valid": true,
+    "tolerance": 1e-09
+  }
+}

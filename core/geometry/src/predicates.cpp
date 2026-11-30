@@ -25,41 +25,6 @@ namespace {
 
 using P = C::Point64;
 
-// ---- exact primitives on the grid ----
-
-// Sign of (b - a) x (c - a).
-int orient(const P& a, const P& b, const P& c) {
-    const int64_t dx1 = b.x - a.x, dy1 = b.y - a.y, dx2 = c.x - a.x, dy2 = c.y - a.y;
-    constexpr int64_t kLimit = int64_t(1) << 31;
-    if (std::llabs(dx1) < kLimit && std::llabs(dy1) < kLimit && std::llabs(dx2) < kLimit && std::llabs(dy2) < kLimit) {
-        const int64_t v = dx1 * dy2 - dy1 * dx2;
-        return (v > 0) - (v < 0);
-    }
-#if defined(__SIZEOF_INT128__)
-    const __int128 v = static_cast<__int128>(dx1) * dy2 - static_cast<__int128>(dy1) * dx2;
-    return (v > 0) - (v < 0);
-#else
-    const long double v = static_cast<long double>(dx1) * dy2 - static_cast<long double>(dy1) * dx2;
-    return (v > 0) - (v < 0);
-#endif
-}
-
-bool between(int64_t v, int64_t a, int64_t b) { return std::min(a, b) <= v && v <= std::max(a, b); }
-
-bool onSegment(const P& p, const P& a, const P& b) {
-    return between(p.x, a.x, b.x) && between(p.y, a.y, b.y) && orient(a, b, p) == 0;
-}
-
-bool segmentsIntersect(const P& a, const P& b, const P& c, const P& d) {
-    const int o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
-    if (o1 * o2 < 0 && o3 * o4 < 0) return true;  // a proper crossing
-    if (o1 == 0 && onSegment(c, a, b)) return true;
-    if (o2 == 0 && onSegment(d, a, b)) return true;
-    if (o3 == 0 && onSegment(a, c, d)) return true;
-    if (o4 == 0 && onSegment(b, c, d)) return true;
-    return false;
-}
-
 struct Box {
     int64_t x0 = std::numeric_limits<int64_t>::max(), y0 = x0;
     int64_t x1 = std::numeric_limits<int64_t>::min(), y1 = x1;

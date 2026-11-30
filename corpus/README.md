@@ -99,6 +99,9 @@ tolerances, set per fixture.
 | `convex-hull`, `feret-diameter`, `minimum-rotated-rectangle`, `minimum-width`, `minimum-bounding-circle` | one geometry | `units` |
 | `overlap` | two areas | `units`; expects `iou`, `dice`, `intersection` |
 | `hausdorff-distance` | two geometries | `densify`, `units`; expects `distance` |
+| `concave-hull` | one geometry | `ratio`; expects `area` |
+| `is-valid`, `make-valid` | one geometry | expects `valid`, and for `make-valid` the `area` |
+| `affine-transform` | one geometry | `matrix`: `[a, b, d, e, xoff, yoff]`; expects `bounds` and `area` |
 
 - `join` is `round` (the default), `miter`, `square` or `bevel`; `miterLimit` defaults to 2.
 - `end` is `round` (the default), `flat` or `square` (flat, extended past the ends by the

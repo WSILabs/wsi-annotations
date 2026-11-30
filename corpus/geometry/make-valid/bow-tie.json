@@ -1,0 +1,39 @@
+{
+  "description": "A bow tie: its ring crosses itself. Made valid: its area.",
+  "operation": "make-valid",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            10.0,
+            0.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 50.0,
+    "valid": true,
+    "tolerance": 1e-09
+  }
+}

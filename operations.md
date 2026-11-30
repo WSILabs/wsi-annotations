@@ -33,9 +33,9 @@ pixels or µm like the operations already there.
 | **P4** ✓ | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
 | **P5** ✓ | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
 | **P6** ✓ | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
-| **P7** | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
-| **P8** | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
-| **P9** | Affine transforms: `translate`, `rotate`, `scale`, `skew`, `affine_transform` | Moving annotations between registered serial sections (H&E to IHC), and between scans. |
+| **P7** ✓ | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
+| **P8** ✓ | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
+| **P9** ✓ | Affine transforms: `translate`, `rotate`, `scale`, `skew`, `affine_transform` | Moving annotations between registered serial sections (H&E to IHC), and between scans. |
 
 Raster masks to polygons and back, already in the plan, isn't a GEOS function but sits with
 these: it's the most used conversion in ML work.
@@ -43,6 +43,9 @@ these: it's the most used conversion in ML work.
 Not in shapely, and added with P5: the **Feret diameter** (`feret_diameter`, the largest
 dimension, by rotating calipers on the hull) and its segment (`feret_line`, to draw as a
 measure). Size measures take µm with non-square pixels, computed in µm space.
+
+Every operation's result is valid by the OGC rules: where Clipper2 returns a ring that touches
+itself, the library splits it into simple rings (found by comparing `make_valid` with shapely).
 
 ## Every function
 
@@ -70,9 +73,9 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `offset_curve` | Later | A line parallel to a line. Clipper2 offsets open paths only as closed outlines, so it would be our own. |
 | `simplify` | **Have** | Areas stay valid (always topology-preserving); lines too. |
 | `split` | **Have** | Along lines, including a line that ends exactly on the boundary. |
-| `make_valid` | **Have**, P8 to name it | A union (even-odd per polygon, then NonZero) repairs self-intersections; today it happens inside every operation. |
+| `make_valid` | **Have** | Each part's rings even-odd, then the parts merged: shapely's default (linework) on each part, then a union. So overlapping parts merge (as shapely's structure method) and a hole crossing its shell adds its outside part (as linework). |
 | `convex_hull` | **Have** | Monotone chain on the vertices (done with P5, which needs it). |
-| `concave_hull` | P7 | Delaunay triangulation of the points, then the longest boundary edges removed (GEOS's method). Clipper2 2.0.1 has a Delaunay triangulation (`clipper.triangulation.h`, not yet vendored); otherwise our own. |
+| `concave_hull` | **Have** | GEOS's method: our own Delaunay triangulation (Bowyer-Watson) of the vertices, border triangles eroded longest edge first down to the ratio, one polygon without holes. Areas within a few percent of shapely's on random points (equal-length edges may break ties differently). |
 | `envelope` | **Have** | |
 | `clip_by_rect` | **Have** | Clipper2's general intersection, after box tests (most shapes are wholly inside a tile or miss it); holes kept. Not Clipper2's `RectClip`: with GCC 15 and recent AppleClang at `-O3` it put a corner one grid unit off. Cut points land on the 1/256 px grid. |
 | `centroid` | **Have** | Area-weighted with holes subtracted; else lines by length; else points. Matches shapely. |
@@ -113,7 +116,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `crosses`, `overlaps` | Skip | GIS distinctions that `intersects`, `contains` and `touches` cover for annotations. |
 | `relate`, `relate_pattern` | Skip | The DE-9IM matrix; GIS detail. |
 | `equals_exact`, `equals_identical` | Internal | The corpus compares within tolerances its own way. |
-| `is_valid`, `is_valid_reason` | P8 | Our own checks: too few points, self-intersecting rings, holes outside or touching their shell, overlapping parts. |
+| `is_valid`, `is_valid_reason` | **Have** | Our own checks, on the grid: too few points, ring self-intersection (repeated vertices are fine, as GEOS), rings crossing, holes outside their shell, nested holes and shells, overlapping parts. The verdict matches shapely on 2,000 random polygons; the wording of reasons is ours. |
 | `is_simple`, `is_ring`, `is_closed`, `is_ccw` | Later | |
 | `is_empty`, `is_geometry`, `is_missing`, `is_valid_input`, `is_prepared` | Skip | Binding plumbing. |
 | `has_z`, `has_m` | Model | 2D only; z is dropped on read. |
@@ -143,7 +146,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 
 | shapely | Disposition | Notes |
 |---|---|---|
-| `translate`, `rotate`, `scale`, `skew`, `affine_transform` | P9 | Pure coordinate arithmetic; shape hints are dropped when the result isn't still the hinted shape (model.md). |
+| `translate`, `rotate`, `scale`, `skew`, `affine_transform` | **Have** | `affine_transform` in the core; the others, with shapely's origins and angle conventions, in each binding. Match shapely. (Dropping shape hints a transform breaks is for document-level transforms, when they come.) |
 | `interpret_origin` | Skip | Helper. |
 
 ### Coordinates and parts
@@ -181,5 +184,5 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 |---|---|---|
 | `split` | **Have** | |
 | `orient` | Internal | As `orient_polygons`. |
-| `validate` | P8 | As `is_valid_reason`. |
+| `validate` | **Have** | As `is_valid_reason`. |
 | `triangulate`, `voronoi_diagram` | Skip | As `delaunay_triangles`, `voronoi_polygons`. |
