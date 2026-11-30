@@ -114,6 +114,24 @@ apps.
 
 The full list, with the maybes, is in [formats.md](formats.md#not-yet-researched).
 
+**Output schemas.** Each format's writer gets a schema for what it writes, added with the
+writer, once there's output to check and corpus samples to derive it from:
+
+| Format | Checked with | Source |
+|--------|--------------|--------|
+| Aperio XML, NDPA | XSD | Ours: the vendors publish none. Derived from the format docs and the corpus files the viewers wrote. |
+| ASAP, HALO, BioImagene XML | XSD | Ours, the same way, once there are samples. |
+| HistomicsTK | JSON Schema | large_image's own annotation schema. |
+| Plain GeoJSON | JSON Schema | geojson.org's; QuPath's conventions as a small schema of ours on top. |
+| DICOM ANN | DICOM validation | `dciodvfy` (dicom3tools). |
+| COCO, TIAToolbox | JSON Schema or a script | Ours, if we write them. |
+
+- **Our own vendor schemas check our writers' output only, never input.** They record what
+  we've seen the viewers write, not everything the viewers accept. Used on input, a
+  strict schema would reject real files from other versions, which readers must take.
+- Passing a schema doesn't prove the vendor's viewer opens the file. Each writer's output
+  is also opened in the viewer once and kept as a snapshot, as for reading.
+
 ### 6. Adoption
 
 - openscope-qt switches its file I/O to the library once v1 passes the corpus
