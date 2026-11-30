@@ -1,6 +1,8 @@
 /* libwsiannotations: the C API of the wsi-annotations library.
  *
  * Conventions:
+ * - Enums are 32-bit (each has a *_FORCE_32BIT_ value, never valid as an argument), so any
+ *   int a caller passes is a value the library can check and refuse.
  * - Functions return a wsiannotations_status; WSIANNOTATIONS_OK is 0. On failure,
  *   wsiannotations_last_error() describes it (per thread, valid until the next call).
  * - Objects are opaque handles, freed with their own _free function. Strings and buffers
@@ -36,12 +38,14 @@ typedef enum wsiannotations_status {
     WSIANNOTATIONS_ERROR_PARSE = 2,            /* not JSON, or nothing the model can read */
     WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION = 3, /* a newer major spec version */
     WSIANNOTATIONS_ERROR_GEOMETRY = 4,         /* geometry the operation can't take */
-    WSIANNOTATIONS_ERROR_INTERNAL = 99
+    WSIANNOTATIONS_ERROR_INTERNAL = 99,
+    WSIANNOTATIONS_STATUS_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_status;
 
 typedef enum wsiannotations_severity {
     WSIANNOTATIONS_WARNING = 0,
-    WSIANNOTATIONS_ERROR = 1
+    WSIANNOTATIONS_ERROR = 1,
+    WSIANNOTATIONS_SEVERITY_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_severity;
 
 typedef struct wsiannotations_document wsiannotations_document;
@@ -60,7 +64,8 @@ typedef enum wsiannotations_join {
     WSIANNOTATIONS_JOIN_ROUND = 0,
     WSIANNOTATIONS_JOIN_MITER = 1,
     WSIANNOTATIONS_JOIN_SQUARE = 2,
-    WSIANNOTATIONS_JOIN_BEVEL = 3
+    WSIANNOTATIONS_JOIN_BEVEL = 3,
+    WSIANNOTATIONS_JOIN_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_join;
 
 /* Spatial predicates, with shapely's (OGC) meanings: "a <predicate> b". A point on an
@@ -74,7 +79,8 @@ typedef enum wsiannotations_predicate {
     WSIANNOTATIONS_CONTAINS = 5,
     WSIANNOTATIONS_COVERS = 6,
     WSIANNOTATIONS_EQUALS = 7,     /* the same point set */
-    WSIANNOTATIONS_DWITHIN = 8     /* within a distance of each other */
+    WSIANNOTATIONS_DWITHIN = 8,    /* within a distance of each other */
+    WSIANNOTATIONS_PREDICATE_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_predicate;
 
 /* How a buffered line ends: round caps, flat at its ends, or flat but extended past them
@@ -82,7 +88,8 @@ typedef enum wsiannotations_predicate {
 typedef enum wsiannotations_end {
     WSIANNOTATIONS_END_ROUND = 0,
     WSIANNOTATIONS_END_FLAT = 1,
-    WSIANNOTATIONS_END_SQUARE = 2
+    WSIANNOTATIONS_END_SQUARE = 2,
+    WSIANNOTATIONS_END_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_end;
 
 /* ---- library ---- */
