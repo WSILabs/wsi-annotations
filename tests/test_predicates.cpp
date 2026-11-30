@@ -158,3 +158,134 @@ TEST_CASE("select: many points against a detailed region") {
     const auto near = select(pts, Predicate::DWithin, circle, 50);
     CHECK(double(near.size()) == doctest::Approx(pi * 1050 * 1050 / 49).epsilon(0.01));
 }
+
+// ---- bounds, clipping to a rectangle, representative points ----
+
+TEST_CASE("bounds") {
+    Bounds b = bounds(donut());
+    CHECK(b.x0 == 0);
+    CHECK(b.y1 == 30);
+    CHECK(bounds(Shape{}).empty());
+    Shape mixed = line({{-5, 2}, {3, 40}});
+    mixed.points = {{50, -1}};
+    b = bounds(mixed);
+    CHECK(b.x0 == -5);
+    CHECK(b.y0 == -1);
+    CHECK(b.x1 == 50);
+    CHECK(b.y1 == 40);
+}
+
+TEST_CASE("clip to a rectangle: areas keep their holes, lines are cut, points filtered") {
+    const Bounds tile{5, 5, 25, 25};
+    Shape c = clipToRect(donut(), tile);
+    REQUIRE(c.areas.size() == 1);
+    CHECK(c.areas[0].size() == 2);                 // the hole is still a hole
+    CHECK(area(c.areas) == doctest::Approx(400 - 100));
+    CHECK(clipToRect(donut(), Bounds{12, 12, 18, 18}).areas.empty());  // a tile in the hole
+    CHECK(area(clipToRect(donut(), Bounds{-5, -5, 2, 2}).areas) == 4);
+    Shape cut = clipToRect(line({{0, 10}, {30, 10}}), tile);
+    REQUIRE(cut.lines.size() == 1);
+    CHECK(length(cut.lines[0]) == 20);
+    Shape pts;
+    pts.points = {{5, 5}, {25, 10}, {26, 10}, {0, 0}};
+    CHECK(clipToRect(pts, tile).points.size() == 2);  // edges included
+}
+
+TEST_CASE("centroid") {
+    CHECK(centroid(area(0, 0, 10, 20)) == Point{5, 10});
+    Point c = centroid(donut());
+    CHECK(c.x == doctest::Approx(15));
+    CHECK(c.y == doctest::Approx(15));
+    // An L: the centroid of two rectangles weighted by area.
+    Shape l;
+    l.areas = {{{{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}, {0, 0}}}};
+    c = centroid(l);
+    CHECK(c.x == doctest::Approx((300 * 15 + 200 * 5) / 500.0));
+    CHECK(c.y == doctest::Approx((300 * 5 + 200 * 20) / 500.0));
+    CHECK(centroid(line({{0, 0}, {10, 0}, {10, 10}})) == Point{7.5, 2.5});
+    CHECK_THROWS(centroid(Shape{}));
+}
+
+TEST_CASE("point on surface: inside, even where the centroid isn't") {
+    Shape l;  // an L: its centroid (11, 11) is outside it
+    l.areas = {{{{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}, {0, 0}}}};
+    CHECK(!within(Shape{{centroid(l)}, {}, {}}, l));
+    const Point p = pointOnSurface(l);
+    CHECK(within(Shape{{p}, {}, {}}, l));
+    // A donut: its centroid is in the hole; the point isn't.
+    const Point q = pointOnSurface(donut());
+    CHECK(within(Shape{{q}, {}, {}}, donut()));
+    // A sliver thinner than a pixel.
+    const Point r = pointOnSurface(area(0, 0, 1000, 0.01));
+    CHECK(within(Shape{{r}, {}, {}}, area(0, 0, 1000, 0.01)));
+    // Lines: an interior vertex; points: the one nearest their centroid.
+    CHECK(pointOnSurface(line({{0, 0}, {10, 0}, {10, 10}})) == Point{10, 0});
+    Shape pts;
+    pts.points = {{0, 0}, {4, 4}, {10, 10}};
+    CHECK(pointOnSurface(pts) == Point{4, 4});
+}
+
+TEST_CASE("maximum inscribed circle") {
+    Circle c = maximumInscribedCircle(area(0, 0, 10, 20).areas);
+    CHECK(c.radius == doctest::Approx(5).epsilon(1e-3));
+    CHECK(c.center.x == doctest::Approx(5).epsilon(1e-3));
+    // In the donut's corner the circle touches the two outer edges and the hole's corner:
+    // centre (r, r) with r = √2 (10 - r), so r = 10√2 / (1 + √2).
+    c = maximumInscribedCircle(donut().areas);
+    CHECK(c.radius == doctest::Approx(10 * std::sqrt(2.0) / (1 + std::sqrt(2.0))).epsilon(1e-3));
+}
+
+// ---- convex hull and size ----
+
+TEST_CASE("convex hull") {
+    Shape l;  // an L: its hull fills in the notch
+    l.areas = {{{{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}, {0, 0}}}};
+    const Ring h = convexHull(l);
+    CHECK(h.front() == h.back());
+    CHECK(std::abs(ringArea(h)) == 900 - 200);  // the notch's triangle, 20 x 20 / 2
+    CHECK(convexHull(point(1, 2)).size() == 1);
+}
+
+TEST_CASE("size of a 10 x 20 rectangle") {
+    const Shape r = area(0, 0, 10, 20);
+    const Segment f = feretDiameter(r);
+    CHECK(f.length == doctest::Approx(std::sqrt(500.0)));
+    const RotatedRectangle m = minimumRotatedRectangle(r);
+    CHECK(m.length == doctest::Approx(20));
+    CHECK(m.width == doctest::Approx(10));
+    CHECK(minimumWidth(r) == doctest::Approx(10));
+    const Circle c = minimumBoundingCircle(r);
+    CHECK(c.radius == doctest::Approx(std::sqrt(125.0)));
+    CHECK(c.center.x == doctest::Approx(5));
+    CHECK(c.center.y == doctest::Approx(10));
+}
+
+TEST_CASE("size in µm with non-square pixels") {
+    const Units u = Units::microns(0.5, 0.25);  // a 10 x 10 px square is 5 x 2.5 µm
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(feretDiameter(sq, u).length == doctest::Approx(std::sqrt(25 + 6.25)));
+    CHECK(minimumWidth(sq, u) == doctest::Approx(2.5));
+    const RotatedRectangle m = minimumRotatedRectangle(sq, u);
+    CHECK(m.length == doctest::Approx(5));
+    CHECK(m.width == doctest::Approx(2.5));
+    CHECK(minimumBoundingCircle(sq, u).radius == doctest::Approx(std::sqrt(25 + 6.25) / 2));
+}
+
+TEST_CASE("size of a circle and of a tilted rectangle") {
+    Shape c;
+    Ring r;
+    const double pi = 3.14159265358979323846;
+    for (int i = 0; i <= 128; ++i) r.push_back({10 * std::cos(2 * pi * (i % 128) / 128), 10 * std::sin(2 * pi * (i % 128) / 128)});
+    c.areas = {{r}};
+    CHECK(feretDiameter(c).length == doctest::Approx(20));
+    CHECK(minimumBoundingCircle(c).radius == doctest::Approx(10));
+    CHECK(minimumWidth(c) == doctest::Approx(20).epsilon(0.001));
+    // A 4 x 12 rectangle at 30°: the minimum rotated rectangle finds it again.
+    const double a = pi / 6, ca = std::cos(a), sa = std::sin(a);
+    Shape t;
+    t.areas = {{{{0, 0}, {12 * ca, 12 * sa}, {12 * ca - 4 * sa, 12 * sa + 4 * ca}, {-4 * sa, 4 * ca}, {0, 0}}}};
+    const RotatedRectangle m = minimumRotatedRectangle(t);
+    CHECK(m.length == doctest::Approx(12));
+    CHECK(m.width == doctest::Approx(4));
+    CHECK(feretDiameter(t).length == doctest::Approx(std::sqrt(144.0 + 16)));
+}

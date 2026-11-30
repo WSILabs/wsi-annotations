@@ -1,0 +1,38 @@
+{
+  "description": "A 10 by 20 rectangle.",
+  "operation": "minimum-bounding-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            0.0,
+            20.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "radius": 11.180339887498949,
+    "tolerance": 1e-09
+  }
+}

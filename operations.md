@@ -29,9 +29,9 @@ pixels or µm like the operations already there.
 |---|---|---|
 | **P1** ✓ | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
 | **P2** ✓ | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
-| **P3** | `bounds`, `envelope`, and **clip to a rectangle** (Clipper2's `RectClip`) | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
-| **P4** | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
-| **P5** | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
+| **P3** ✓ | `bounds`, `envelope`, and **clip to a rectangle** | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
+| **P4** ✓ | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
+| **P5** ✓ | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
 | **P6** | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
 | **P7** | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
 | **P8** | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
@@ -39,6 +39,10 @@ pixels or µm like the operations already there.
 
 Raster masks to polygons and back, already in the plan, isn't a GEOS function but sits with
 these: it's the most used conversion in ML work.
+
+Not in shapely, and added with P5: the **Feret diameter** (`feret_diameter`, the largest
+dimension, by rotating calipers on the hull) and its segment (`feret_line`, to draw as a
+measure). Size measures take µm with non-square pixels, computed in µm space.
 
 ## Every function
 
@@ -67,16 +71,16 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `simplify` | **Have** | Areas stay valid (always topology-preserving); lines too. |
 | `split` | **Have** | Along lines, including a line that ends exactly on the boundary. |
 | `make_valid` | **Have**, P8 to name it | A union (even-odd per polygon, then NonZero) repairs self-intersections; today it happens inside every operation. |
-| `convex_hull` | P7 | Monotone chain on the vertices. |
+| `convex_hull` | **Have** | Monotone chain on the vertices (done with P5, which needs it). |
 | `concave_hull` | P7 | Delaunay triangulation of the points, then the longest boundary edges removed (GEOS's method). Clipper2 2.0.1 has a Delaunay triangulation (`clipper.triangulation.h`, not yet vendored); otherwise our own. |
-| `envelope` | P3 | |
-| `clip_by_rect` | P3 | Clipper2's `RectClip64` and `RectClipLines64`: much faster than a general intersection. |
-| `centroid` | P4 | Area-weighted, for polygons with holes. |
-| `point_on_surface` | P4 | Pole of inaccessibility (the "polylabel" algorithm): a point inside and well away from the edge, which suits labels. It's also P5's maximum inscribed circle. |
-| `minimum_rotated_rectangle`, `oriented_envelope` | P5 | Rotating calipers on the convex hull. |
-| `minimum_bounding_circle`, `minimum_bounding_radius` | P5 | Welzl's algorithm. |
-| `maximum_inscribed_circle` | P5 | Polylabel (as `point_on_surface`). |
-| `minimum_width` | P5 | Rotating calipers on the convex hull. |
+| `envelope` | **Have** | |
+| `clip_by_rect` | **Have** | Clipper2's general intersection, after box tests (most shapes are wholly inside a tile or miss it); holes kept. Not Clipper2's `RectClip`: with GCC 15 and recent AppleClang at `-O3` it put a corner one grid unit off. Cut points land on the 1/256 px grid. |
+| `centroid` | **Have** | Area-weighted with holes subtracted; else lines by length; else points. Matches shapely. |
+| `point_on_surface` | **Have** | Pole of inaccessibility (the "polylabel" algorithm): a point inside and well away from the edge, which suits labels. It's also P5's maximum inscribed circle. |
+| `minimum_rotated_rectangle`, `oriented_envelope` | **Have** | On the convex hull, a side along each edge in turn; with its length and width. |
+| `minimum_bounding_circle`, `minimum_bounding_radius` | **Have** | Welzl's algorithm on the hull. |
+| `maximum_inscribed_circle` | **Have** | Polylabel (as `point_on_surface`), to a precision. Matches shapely. |
+| `minimum_width` | **Have** | On the convex hull. |
 | `boundary` | Later | The rings as lines; `Geometry` already gives them. |
 | `normalize` | Internal | The corpus compares paths order-free already. |
 | `orient_polygons` | Internal | Writers for formats that require a winding order. The model doesn't promise one. |
@@ -121,7 +125,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `area` | **Have** | Pixels² or µm². |
 | `length` | **Have** | Lines; perimeter for polygons. |
 | `distance` | **Have** | The minimum over points and segments; 0 when they intersect. Matches shapely. |
-| `bounds`, `total_bounds` | P3 | |
+| `bounds`, `total_bounds` | **Have** | `bounds`. |
 | `hausdorff_distance` | P6 | Discrete, on the vertices (optionally densified), as GEOS. |
 | IoU, Dice | P6 | Not in shapely: intersection and union areas. |
 | `frechet_distance` | Skip | Order-dependent curve similarity; Hausdorff covers boundary agreement. |

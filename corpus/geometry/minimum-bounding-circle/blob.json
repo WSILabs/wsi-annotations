@@ -1,0 +1,46 @@
+{
+  "description": "An irregular hexagon, like a freehand outline.",
+  "operation": "minimum-bounding-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            40.0,
+            5.0
+          ],
+          [
+            55.0,
+            30.0
+          ],
+          [
+            35.0,
+            50.0
+          ],
+          [
+            10.0,
+            45.0
+          ],
+          [
+            -5.0,
+            20.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "radius": 31.808928911195807,
+    "tolerance": 1e-09
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "description": "An L: its hull fills the notch.",
+  "operation": "minimum-bounding-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            10.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            10.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "radius": 21.213203435596427,
+    "tolerance": 1e-09
+  }
+}

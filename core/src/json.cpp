@@ -481,7 +481,9 @@ bool readPolygon(yyjson_val* v, std::vector<std::vector<geometry::Point>>* rings
     return true;
 }
 
-bool readGeometryValue(yyjson_val* v, Geometry* g, std::string* why) {
+// allowEmpty: a Multi* with no members (an empty result) is fine as a standalone geometry,
+// but not as a feature's geometry (model.md: one or more parts).
+bool readGeometryValue(yyjson_val* v, Geometry* g, std::string* why, bool allowEmpty = false) {
     if (!yyjson_is_obj(v)) {
         *why = "no geometry";
         return false;
@@ -495,6 +497,7 @@ bool readGeometryValue(yyjson_val* v, Geometry* g, std::string* why) {
     yyjson_val* c = yyjson_obj_get(v, "coordinates");
     g->parts.clear();
     auto eachMember = [&](auto readOne) -> bool {
+        if (allowEmpty && yyjson_is_arr(c) && yyjson_arr_size(c) == 0) return true;
         if (!yyjson_is_arr(c) || yyjson_arr_size(c) == 0) {
             *why = t + " has no members";
             return false;
@@ -1153,6 +1156,24 @@ geometry::MultiPolygon Geometry::toMultiPolygon() const {
     return mp;
 }
 
+Geometry Geometry::fromShape(const geometry::Shape& s, GeometryType like) {
+    Geometry g;
+    switch (like) {
+    case GeometryType::Point:
+    case GeometryType::MultiPoint:
+        g.type = s.points.size() == 1 && like == GeometryType::Point ? GeometryType::Point : GeometryType::MultiPoint;
+        for (const auto& p : s.points) g.parts.push_back({{p}});
+        return g;
+    case GeometryType::LineString:
+    case GeometryType::MultiLineString:
+        g.type = s.lines.size() == 1 && like == GeometryType::LineString ? GeometryType::LineString
+                                                                        : GeometryType::MultiLineString;
+        for (const auto& l : s.lines) g.parts.push_back({l});
+        return g;
+    default: return fromMultiPolygon(s.areas);
+    }
+}
+
 geometry::Shape Geometry::toShape() const {
     geometry::Shape s;
     switch (type) {
@@ -1187,7 +1208,7 @@ Geometry readGeometry(std::string_view text) {
     DocPtr doc = parse(text);
     Geometry g;
     std::string why;
-    if (!readGeometryValue(yyjson_doc_get_root(doc.get()), &g, &why)) throw ReadError(why, "bad-geometry");
+    if (!readGeometryValue(yyjson_doc_get_root(doc.get()), &g, &why, true)) throw ReadError(why, "bad-geometry");
     return g;
 }
 

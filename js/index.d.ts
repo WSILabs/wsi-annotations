@@ -57,6 +57,21 @@ export interface Geometry {
   select(items: AnyGeometry[], predicate: Predicate, region: AnyGeometry, options?: SelectOptions): number[];
   /** select for points as flat [x0, y0, x1, y1, ...]. */
   selectPoints(xy: Flat, predicate: Predicate, region: AnyGeometry, options?: SelectOptions): Uint32Array;
+  /** [x0, y0, x1, y1]. */
+  bounds(g: AnyGeometry): [number, number, number, number];
+  envelope(g: AnyGeometry): Polygon;
+  /** The part inside the rectangle (edges included), fast, for tiles; the input's kind. */
+  clipByRect<G extends AnyGeometry>(g: G, x0: number, y0: number, x1: number, y1: number): G;
+  centroid(g: AnyGeometry): Point;
+  /** A point on the geometry, for a label: inside areas, far from their edges. */
+  pointOnSurface(g: AnyGeometry): Point;
+  maximumInscribedCircle(g: Area | Feature<Area>, precision?: number): { center: Position; radius: number };
+  convexHull(g: AnyGeometry): Polygon | LineString | Point;
+  /** The largest dimension (maximum Feret diameter). */
+  feretDiameter(g: AnyGeometry, options?: MeasureOptions): { length: number; line: LineString };
+  minimumRotatedRectangle(g: AnyGeometry, options?: MeasureOptions): { polygon: Polygon; length: number; width: number };
+  minimumWidth(g: AnyGeometry, options?: MeasureOptions): number;
+  minimumBoundingCircle(g: AnyGeometry, options?: MeasureOptions): { center: Position; radius: number };
   /** The WebAssembly module's flat-coordinate functions. */
   readonly flat: {
     union(multipolygons: Flat[][][]): Float64Array[][];

@@ -432,4 +432,163 @@ wsiannotations_status wsiannotations_select_points(const double* xy, size_t coun
     });
 }
 
+wsiannotations_status wsiannotations_geometry_bounds(const wsiannotations_geometry* g, double out[4]) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    const geometry::Bounds b = geometry::bounds(g->g.toShape());
+    if (b.empty()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "an empty geometry has no bounds");
+    out[0] = b.x0;
+    out[1] = b.y0;
+    out[2] = b.x1;
+    out[3] = b.y1;
+    return WSIANNOTATIONS_OK;
+}
+
+wsiannotations_status wsiannotations_envelope(const wsiannotations_geometry* g, wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    const geometry::Bounds b = geometry::bounds(g->g.toShape());
+    if (b.empty()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "an empty geometry has no envelope");
+    return guarded([&] {
+        Geometry e;
+        if (b.x0 == b.x1 && b.y0 == b.y1) {
+            e.type = GeometryType::Point;
+            e.parts = {{{{b.x0, b.y0}}}};
+        } else if (b.x0 == b.x1 || b.y0 == b.y1) {
+            e.type = GeometryType::LineString;
+            e.parts = {{{{b.x0, b.y0}, {b.x1, b.y1}}}};
+        } else {
+            e.type = GeometryType::Polygon;
+            e.parts = {{{{b.x0, b.y0}, {b.x1, b.y0}, {b.x1, b.y1}, {b.x0, b.y1}, {b.x0, b.y0}}}};
+        }
+        *out = new wsiannotations_geometry{std::move(e)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_clip_by_rect(const wsiannotations_geometry* g, double x0, double y0, double x1,
+                                                  double y1, wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (!(x0 <= x1 && y0 <= y1)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "the rectangle is empty");
+    return guarded([&] {
+        const geometry::Shape clipped = geometry::clipToRect(g->g.toShape(), geometry::Bounds{x0, y0, x1, y1});
+        *out = new wsiannotations_geometry{Geometry::fromShape(clipped, g->g.type)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+namespace {
+
+wsiannotations_status givePoint(const geometry::Point& p, wsiannotations_geometry** out) {
+    Geometry g;
+    g.type = GeometryType::Point;
+    g.parts = {{{p}}};
+    *out = new wsiannotations_geometry{std::move(g)};
+    return WSIANNOTATIONS_OK;
+}
+
+}  // namespace
+
+wsiannotations_status wsiannotations_centroid(const wsiannotations_geometry* g, wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] { return givePoint(geometry::centroid(g->g.toShape()), out); });
+}
+
+wsiannotations_status wsiannotations_point_on_surface(const wsiannotations_geometry* g,
+                                                      wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] { return givePoint(geometry::pointOnSurface(g->g.toShape()), out); });
+}
+
+wsiannotations_status wsiannotations_maximum_inscribed_circle(const wsiannotations_geometry* areas, double precision,
+                                                              double out[3]) {
+    if (!out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (auto st = needAreas({areas})) return st;
+    return guarded([&] {
+        const geometry::Circle c = geometry::maximumInscribedCircle(areas->g.toMultiPolygon(), precision);
+        out[0] = c.center.x;
+        out[1] = c.center.y;
+        out[2] = c.radius;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_convex_hull(const wsiannotations_geometry* g, wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        const geometry::Ring h = geometry::convexHull(g->g.toShape());
+        if (h.empty()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "an empty geometry has no hull");
+        Geometry r;
+        if (h.size() == 1) {
+            r.type = GeometryType::Point;
+            r.parts = {{{h[0]}}};
+        } else if (h.size() == 2) {
+            r.type = GeometryType::LineString;
+            r.parts = {{h}};
+        } else {
+            r.type = GeometryType::Polygon;
+            r.parts = {{h}};
+        }
+        *out = new wsiannotations_geometry{std::move(r)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_feret_diameter(const wsiannotations_geometry* g, const wsiannotations_units* units,
+                                                    double out[5]) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        const geometry::Segment f = geometry::feretDiameter(g->g.toShape(), unitsOf(units));
+        out[0] = f.a.x;
+        out[1] = f.a.y;
+        out[2] = f.b.x;
+        out[3] = f.b.y;
+        out[4] = f.length;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_minimum_rotated_rectangle(const wsiannotations_geometry* g,
+                                                               const wsiannotations_units* units,
+                                                               wsiannotations_geometry** out, double sides[2]) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        const geometry::RotatedRectangle m = geometry::minimumRotatedRectangle(g->g.toShape(), unitsOf(units));
+        Geometry r;
+        r.type = GeometryType::Polygon;
+        r.parts = {{m.corners}};
+        *out = new wsiannotations_geometry{std::move(r)};
+        if (sides) {
+            sides[0] = m.length;
+            sides[1] = m.width;
+        }
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_minimum_width(const wsiannotations_geometry* g, const wsiannotations_units* units,
+                                                   double* out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        *out = geometry::minimumWidth(g->g.toShape(), unitsOf(units));
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_minimum_bounding_circle(const wsiannotations_geometry* g,
+                                                             const wsiannotations_units* units, double out[3]) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        const geometry::Circle c = geometry::minimumBoundingCircle(g->g.toShape(), unitsOf(units));
+        out[0] = c.center.x;
+        out[1] = c.center.y;
+        out[2] = c.radius;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
 }  // extern "C"

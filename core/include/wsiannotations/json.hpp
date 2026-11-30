@@ -48,7 +48,8 @@ struct WriteOptions {
 std::string writeJson(const Document& doc, const WriteOptions& options = {});
 
 // One geometry as a GeoJSON geometry object, and back. readGeometry throws ReadError for
-// anything the model wouldn't load (a GeometryCollection, too few positions, ...).
+// anything the model wouldn't load (a GeometryCollection, too few positions, ...); unlike a
+// feature's geometry, an empty Multi* (an empty result) is allowed.
 Geometry readGeometry(std::string_view text);
 std::string writeGeometry(const Geometry& g);
 

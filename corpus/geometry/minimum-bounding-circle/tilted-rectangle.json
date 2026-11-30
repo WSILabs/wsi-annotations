@@ -1,0 +1,38 @@
+{
+  "description": "A 4 by 12 rectangle at 30 degrees.",
+  "operation": "minimum-bounding-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.392304845413264,
+            5.999999999999999
+          ],
+          [
+            8.392304845413264,
+            9.464101615137753
+          ],
+          [
+            -1.9999999999999998,
+            3.464101615137755
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "radius": 6.324555320336758,
+    "tolerance": 1e-09
+  }
+}

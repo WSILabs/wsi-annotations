@@ -94,6 +94,9 @@ tolerances, set per fixture.
 | `predicates` | two geometries, a then b | |
 | `distance` | two geometries | `units` |
 | `select` | the region, then the items | `predicate`, `distance` (for `dwithin`), `units` |
+| `bounds`, `centroid`, `point-on-surface`, `maximum-inscribed-circle` | one geometry | |
+| `clip-by-rect` | one geometry | `rect`: `[x0, y0, x1, y1]` |
+| `convex-hull`, `feret-diameter`, `minimum-rotated-rectangle`, `minimum-width`, `minimum-bounding-circle` | one geometry | `units` |
 
 - `join` is `round` (the default), `miter`, `square` or `bevel`; `miterLimit` defaults to 2.
 - `end` is `round` (the default), `flat` or `square` (flat, extended past the ends by the
@@ -105,7 +108,11 @@ tolerances, set per fixture.
 - `predicates` expects whether "a <predicate> b" holds for each of `intersects`,
   `disjoint`, `touches`, `within`, `coveredBy`, `contains`, `covers` and `equals`, with
   shapely's (OGC) meanings: shapely made these answers. `distance` expects `distance`;
-  `select` expects the `indices` of the items for which "item <predicate> region" holds. openscope-qt's operation tests (`tests/test_annotations.cpp`)
+  `select` expects the `indices` of the items for which "item <predicate> region" holds.
+  The rest expect `bounds` (`[x0, y0, x1, y1]`), a `point` (`[x, y]`), `within` (the point is
+  inside the shape: implementations may pick different points), `radius`, `length` (a
+  clipped line's, the Feret diameter, the minimum width), or `area` (the hull's, the
+  minimum rotated rectangle's). openscope-qt's operation tests (`tests/test_annotations.cpp`)
 are the first source of cases: holes, multipolygons, touching edges, self-intersecting
 input.
 

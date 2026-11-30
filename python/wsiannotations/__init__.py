@@ -34,6 +34,9 @@ __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsE
            "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
            "split", "area", "length", "intersects", "disjoint", "touches", "within", "covered_by", "contains",
            "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
+           "bounds", "envelope", "clip_by_rect", "centroid", "point_on_surface", "maximum_inscribed_circle",
+           "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
+           "minimum_width", "minimum_bounding_circle",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
@@ -351,6 +354,103 @@ def select_points(xy: Any, predicate: str, region: GeometryLike, distance: float
     _check(lib.wsiannotations_select_points(buf, n, _predicate(predicate), reg._h, distance, _units(units), out,
                                             ctypes.byref(count)))
     return list(out[: count.value])
+
+
+# ---- bounds, clipping to a rectangle, representative points ----
+
+
+def bounds(geometry: GeometryLike) -> tuple:
+    """(x0, y0, x1, y1): the bounding box in pixels."""
+    g, out = _geom(geometry), (ctypes.c_double * 4)()
+    _check(lib.wsiannotations_geometry_bounds(g._h, out))
+    return tuple(out)
+
+
+def envelope(geometry: GeometryLike) -> Geometry:
+    """The bounding box as a Polygon."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_envelope, g._h)
+
+
+def clip_by_rect(geometry: GeometryLike, x0: float, y0: float, x1: float, y1: float) -> Geometry:
+    """The part inside the rectangle (edges included), fast: for cutting annotations into
+    tiles. Areas keep their holes, lines are cut, points outside are dropped."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_clip_by_rect, g._h, x0, y0, x1, y1)
+
+
+def centroid(geometry: GeometryLike) -> Geometry:
+    """The centre of mass, as a Point; it may lie outside a concave shape."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_centroid, g._h)
+
+
+def point_on_surface(geometry: GeometryLike) -> Geometry:
+    """A Point on the geometry, for a label: inside areas, as far from their edges as possible."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_point_on_surface, g._h)
+
+
+def maximum_inscribed_circle(areas: GeometryLike, precision: float = 0) -> tuple:
+    """((cx, cy), radius): the largest circle inside the areas, in pixels."""
+    g, out = _geom(areas), (ctypes.c_double * 3)()
+    _check(lib.wsiannotations_maximum_inscribed_circle(g._h, precision, out))
+    return (out[0], out[1]), out[2]
+
+
+# ---- convex hull and size (in pixels, or µm with units: with non-square pixels the
+# rectangle and circle are true in µm) ----
+
+
+def convex_hull(geometry: GeometryLike) -> Geometry:
+    """The smallest convex polygon around the geometry."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_convex_hull, g._h)
+
+
+def _feret(geometry: GeometryLike, units: Optional[Units]):
+    g, out = _geom(geometry), (ctypes.c_double * 5)()
+    _check(lib.wsiannotations_feret_diameter(g._h, _units(units), out))
+    return out
+
+
+def feret_diameter(geometry: GeometryLike, units: Optional[Units] = None) -> float:
+    """The largest dimension (maximum Feret diameter): a tumour's size as reports give it."""
+    return _feret(geometry, units)[4]
+
+
+def feret_line(geometry: GeometryLike) -> Geometry:
+    """The largest dimension as a LineString, to draw as a measure."""
+    o = _feret(geometry, None)
+    return Geometry.from_geojson({"type": "LineString", "coordinates": [[o[0], o[1]], [o[2], o[3]]]})
+
+
+def minimum_rotated_rectangle(geometry: GeometryLike, units: Optional[Units] = None) -> Geometry:
+    """The smallest-area rectangle around the geometry, at any angle, as a Polygon."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_minimum_rotated_rectangle, g._h, _units(units))
+
+
+def rectangle_sides(geometry: GeometryLike, units: Optional[Units] = None) -> tuple:
+    """(length, width) of the minimum rotated rectangle, length >= width."""
+    g, out, sides = _geom(geometry), ctypes.c_void_p(), (ctypes.c_double * 2)()
+    _check(lib.wsiannotations_minimum_rotated_rectangle(g._h, _units(units), ctypes.byref(out), sides))
+    Geometry(out.value)  # freed when dropped
+    return sides[0], sides[1]
+
+
+def minimum_width(geometry: GeometryLike, units: Optional[Units] = None) -> float:
+    """The narrowest the geometry is at any angle (minimum caliper width)."""
+    g, out = _geom(geometry), ctypes.c_double()
+    _check(lib.wsiannotations_minimum_width(g._h, _units(units), ctypes.byref(out)))
+    return out.value
+
+
+def minimum_bounding_circle(geometry: GeometryLike, units: Optional[Units] = None) -> tuple:
+    """((cx, cy), radius): the smallest circle around the geometry (centre in pixels)."""
+    g, out = _geom(geometry), (ctypes.c_double * 3)()
+    _check(lib.wsiannotations_minimum_bounding_circle(g._h, _units(units), out))
+    return (out[0], out[1]), out[2]
 
 
 def union(geometries: Iterable[Any]) -> Geometry:

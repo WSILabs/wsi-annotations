@@ -107,6 +107,52 @@ def test_geometry_fixture(path):
         assert abs(wa.distance(inp[0], inp[1], units=units) - want["distance"]) <= want.get("tolerance", 1e-9) * max(
             want["distance"], 1)
         return
+    tol = want.get("tolerance", 1e-9)
+
+    def near(got, expected):
+        return abs(got - expected) <= tol * max(abs(expected), 1)
+
+    if op == "bounds":
+        assert all(near(g, w) for g, w in zip(wa.bounds(inp[0]), want["bounds"]))
+        return
+    if op in ("centroid", "point-on-surface"):
+        p = (wa.centroid if op == "centroid" else wa.point_on_surface)(inp[0])
+        x, y = p.__geo_interface__["coordinates"]
+        if "point" in want:
+            assert near(x, want["point"][0]) and near(y, want["point"][1])
+        if "within" in want:
+            assert wa.within(p, inp[0]) == want["within"]
+        return
+    if op == "convex-hull":
+        assert near(wa.convex_hull(inp[0]).area, want["area"])
+        return
+    if op == "feret-diameter":
+        assert near(wa.feret_diameter(inp[0], units=units), want["length"])
+        return
+    if op == "minimum-width":
+        assert near(wa.minimum_width(inp[0], units=units), want["length"])
+        return
+    if op == "minimum-rotated-rectangle":
+        length, width = wa.rectangle_sides(inp[0], units=units)
+        assert near(length * width, want["area"])
+        return
+    if op == "minimum-bounding-circle":
+        assert near(wa.minimum_bounding_circle(inp[0], units=units)[1], want["radius"])
+        return
+    if op == "maximum-inscribed-circle":
+        assert near(wa.maximum_inscribed_circle(inp[0])[1], want["radius"])
+        return
+    if op == "clip-by-rect":
+        c = wa.clip_by_rect(inp[0], *params["rect"])
+        if "length" in want:
+            assert near(wa.length(c), want["length"])
+            return
+        gi = c.__geo_interface__
+        polys = [gi["coordinates"]] if gi["type"] == "Polygon" else gi["coordinates"]
+        assert near(c.area, want["area"])
+        assert len(polys) == want["polygons"]
+        assert sum(len(p) - 1 for p in polys) == want["holes"]
+        return
     if op == "select":
         got = wa.select(inp[1:], PREDICATE_NAMES[params["predicate"]], inp[0], params.get("distance", 0), units)
         assert got == want["indices"]

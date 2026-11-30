@@ -327,6 +327,80 @@ void fixture(const fs::path& file, const fs::path& root) {
             if (got != want) return report("FAIL", name, operation, "other indices");
             return report("PASS", name, operation);
         }
+        const double tol = num(expect, "tolerance", 1e-9);
+        auto near = [&](double got, double want) { return std::abs(got - want) <= tol * std::max(std::abs(want), 1.0); };
+        auto pointIs = [&](const geometry::Point& p) {
+            yyjson_val* w = yyjson_obj_get(expect, "point");
+            return !w || (near(p.x, yyjson_get_num(yyjson_arr_get(w, 0))) && near(p.y, yyjson_get_num(yyjson_arr_get(w, 1))));
+        };
+        if (operation == "bounds") {
+            const geometry::Bounds b = geometry::bounds(inputs.at(0).toShape());
+            yyjson_val* w = yyjson_obj_get(expect, "bounds");
+            const double got[] = {b.x0, b.y0, b.x1, b.y1};
+            for (size_t i = 0; i < 4; ++i)
+                if (!near(got[i], yyjson_get_num(yyjson_arr_get(w, i)))) return report("FAIL", name, operation, "other bounds");
+            return report("PASS", name, operation);
+        }
+        if (operation == "centroid") {
+            if (!pointIs(geometry::centroid(inputs.at(0).toShape()))) return report("FAIL", name, operation, "other point");
+            return report("PASS", name, operation);
+        }
+        if (operation == "point-on-surface") {
+            const geometry::Shape s = inputs.at(0).toShape();
+            const geometry::Point p = geometry::pointOnSurface(s);
+            if (!pointIs(p)) return report("FAIL", name, operation, "other point");
+            yyjson_val* w = yyjson_obj_get(expect, "within");
+            if (w && yyjson_get_bool(w) != geometry::within(geometry::Shape{{p}, {}, {}}, s))
+                return report("FAIL", name, operation, "the point isn't within the shape");
+            return report("PASS", name, operation);
+        }
+        if (operation == "convex-hull") {
+            const double a = std::abs(geometry::ringArea(geometry::convexHull(inputs.at(0).toShape())));
+            if (!near(a, num(expect, "area", 0))) return report("FAIL", name, operation, "area " + std::to_string(a));
+            return report("PASS", name, operation);
+        }
+        if (operation == "feret-diameter" || operation == "minimum-width") {
+            const geometry::Shape s = inputs.at(0).toShape();
+            const double len = operation == "feret-diameter" ? geometry::feretDiameter(s, unitsOf(params)).length
+                                                             : geometry::minimumWidth(s, unitsOf(params));
+            if (!near(len, num(expect, "length", 0))) return report("FAIL", name, operation, "length " + std::to_string(len));
+            return report("PASS", name, operation);
+        }
+        if (operation == "minimum-rotated-rectangle") {
+            const geometry::RotatedRectangle m = geometry::minimumRotatedRectangle(inputs.at(0).toShape(), unitsOf(params));
+            if (!near(m.length * m.width, num(expect, "area", 0)))
+                return report("FAIL", name, operation, "area " + std::to_string(m.length * m.width));
+            return report("PASS", name, operation);
+        }
+        if (operation == "minimum-bounding-circle") {
+            const double r = geometry::minimumBoundingCircle(inputs.at(0).toShape(), unitsOf(params)).radius;
+            if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));
+            return report("PASS", name, operation);
+        }
+        if (operation == "maximum-inscribed-circle") {
+            const double r = geometry::maximumInscribedCircle(inputs.at(0).toMultiPolygon()).radius;
+            if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));
+            return report("PASS", name, operation);
+        }
+        if (operation == "clip-by-rect") {
+            yyjson_val* rect = yyjson_obj_get(params, "rect");
+            const geometry::Shape c = geometry::clipToRect(
+                inputs.at(0).toShape(), geometry::Bounds{yyjson_get_num(yyjson_arr_get(rect, 0)), yyjson_get_num(yyjson_arr_get(rect, 1)),
+                                                         yyjson_get_num(yyjson_arr_get(rect, 2)), yyjson_get_num(yyjson_arr_get(rect, 3))});
+            if (yyjson_obj_get(expect, "length")) {
+                double len = 0;
+                for (const auto& l : c.lines) len += geometry::length(l);
+                if (!near(len, num(expect, "length", 0))) return report("FAIL", name, operation, "length " + std::to_string(len));
+                return report("PASS", name, operation);
+            }
+            size_t holes = 0;
+            for (const auto& poly : c.areas) holes += poly.size() - 1;
+            if (!near(geometry::area(c.areas), num(expect, "area", 0)) ||
+                c.areas.size() != size_t(num(expect, "polygons", double(c.areas.size()))) ||
+                holes != size_t(num(expect, "holes", double(holes))))
+                return report("FAIL", name, operation, "area " + std::to_string(geometry::area(c.areas)));
+            return report("PASS", name, operation);
+        }
         Result r;
         try {
             r = run(operation, inputs, params);

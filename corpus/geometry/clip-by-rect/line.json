@@ -1,0 +1,39 @@
+{
+  "description": "A line cut by a tile; the cut points land on the 1/256 px grid.",
+  "operation": "clip-by-rect",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          12.0,
+          3.0
+        ],
+        [
+          25.0,
+          17.0
+        ],
+        [
+          40.0,
+          10.0
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "rect": [
+      5,
+      0,
+      30,
+      15
+    ]
+  },
+  "expect": {
+    "length": 25.267852446179877,
+    "tolerance": 0.0001
+  }
+}

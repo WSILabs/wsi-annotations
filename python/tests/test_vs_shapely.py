@@ -107,3 +107,40 @@ def test_select_matches_one_by_one():
         if i not in near:
             assert (i in ours) == shapely.within(Point(p), region), p
     assert len(near) < 0.01 * len(pts)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_bounds_centroid_and_clipping_match_shapely(seed):
+    rng = random.Random(500 + seed)
+    for a, _ in cases(200, 500 + seed):
+        g = geojson(a)
+        assert wa.bounds(g) == pytest.approx(a.bounds)
+        c = wa.centroid(g).__geo_interface__["coordinates"]
+        assert c == pytest.approx((a.centroid.x, a.centroid.y), abs=1e-9)
+        if a.geom_type in ("Polygon", "MultiPolygon"):
+            assert wa.within(wa.point_on_surface(g), g)
+            x0, y0 = rng.randint(-2, SPAN), rng.randint(-2, SPAN)
+            rect = (x0, y0, x0 + rng.randint(1, 8), y0 + rng.randint(1, 8))
+            # Where a slanted edge crosses the tile's edge, the cut point lands on the 1/256 px
+            # grid: the area may differ by at most the tile's perimeter times a grid unit.
+            grid = 2 * ((rect[2] - rect[0]) + (rect[3] - rect[1])) / 256
+            assert wa.clip_by_rect(g, *rect).area == pytest.approx(shapely.clip_by_rect(a, *rect).area, abs=grid)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_size_matches_shapely(seed):
+    import itertools
+    import math
+    for a, _ in cases(150, 900 + seed):
+        g = geojson(a)
+        hull = a.convex_hull
+        if hull.geom_type != "Polygon":
+            continue
+        assert wa.convex_hull(g).area == pytest.approx(hull.area, abs=1e-9)
+        pts = list(hull.exterior.coords)
+        feret = max(math.dist(p, q) for p, q in itertools.combinations(pts, 2))
+        assert wa.feret_diameter(g) == pytest.approx(feret, abs=1e-9)
+        assert wa.minimum_width(g) == pytest.approx(shapely.minimum_width(a).length, abs=1e-9)
+        length, width = wa.rectangle_sides(g)
+        assert length * width == pytest.approx(shapely.minimum_rotated_rectangle(a).area, abs=1e-9)
+        assert wa.minimum_bounding_circle(g)[1] == pytest.approx(shapely.minimum_bounding_radius(a), abs=1e-9)
