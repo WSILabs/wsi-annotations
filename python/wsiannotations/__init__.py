@@ -30,7 +30,7 @@ from typing import Any, Iterable, List, NamedTuple, Optional, Union
 from . import _capi
 from ._capi import lib
 
-__all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Units", "microns",
+__all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Slide", "Units", "microns",
            "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
            "split", "area", "length", "intersects", "disjoint", "touches", "within", "covered_by", "contains",
            "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
@@ -44,7 +44,8 @@ __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsE
 __version__ = lib.wsiannotations_version().decode()
 spec_version = lib.wsiannotations_spec_version().decode()
 
-_STATUS = {1: "invalid argument", 2: "parse error", 3: "unsupported version", 4: "geometry error", 99: "internal error"}
+_STATUS = {1: "invalid argument", 2: "parse error", 3: "unsupported version", 4: "geometry error",
+           5: "needs slide geometry", 99: "internal error"}
 
 
 class WsiAnnotationsError(Exception):
@@ -71,6 +72,26 @@ class Issue(NamedTuple):
 
     def __str__(self) -> str:
         return f"{self.severity}: {self.message} ({self.path})"
+
+
+class Slide(NamedTuple):
+    """A slide's geometry, from the slide itself (opentile-go can fill it in). NDPA needs all
+    of it (its coordinates are nm from the slide's centre); where a file also says, the slide
+    wins and a mismatch is reported."""
+
+    width: Optional[float] = None    # level-0 size in px
+    height: Optional[float] = None
+    mpp_x: Optional[float] = None    # µm per level-0 px
+    mpp_y: Optional[float] = None
+    offset_x_nm: Optional[float] = None  # Hamamatsu: the image centre's offset from the slide centre
+    offset_y_nm: Optional[float] = None
+
+
+def _slide(slide: Optional[Slide]):
+    if slide is None:
+        return None
+    nan = float("nan")
+    return ctypes.byref(_capi.slide_t(*[nan if v is None else float(v) for v in slide]))
 
 
 class Units(NamedTuple):
@@ -646,10 +667,11 @@ class Layer:
 class Document:
     """An annotation document in the canonical model (model.md)."""
 
-    __slots__ = ("_h",)
+    __slots__ = ("_h", "format")
 
-    def __init__(self, handle: int):
+    def __init__(self, handle: int, format: str = "json"):
         self._h = handle
+        self.format = format  # what it was read from: "json", "aperio" or "ndpa"
 
     def __del__(self):
         h, self._h = getattr(self, "_h", None), None
@@ -668,9 +690,23 @@ class Document:
         return cls(out.value)
 
     @classmethod
-    def read(cls, path: Union[str, os.PathLike], best_effort: bool = False) -> "Document":
+    def from_data(cls, data: Union[str, bytes], name: Optional[str] = None, slide: Optional[Slide] = None,
+                  best_effort: bool = False) -> "Document":
+        """Reads any supported format, detected from its content: canonical JSON or GeoJSON,
+        Aperio ImageScope XML, or Hamamatsu NDPA (which needs the slide's geometry)."""
+        raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
+        out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
+        flags = _capi.READ_BEST_EFFORT if best_effort else 0
+        _check(lib.wsiannotations_document_read(raw, len(raw), name.encode("utf-8") if name else None,
+                                                _slide(slide), flags, ctypes.byref(out), ctypes.byref(fmt)))
+        return cls(out.value, fmt.value.decode())
+
+    @classmethod
+    def read(cls, path: Union[str, os.PathLike], slide: Optional[Slide] = None,
+             best_effort: bool = False) -> "Document":
+        """Reads a file in any supported format (see from_data)."""
         with open(path, "rb") as f:
-            return cls.from_json(f.read(), name=os.path.basename(path), best_effort=best_effort)
+            return cls.from_data(f.read(), name=os.path.basename(path), slide=slide, best_effort=best_effort)
 
     def to_json(self, pretty: bool = False) -> str:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()

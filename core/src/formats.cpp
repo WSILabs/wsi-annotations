@@ -1,0 +1,476 @@
+// Aperio and NDPA readers: corpus/tools/reference_reader.py's rules (formats.md, "Reading")
+// in C++. Format properties are kept as JSON under "aperio" / "ndpa".
+#include "wsiannotations/formats.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "pugixml.hpp"
+
+namespace wsiannotations {
+
+namespace {
+
+// ---- a small JSON builder (format properties are strings, lists and objects) ----------
+
+std::string quote(std::string_view s) {
+    std::string out = "\"";
+    for (const char ch : s) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (c < 0x20) {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "\\u%04x", c);
+                out += buf;
+            } else {
+                out += ch;
+            }
+        }
+    }
+    return out + "\"";
+}
+
+std::string number(double v) {
+    if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) return std::to_string(static_cast<long long>(v));
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.17g", v);
+    return buf;
+}
+
+// An object built key by key, in order.
+class Obj {
+public:
+    Obj& add(std::string_view key, const std::string& json) {
+        body_ += (body_.empty() ? "" : ",") + quote(key) + ":" + json;
+        return *this;
+    }
+    Obj& str(std::string_view key, std::string_view value) { return add(key, quote(value)); }
+    bool empty() const { return body_.empty(); }
+    std::string json() const { return "{" + body_ + "}"; }
+
+private:
+    std::string body_;
+};
+
+std::string attributes(const pugi::xml_node& n) {
+    Obj o;
+    for (const pugi::xml_attribute& a : n.attributes()) o.str(a.name(), a.value());
+    return o.json();
+}
+
+// A list of each element child's attributes: <Attributes><Attribute .../></Attributes>.
+std::string attributeList(const pugi::xml_node& n) {
+    std::string out = "[";
+    bool first = true;
+    for (const pugi::xml_node& c : n.children()) {
+        if (c.type() != pugi::node_element) continue;
+        out += (first ? "" : ",") + attributes(c);
+        first = false;
+    }
+    return out + "]";
+}
+
+bool hasElementChildren(const pugi::xml_node& n) {
+    for (const pugi::xml_node& c : n.children())
+        if (c.type() == pugi::node_element) return true;
+    return false;
+}
+
+// An element's leaf children as tag: text, in order; a repeated tag becomes a list.
+void scalarChildren(const pugi::xml_node& n, std::initializer_list<const char*> skip, Obj* out) {
+    std::vector<std::pair<std::string, std::vector<std::string>>> seen;
+    for (const pugi::xml_node& c : n.children()) {
+        if (c.type() != pugi::node_element || hasElementChildren(c)) continue;
+        const std::string tag = c.name();
+        bool skipped = false;
+        for (const char* s : skip) skipped = skipped || tag == s;
+        if (skipped) continue;
+        auto it = std::find_if(seen.begin(), seen.end(), [&](const auto& e) { return e.first == tag; });
+        if (it == seen.end()) seen.push_back({tag, {c.child_value()}});
+        else it->second.push_back(c.child_value());
+    }
+    for (const auto& [tag, values] : seen) {
+        if (values.size() == 1) {
+            out->str(tag, values[0]);
+            continue;
+        }
+        std::string list = "[";
+        for (size_t i = 0; i < values.size(); ++i) list += (i ? "," : "") + quote(values[i]);
+        out->add(tag, list + "]");
+    }
+}
+
+std::string trim(std::string s) {
+    const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
+    s.erase(s.begin(), std::find_if(s.begin(), s.end(), notSpace));
+    s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end());
+    return s;
+}
+
+double toNumber(const char* text, bool* ok) {
+    char* end = nullptr;
+    const double v = std::strtod(text, &end);
+    *ok = end != text && std::isfinite(v);
+    return v;
+}
+
+// openscope-qt's ring: 128 segments from east, clockwise on screen (y down), scaled so the
+// polygon's area equals the true ellipse's, closed.
+geometry::Ring ellipseRing(double cx, double cy, double rx, double ry) {
+    const double pi = 3.14159265358979323846;
+    const int n = 128;
+    const double k = std::sqrt(2 * pi / (n * std::sin(2 * pi / n)));
+    geometry::Ring r;
+    for (int i = 0; i <= n; ++i) {
+        const double t = 2 * pi * (i % n) / n;
+        r.push_back({cx + std::cos(t) * rx * k, cy + std::sin(t) * ry * k});
+    }
+    return r;
+}
+
+geometry::Ring closedRing(geometry::Ring r) {
+    if (!r.empty() && !(r.front() == r.back())) r.push_back(r.front());
+    return r;
+}
+
+Geometry makeGeometry(GeometryType type, std::vector<std::vector<geometry::Point>> part) {
+    Geometry g;
+    g.type = type;
+    g.parts = {std::move(part)};
+    return g;
+}
+
+pugi::xml_document parseXml(std::string_view xml) {
+    pugi::xml_document doc;
+    const pugi::xml_parse_result r = doc.load_buffer(xml.data(), xml.size(), pugi::parse_default, pugi::encoding_auto);
+    if (!r) throw ReadError(std::string("not XML: ") + r.description() + " at byte " + std::to_string(r.offset));
+    return doc;
+}
+
+Layer makeLayer(std::string id, std::string name, Rgb color) {
+    Layer l;
+    l.id = std::move(id);
+    l.name = std::move(name);
+    l.color = color;
+    l.fillOpacity = 0;  // vendor files draw outlines
+    return l;
+}
+
+// The slide wins over what a file says (model.md); a difference is reported.
+void applySlide(Document* doc, const ReadOptions& o, std::vector<Issue>* issues) {
+    if (!o.slide) return;
+    Slide merged = doc->slide.value_or(Slide{});
+    auto take = [&](std::optional<double> Slide::*field, const char* name) {
+        const auto& given = (*o.slide).*field;
+        if (!given) return;
+        auto& had = merged.*field;
+        if (had && std::abs(*had - *given) > 1e-6 * std::max(std::abs(*given), 1.0))
+            issues->push_back({Issue::Severity::Warning, "slide-mismatch",
+                               std::string(name) + " " + number(*had) + " in the file differs from the slide's " +
+                                   number(*given) + "; the slide's is used",
+                               std::string("/slide/") + name});
+        had = given;
+    };
+    take(&Slide::width, "width");
+    take(&Slide::height, "height");
+    take(&Slide::mppX, "mppX");
+    take(&Slide::mppY, "mppY");
+    take(&Slide::offsetXnm, "offsetXnm");
+    take(&Slide::offsetYnm, "offsetYnm");
+    doc->slide = merged;
+}
+
+void warn(std::vector<Issue>* issues, std::string code, std::string message, std::string path) {
+    issues->push_back({Issue::Severity::Warning, std::move(code), std::move(message), std::move(path)});
+}
+
+// Feature and layer ids unique within the document (model.md): the first keeps its id, a
+// later one gets a suffix, and the change is reported.
+void uniqueIds(ReadResult* r) {
+    std::map<std::string, int> layers, features;
+    auto unique = [&](std::string* id, std::map<std::string, int>* seen, const char* what) {
+        if ((*seen)[*id]++ == 0) return;
+        std::string fresh;
+        for (int n = (*seen)[*id]; seen->count(fresh = *id + "_" + std::to_string(n)); ++n) {}
+        (*seen)[fresh] = 1;
+        warn(&r->issues, "duplicate-id", std::string(what) + " id " + *id + " is used twice; this one is now " + fresh, "");
+        *id = fresh;
+    };
+    for (Layer& l : r->document.layers) {
+        unique(&l.id, &layers, "layer");
+        for (Feature& f : l.features) unique(&f.id, &features, "feature");
+    }
+}
+
+}  // namespace
+
+// ---- detection --------------------------------------------------------------------------
+
+Format detectFormat(std::string_view data) {
+    size_t i = 0;
+    if (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xEF && static_cast<unsigned char>(data[1]) == 0xBB &&
+        static_cast<unsigned char>(data[2]) == 0xBF)
+        i = 3;
+    while (i < data.size() && std::isspace(static_cast<unsigned char>(data[i]))) ++i;
+    if (i >= data.size()) return Format::Unknown;
+    if (data[i] == '{' || data[i] == '[') return Format::Json;
+    if (data[i] != '<') return Format::Unknown;
+    // The root element: skip the declaration, comments and doctype.
+    while (i < data.size()) {
+        const size_t lt = data.find('<', i);
+        if (lt == std::string_view::npos || lt + 1 >= data.size()) return Format::Unknown;
+        const char c = data[lt + 1];
+        if (c == '?' || c == '!') {
+            i = data.find('>', lt);
+            if (i == std::string_view::npos) return Format::Unknown;
+            ++i;
+            continue;
+        }
+        size_t end = lt + 1;
+        while (end < data.size() && (std::isalnum(static_cast<unsigned char>(data[end])) || data[end] == '_' || data[end] == ':'))
+            ++end;
+        const std::string_view root = data.substr(lt + 1, end - lt - 1);
+        if (root == "Annotations") return Format::Aperio;
+        if (root == "annotations") return Format::Ndpa;
+        return Format::Unknown;
+    }
+    return Format::Unknown;
+}
+
+const char* formatName(Format f) {
+    switch (f) {
+    case Format::Json: return "json";
+    case Format::Aperio: return "aperio";
+    case Format::Ndpa: return "ndpa";
+    default: return "unknown";
+    }
+}
+
+ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
+    switch (detectFormat(data)) {
+    case Format::Json: {
+        ReadResult r = readJson(data, options);
+        applySlide(&r.document, options, &r.issues);
+        return r;
+    }
+    case Format::Aperio: return readAperio(data, options);
+    case Format::Ndpa: return readNdpa(data, options);
+    default:
+        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML or NDPA",
+                        "unknown-format");
+    }
+}
+
+// ---- Aperio ImageScope XML ----------------------------------------------------------------
+
+ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("Annotations");
+    if (!root) throw ReadError("not Aperio XML: no <Annotations>", "not-a-document");
+    ReadResult r;
+    Document& doc = r.document;
+    doc.extra.push_back({"aperio", Obj().add("attributes", attributes(root)).json()});
+
+    // MicronsPerPixel, unless the slide says.
+    if (const pugi::xml_attribute mpp = root.attribute("MicronsPerPixel")) {
+        bool ok = false;
+        const double v = toNumber(mpp.value(), &ok);
+        if (ok && v > 0) {
+            Slide s;
+            s.mppX = v;
+            s.mppY = v;
+            doc.slide = s;
+        }
+    }
+    applySlide(&doc, options, &r.issues);
+
+    size_t li = 0;
+    for (const pugi::xml_node a : root.children("Annotation")) {
+        const std::string lid = a.attribute("Id").value();
+        const std::string lpath = "/Annotations/Annotation/" + std::to_string(li++);
+        const std::string name = a.attribute("Name").value();
+        bool ok = false;
+        const long long ref = static_cast<long long>(toNumber(a.attribute("LineColor").as_string("255"), &ok));
+        Layer layer = makeLayer("aperio_" + lid, name.empty() ? "Layer " + lid : name,
+                                Rgb{uint8_t(ref & 0xFF), uint8_t((ref >> 8) & 0xFF), uint8_t((ref >> 16) & 0xFF)});
+        layer.visible = std::string(a.attribute("Visible").as_string("1")) != "0";
+        layer.locked = std::string(a.attribute("ReadOnly").value()) == "1";
+
+        const pugi::xml_node regions = a.child("Regions");
+        Obj aperio;
+        aperio.add("attributes", attributes(a));
+        if (const pugi::xml_node at = a.child("Attributes"); at && hasElementChildren(at))
+            aperio.add("Attributes", attributeList(at));
+        if (const pugi::xml_node h = regions.child("RegionAttributeHeaders"); h && hasElementChildren(h))
+            aperio.add("RegionAttributeHeaders", attributeList(h));
+        scalarChildren(a, {"Attributes", "Regions", "Plots"}, &aperio);
+        layer.extra.push_back({"aperio", aperio.json()});
+
+        for (const pugi::xml_node reg : regions.children("Region")) {
+            const std::string fid = "aperio_" + lid + "_" + reg.attribute("Id").value();
+            geometry::Ring v;
+            for (const pugi::xml_node vx : reg.child("Vertices").children("Vertex")) {
+                bool okx = false, oky = false;
+                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                if (okx && oky) v.push_back({px, py});
+            }
+            if (v.empty()) {
+                warn(&r.issues, "feature-skipped", "region " + fid + " has no vertices; skipped", lpath);
+                continue;
+            }
+            Obj props;
+            if (const std::string text = reg.attribute("Text").value(); !text.empty()) props.str("name", text);
+            Obj regionProps;
+            regionProps.add("attributes", attributes(reg));
+            if (const pugi::xml_node at = reg.child("Attributes"); at && hasElementChildren(at))
+                regionProps.add("Attributes", attributeList(at));
+            const std::string kind = reg.attribute("Type").value();
+            Feature f;
+            f.id = fid;
+            if (kind == "2" && v.size() >= 2) {  // an ellipse: two corners of its box
+                props.str("shape", "ellipse");
+                f.geometry = makeGeometry(GeometryType::Polygon,
+                                          {ellipseRing((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2,
+                                                       std::abs(v[1].x - v[0].x) / 2, std::abs(v[1].y - v[0].y) / 2)});
+            } else if (kind == "3" && v.size() >= 2) {  // an arrow, head at the first vertex
+                props.str("type", "arrow");
+                f.geometry = makeGeometry(GeometryType::LineString, {geometry::Ring(v.rbegin(), v.rend())});
+            } else if (kind == "4" && v.size() >= 2) {  // a ruler
+                props.str("type", "measure");
+                f.geometry = makeGeometry(GeometryType::LineString, {v});
+            } else if (kind == "5" || v.size() == 1) {  // a counter mark
+                f.geometry = makeGeometry(GeometryType::Point, {{v[0]}});
+            } else if (v.size() == 2) {
+                f.geometry = makeGeometry(GeometryType::LineString, {v});
+            } else {  // 0 freehand, 1 rectangle
+                if (kind != "0" && kind != "1")
+                    warn(&r.issues, "unknown-type", "region " + fid + " has unknown Type " + kind + "; read as a polygon", lpath);
+                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
+            }
+            props.add("aperio", regionProps.json());
+            f.properties = props.json();
+            layer.features.push_back(std::move(f));
+        }
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
+
+// ---- Hamamatsu NDPA ---------------------------------------------------------------------
+
+ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
+    const Slide s = options.slide.value_or(Slide{});
+    std::string missing;
+    for (const auto& [v, name] : {std::pair{s.width, "width"}, {s.height, "height"}, {s.mppX, "mppX"}, {s.mppY, "mppY"},
+                                  {s.offsetXnm, "offsetXnm"}, {s.offsetYnm, "offsetYnm"}})
+        if (!v) missing += (missing.empty() ? "" : ", ") + std::string(name);
+    if (!missing.empty())
+        throw ReadError("NDPA is in nm from the slide's centre, so it needs the slide's geometry; missing " + missing,
+                        "needs-slide");
+    const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm,
+                 oy = *s.offsetYnm;
+    auto px = [&](const char* xs, const char* ys, bool* ok) {
+        bool okx = false, oky = false;
+        const double xn = toNumber(xs, &okx), yn = toNumber(ys, &oky);
+        *ok = okx && oky;
+        return geometry::Point{(xn - ox) / nx + w / 2, (yn - oy) / ny + h / 2};
+    };
+
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("annotations");
+    if (!root) throw ReadError("not NDPA: no <annotations>", "not-a-document");
+    ReadResult r;
+    r.document.slide = s;
+    Layer layer = makeLayer("ndpa", "NDP.view", Rgb{255, 0, 0});
+
+    size_t vi = 0;
+    for (const pugi::xml_node vs : root.children("ndpviewstate")) {
+        const std::string fid = std::string("ndpa_") + vs.attribute("id").value();
+        const std::string vpath = "/annotations/ndpviewstate/" + std::to_string(vi++);
+        const pugi::xml_node ann = vs.child("annotation");
+        if (!ann) {
+            warn(&r.issues, "feature-skipped", fid + " has no annotation; skipped", vpath);
+            continue;
+        }
+        Obj ndpa;
+        ndpa.add("attributes", attributes(vs));
+        scalarChildren(vs, {"annotation"}, &ndpa);
+        Obj annotation;
+        annotation.add("attributes", attributes(ann));
+        scalarChildren(ann, {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}, &annotation);
+        ndpa.add("annotation", annotation.json());
+
+        Obj props;
+        if (const std::string t = trim(vs.child_value("title")); !t.empty()) props.str("name", t);
+        if (const std::string d = trim(vs.child_value("details")); !d.empty()) props.str("description", d);
+        if (const std::string c = ann.attribute("color").value(); c.size() == 7 && c[0] == '#') {
+            const unsigned long rgb = std::strtoul(c.c_str() + 1, nullptr, 16);
+            props.add("color", "[" + std::to_string((rgb >> 16) & 255) + "," + std::to_string((rgb >> 8) & 255) + "," +
+                                   std::to_string(rgb & 255) + "]");
+        }
+
+        const std::string kind = ann.attribute("type").value();
+        Feature f;
+        f.id = fid;
+        bool ok = true;
+        if (kind == "freehand") {
+            geometry::Ring pts;
+            for (const pugi::xml_node p : ann.child("pointlist").children("point")) {
+                bool pok = false;
+                const geometry::Point q = px(p.child_value("x"), p.child_value("y"), &pok);
+                if (pok) pts.push_back(q);
+            }
+            const bool closed = std::string(ann.child_value("closed")) == "1";
+            if (closed && pts.size() >= 3) f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(pts)});
+            else if (pts.size() >= 2) f.geometry = makeGeometry(GeometryType::LineString, {pts});
+            else ok = false;
+        } else if (kind == "circle") {
+            const geometry::Point c = px(ann.child_value("x"), ann.child_value("y"), &ok);
+            bool rok = false;
+            const double rn = toNumber(ann.child_value("radius"), &rok);
+            ok = ok && rok;
+            const double rx = rn / nx, ry = rn / ny;
+            if (std::abs(rx - ry) <= 1e-6 * std::max(rx, ry)) props.add("radius", number(std::round(rx * 1e6) / 1e6));
+            else props.str("shape", "ellipse");  // round in nm, not quite in px when pixels aren't square
+            f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(c.x, c.y, rx, ry)});
+        } else if (kind == "pointer" || kind == "linearmeasure") {
+            props.str("type", kind == "pointer" ? "arrow" : "measure");
+            bool ok2 = false;
+            const geometry::Point a = px(ann.child_value("x1"), ann.child_value("y1"), &ok);
+            const geometry::Point b = px(ann.child_value("x2"), ann.child_value("y2"), &ok2);
+            ok = ok && ok2;
+            f.geometry = makeGeometry(GeometryType::LineString, {{a, b}});
+        } else if (kind == "pin") {
+            const geometry::Point p = px(ann.child_value("x"), ann.child_value("y"), &ok);
+            f.geometry = makeGeometry(GeometryType::Point, {{p}});
+        } else {
+            warn(&r.issues, "unknown-type", fid + " has unknown type " + kind + "; skipped", vpath);
+            continue;
+        }
+        if (!ok) {
+            warn(&r.issues, "feature-skipped", fid + " has missing or unreadable coordinates; skipped", vpath);
+            continue;
+        }
+        props.add("ndpa", ndpa.json());
+        f.properties = props.json();
+        layer.features.push_back(std::move(f));
+    }
+    r.document.layers.push_back(std::move(layer));
+    uniqueIds(&r);
+    return r;
+}
+
+}  // namespace wsiannotations

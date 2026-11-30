@@ -4,10 +4,11 @@ One annotation model for whole-slide images, readers and writers for the vendor 
 and the conformance corpus they're tested against: the shared annotation library for
 WSILabs apps (openscope-qt, wsi-viewer and others).
 
-Status: spec and corpus, and the library's skeleton: a C++ core over Clipper2 2.0.1, with
-three targets from the start, the C library `libwsiannotations`, the Python package
-`wsiannotations` and a browser build of the geometry (see [plan.md](plan.md), step 4).
-It reads and writes canonical JSON and does one operation, union, so far. This work began in wsi-knowledge as
+Status: a C++ core over Clipper2 2.0.1, with three targets, the C library
+`libwsiannotations`, the Python package `wsiannotations` and a browser build of the
+geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, GeoJSON, Aperio and
+NDPA, writes canonical JSON, and has the geometry operations in
+[operations.md](operations.md). Vendor writers are next. This work began in wsi-knowledge as
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1), and its
 history came with it.
 
@@ -28,7 +29,8 @@ cd js && npm test
 | `python/` | The `wsiannotations` package: ctypes over the C library |
 | `js/` | `@wsilabs/wsiannotations-geometry`: the geometry as WebAssembly |
 | `tests/` | C++ tests and the corpus runner |
-| `third_party/` | Clipper2 2.0.1, yyjson 0.13.0, doctest 2.5.3, vendored unchanged |
+| `fuzz/` | The readers' fuzz target (libFuzzer), run in CI |
+| `third_party/` | Clipper2 2.0.1, yyjson 0.13.0, pugixml 1.16, doctest 2.5.3, vendored unchanged |
 
 ## Contents
 

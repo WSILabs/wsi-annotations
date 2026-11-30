@@ -263,6 +263,11 @@ apps.
    ([spec](ndpa-annotation-format.md)). NDPA needs slide geometry (mpp, size, scanner
    offsets): the library takes a small struct that opentile-go can fill in, without
    depending on opentile-go.
+   **Readers done** (2026-11-30): `readAnnotations` detects the format (canonical JSON,
+   GeoJSON, Aperio, NDPA) and reads it, a port of `corpus/tools/reference_reader.py`; the
+   slide's geometry wins over a file's own values. Every corpus sample reads as its
+   expected.json in C++ and Python, and the readers are fuzzed in CI (`fuzz/`). Next: the
+   writers, with `drops.json`.
 2. ASAP/CAMELYON XML; HALO XML (reading first).
 3. HistomicsTK / Digital Slide Archive JSON.
 4. DICOM Microscopy Bulk Simple Annotations.

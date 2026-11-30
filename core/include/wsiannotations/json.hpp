@@ -28,6 +28,10 @@ struct ReadOptions {
     // A newer major version: false stops with a ReadError, true reads best effort and
     // reports it.
     bool bestEffortNewerMajor = false;
+    // The slide's geometry, from the slide itself (opentile-go can fill it in). Formats in
+    // physical units need it (NDPA); where a file also says (a document's slide block,
+    // Aperio's MicronsPerPixel), the slide wins and a mismatch is reported (model.md).
+    std::optional<Slide> slide;
 };
 
 struct ReadResult {

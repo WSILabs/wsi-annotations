@@ -38,6 +38,7 @@ typedef enum wsiannotations_status {
     WSIANNOTATIONS_ERROR_PARSE = 2,            /* not JSON, or nothing the model can read */
     WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION = 3, /* a newer major spec version */
     WSIANNOTATIONS_ERROR_GEOMETRY = 4,         /* geometry the operation can't take */
+    WSIANNOTATIONS_ERROR_NEEDS_SLIDE = 5,      /* the format needs the slide's geometry (NDPA) */
     WSIANNOTATIONS_ERROR_INTERNAL = 99,
     WSIANNOTATIONS_STATUS_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_status;
@@ -113,6 +114,23 @@ WSIANNOTATIONS_API void wsiannotations_free(void* p);
  * Small problems are fixed or skipped and listed as issues (see below). */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read_json(
     const char* data, size_t size, const char* name, int flags, wsiannotations_document** out);
+
+/* A slide's geometry, from the slide itself (opentile-go can fill it in): what formats in
+ * physical units need (NDPA: all six), and what wins over a file's own values. A field
+ * that's NaN is unknown. */
+typedef struct wsiannotations_slide {
+    double width, height;          /* level-0 size in px */
+    double mpp_x, mpp_y;           /* µm per level-0 px */
+    double offset_x_nm, offset_y_nm; /* Hamamatsu: the image centre's offset from the slide centre */
+} wsiannotations_slide;
+
+/* Reads any supported format, detected from its content: canonical JSON or GeoJSON, Aperio
+ * ImageScope XML, or Hamamatsu NDPA. slide may be null (NDPA can't be read without it). name
+ * names the layer for GeoJSON input, as in wsiannotations_document_read_json. *format (if
+ * not null) gets "json", "aperio" or "ndpa"; the string is static. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read(
+    const char* data, size_t size, const char* name, const wsiannotations_slide* slide, int flags,
+    wsiannotations_document** out, const char** format);
 
 /* Flags for wsiannotations_document_write_json. */
 #define WSIANNOTATIONS_WRITE_PRETTY 1
