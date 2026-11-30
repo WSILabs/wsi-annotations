@@ -20,6 +20,12 @@ option(WSIANNOTATIONS_SHARED "Build libwsiannotations as a shared library" ON)
 option(WSIANNOTATIONS_SANITIZE "Build with ASan and UBSan (GCC and Clang)" OFF)
 option(WSIANNOTATIONS_FUZZ "Build the readers' fuzz target (clang)" OFF)
 
+# Fuzz builds instrument every target for coverage, so libFuzzer sees which branches of the
+# readers each input reaches (the fuzz target itself links the fuzzer: fuzz/CMakeLists.txt).
+if(WSIANNOTATIONS_FUZZ)
+  add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
 if(WSIANNOTATIONS_SANITIZE AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
   add_link_options(-fsanitize=address,undefined)
