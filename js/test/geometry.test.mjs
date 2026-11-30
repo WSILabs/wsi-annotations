@@ -82,15 +82,30 @@ function run(op, input, params) {
   }
 }
 
-const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify', 'split']);
+const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify',
+  'split', 'predicates', 'distance', 'select']);
 const fixtures = join(root, 'corpus', 'geometry');
 for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {
     const name = `corpus/geometry/${op}/${file}`;
     const fx = JSON.parse(readFileSync(join(fixtures, op, file), 'utf8'));
     test(name, { skip: !supported.has(fx.operation) && `${fx.operation} not supported` }, () => {
-      const result = run(fx.operation, fx.input, fx.params);
       const want = fx.expect;
+      if (fx.operation === 'predicates') {
+        for (const [key, value] of Object.entries(want)) assert.equal(geo[key](fx.input[0], fx.input[1]), value, key);
+        return;
+      }
+      if (fx.operation === 'distance') {
+        const d = geo.distance(fx.input[0], fx.input[1], fx.params);
+        assert.ok(Math.abs(d - want.distance) <= (want.tolerance ?? 1e-9) * Math.max(want.distance, 1), `distance ${d}`);
+        return;
+      }
+      if (fx.operation === 'select') {
+        const got = geo.select(fx.input.slice(1), fx.params.predicate, fx.input[0], fx.params);
+        assert.deepEqual(got, want.indices);
+        return;
+      }
+      const result = run(fx.operation, fx.input, fx.params);
       const tol = want.tolerance ?? 1e-6;
       const isLines = result.type === 'LineString' || result.type === 'MultiLineString';
       if ('area' in want) {

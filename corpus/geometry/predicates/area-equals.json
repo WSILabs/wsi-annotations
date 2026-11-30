@@ -1,0 +1,71 @@
+{
+  "description": "The same square.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": false,
+    "within": true,
+    "coveredBy": true,
+    "contains": true,
+    "covers": true,
+    "equals": true
+  }
+}

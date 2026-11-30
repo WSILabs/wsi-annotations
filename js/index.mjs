@@ -63,6 +63,34 @@ function api(m) {
         : m.perimeter(areas(geom), options);
     },
 
+    // ---- predicates and distance: any GeoJSON geometries, with shapely's meanings ----
+    intersects: (a, b) => m.holds(toShape(a), 'intersects', toShape(b), 0, {}),
+    disjoint: (a, b) => m.holds(toShape(a), 'disjoint', toShape(b), 0, {}),
+    /** They meet only on their boundaries. */
+    touches: (a, b) => m.holds(toShape(a), 'touches', toShape(b), 0, {}),
+    /** a is inside b: a point on the boundary of b is coveredBy b, but not within it. */
+    within: (a, b) => m.holds(toShape(a), 'within', toShape(b), 0, {}),
+    coveredBy: (a, b) => m.holds(toShape(a), 'coveredBy', toShape(b), 0, {}),
+    contains: (a, b) => m.holds(toShape(a), 'contains', toShape(b), 0, {}),
+    covers: (a, b) => m.holds(toShape(a), 'covers', toShape(b), 0, {}),
+    equals: (a, b) => m.holds(toShape(a), 'equals', toShape(b), 0, {}),
+    /** Within distance of each other: pixels, or µm with options.units. */
+    dwithin: (a, b, distance, options = {}) => m.holds(toShape(a), 'dwithin', toShape(b), distance, options),
+    /** The shortest distance between them; 0 when they intersect. */
+    distance: (a, b, options = {}) => m.distance(toShape(a), toShape(b), options),
+    /** The closest pair of points, one on each: [[ax, ay], [bx, by]]. */
+    nearestPoints(a, b) {
+      const r = m.nearestPoints(toShape(a), toShape(b), {});
+      return [[r[0], r[1]], [r[2], r[3]]];
+    },
+    /** The indices of the items for which "item <predicate> region" holds, e.g.
+     * select(cells, 'within', tumour) or select(cells, 'dwithin', tumour, { distance: 100, units }). */
+    select: (items, predicate, region, options = {}) =>
+      Array.from(m.select(items.map(toShape), predicate, toShape(region), options.distance ?? 0, options)),
+    /** select for points as a flat Float64Array [x0, y0, x1, y1, ...]; a Uint32Array of indices. */
+    selectPoints: (xy, predicate, region, options = {}) =>
+      m.selectPoints(xy, predicate, toShape(region), options.distance ?? 0, options),
+
     /** The same operations on flat coordinates, without GeoJSON conversion: a
      * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line
      * a Float64Array [x0, y0, x1, y1, ...]. */
@@ -87,6 +115,20 @@ function fromFlat(flat) {
   const pts = [];
   for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
   return pts;
+}
+
+// Any geometry as { points, lines, areas } of flat coordinates, for the predicates.
+function toShape(geometry) {
+  const g = unwrap(geometry);
+  switch (g && g.type) {
+    case 'Point': return { points: new Float64Array(g.coordinates.slice(0, 2)) };
+    case 'MultiPoint': return { points: flatRing(g.coordinates) };
+    case 'LineString':
+    case 'MultiLineString': return { lines: toFlatLines(g) };
+    case 'Polygon':
+    case 'MultiPolygon': return { areas: toFlatAreas(g) };
+    default: throw new TypeError('expected a GeoJSON geometry');
+  }
 }
 
 function toFlatAreas(geometry) {

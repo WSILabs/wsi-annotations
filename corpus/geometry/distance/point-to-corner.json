@@ -1,0 +1,45 @@
+{
+  "description": "To the nearest corner: a 3-4-5 triangle.",
+  "operation": "distance",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        13.0,
+        14.0
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "distance": 5.0,
+    "tolerance": 1e-09
+  }
+}

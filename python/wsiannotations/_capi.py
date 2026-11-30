@@ -75,6 +75,19 @@ _SIGNATURES = {
     "wsiannotations_simplify": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
     "wsiannotations_split": (
         ctypes.c_int, [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, c_void_pp]),
+    "wsiannotations_holds": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_int_p]),
+    "wsiannotations_distance": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_nearest_points": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, c_double_p, c_double_p]),
+    "wsiannotations_select": (
+        ctypes.c_int,
+        [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double,
+         ctypes.c_void_p, c_size_p, c_size_p]),
+    "wsiannotations_select_points": (
+        ctypes.c_int,
+        [c_double_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_size_p,
+         c_size_p]),
 }
 
 
@@ -83,6 +96,8 @@ class units_t(ctypes.Structure):
 
 
 JOINS = {"round": 0, "miter": 1, "square": 2, "bevel": 3}
+PREDICATES = {"intersects": 0, "disjoint": 1, "touches": 2, "within": 3, "covered_by": 4, "contains": 5,
+              "covers": 6, "equals": 7, "dwithin": 8}
 ENDS = {"round": 0, "flat": 1, "square": 2}
 
 for _name, (_res, _args) in _SIGNATURES.items():

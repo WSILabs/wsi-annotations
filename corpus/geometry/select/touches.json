@@ -1,0 +1,129 @@
+{
+  "description": "Items that only touch a square.",
+  "operation": "select",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        5.0,
+        5.0
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        10.0,
+        5.0
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        15.0,
+        5.0
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          -5.0,
+          5.0
+        ],
+        [
+          15.0,
+          5.0
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3.0,
+            2.0
+          ],
+          [
+            3.0,
+            3.0
+          ],
+          [
+            2.0,
+            3.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            20.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            20.0,
+            30.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            30.0,
+            20.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "predicate": "touches"
+  },
+  "expect": {
+    "indices": [
+      1
+    ]
+  }
+}

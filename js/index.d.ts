@@ -4,6 +4,11 @@ export interface MultiPolygon { type: 'MultiPolygon'; coordinates: Position[][][
 export interface LineString { type: 'LineString'; coordinates: Position[] }
 export interface MultiLineString { type: 'MultiLineString'; coordinates: Position[][] }
 export type Area = Polygon | MultiPolygon;
+export interface Point { type: 'Point'; coordinates: Position }
+export interface MultiPoint { type: 'MultiPoint'; coordinates: Position[] }
+export type AnyGeometry = Point | MultiPoint | LineString | MultiLineString | Area | Feature<any>;
+export type Predicate = 'intersects' | 'disjoint' | 'touches' | 'within' | 'coveredBy' | 'contains' | 'covers' | 'equals' | 'dwithin';
+export interface SelectOptions { distance?: number; units?: Units }
 export type Lines = LineString | MultiLineString;
 export interface Feature<G> { type: 'Feature'; geometry: G }
 
@@ -35,6 +40,23 @@ export interface Geometry {
   area(g: Area | Feature<Area>, options?: MeasureOptions): number;
   /** A line's length or polygons' perimeter: pixels, or µm with units. */
   length(g: Area | Lines | Feature<Area | Lines>, options?: MeasureOptions): number;
+  intersects(a: AnyGeometry, b: AnyGeometry): boolean;
+  disjoint(a: AnyGeometry, b: AnyGeometry): boolean;
+  /** They meet only on their boundaries. */
+  touches(a: AnyGeometry, b: AnyGeometry): boolean;
+  /** a is inside b: a point on the boundary of b is coveredBy b, but not within it. */
+  within(a: AnyGeometry, b: AnyGeometry): boolean;
+  coveredBy(a: AnyGeometry, b: AnyGeometry): boolean;
+  contains(a: AnyGeometry, b: AnyGeometry): boolean;
+  covers(a: AnyGeometry, b: AnyGeometry): boolean;
+  equals(a: AnyGeometry, b: AnyGeometry): boolean;
+  dwithin(a: AnyGeometry, b: AnyGeometry, distance: number, options?: MeasureOptions): boolean;
+  distance(a: AnyGeometry, b: AnyGeometry, options?: MeasureOptions): number;
+  nearestPoints(a: AnyGeometry, b: AnyGeometry): [Position, Position];
+  /** Indices of the items for which "item <predicate> region" holds. */
+  select(items: AnyGeometry[], predicate: Predicate, region: AnyGeometry, options?: SelectOptions): number[];
+  /** select for points as flat [x0, y0, x1, y1, ...]. */
+  selectPoints(xy: Flat, predicate: Predicate, region: AnyGeometry, options?: SelectOptions): Uint32Array;
   /** The WebAssembly module's flat-coordinate functions. */
   readonly flat: {
     union(multipolygons: Flat[][][]): Float64Array[][];

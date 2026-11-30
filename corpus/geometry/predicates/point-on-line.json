@@ -1,0 +1,37 @@
+{
+  "description": "A point on a line's middle is within it.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        5.0,
+        0.0
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": false,
+    "within": true,
+    "coveredBy": true,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "description": "A line along a square's edge: covered by, not within.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          2.0
+        ],
+        [
+          0.0,
+          8.0
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": true,
+    "within": false,
+    "coveredBy": true,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

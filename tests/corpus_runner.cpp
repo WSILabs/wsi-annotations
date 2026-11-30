@@ -283,14 +283,57 @@ void fixture(const fs::path& file, const fs::path& root) {
             inputs.push_back(readGeometry(std::string(t, len)));
             std::free(t);
         }
+        yyjson_val* params = yyjson_obj_get(f.root(), "params");
+        yyjson_val* expect = yyjson_obj_get(f.root(), "expect");
+        if (operation == "predicates") {
+            const geometry::Shape a = inputs.at(0).toShape(), b = inputs.at(1).toShape();
+            const std::pair<const char*, bool> got[] = {
+                {"intersects", geometry::intersects(a, b)}, {"disjoint", geometry::disjoint(a, b)},
+                {"touches", geometry::touches(a, b)},       {"within", geometry::within(a, b)},
+                {"coveredBy", geometry::coveredBy(a, b)},   {"contains", geometry::contains(a, b)},
+                {"covers", geometry::covers(a, b)},         {"equals", geometry::equals(a, b)}};
+            for (const auto& [key, value] : got) {
+                yyjson_val* want = yyjson_obj_get(expect, key);
+                if (want && yyjson_get_bool(want) != value)
+                    return report("FAIL", name, operation, std::string(key) + " is " + (value ? "true" : "false"));
+            }
+            return report("PASS", name, operation);
+        }
+        if (operation == "distance") {
+            const double got = geometry::distance(inputs.at(0).toShape(), inputs.at(1).toShape(), unitsOf(params));
+            const double want = num(expect, "distance", 0);
+            if (std::abs(got - want) > num(expect, "tolerance", 1e-9) * std::max(want, 1.0))
+                return report("FAIL", name, operation, "distance " + std::to_string(got) + ", want " + std::to_string(want));
+            return report("PASS", name, operation);
+        }
+        if (operation == "select") {
+            static const std::pair<const char*, geometry::Predicate> preds[] = {
+                {"intersects", geometry::Predicate::Intersects}, {"disjoint", geometry::Predicate::Disjoint},
+                {"touches", geometry::Predicate::Touches},       {"within", geometry::Predicate::Within},
+                {"coveredBy", geometry::Predicate::CoveredBy},   {"contains", geometry::Predicate::Contains},
+                {"covers", geometry::Predicate::Covers},         {"equals", geometry::Predicate::Equals},
+                {"dwithin", geometry::Predicate::DWithin}};
+            const std::string p = text(params, "predicate", "");
+            const auto it = std::find_if(std::begin(preds), std::end(preds), [&](const auto& e) { return p == e.first; });
+            if (it == std::end(preds)) return report("FAIL", name, operation, "unknown predicate " + p);
+            std::vector<geometry::Shape> items;
+            for (size_t i = 1; i < inputs.size(); ++i) items.push_back(inputs[i].toShape());
+            const auto got = geometry::select(items, it->second, inputs.at(0).toShape(), num(params, "distance", 0),
+                                              unitsOf(params));
+            std::vector<size_t> want;
+            size_t wi, wmax;
+            yyjson_val* v;
+            yyjson_arr_foreach(yyjson_obj_get(expect, "indices"), wi, wmax, v) want.push_back(size_t(yyjson_get_num(v)));
+            if (got != want) return report("FAIL", name, operation, "other indices");
+            return report("PASS", name, operation);
+        }
         Result r;
         try {
-            r = run(operation, inputs, yyjson_obj_get(f.root(), "params"));
+            r = run(operation, inputs, params);
         } catch (const std::logic_error& e) {
             if (std::string(e.what()) == "unsupported") return report("SKIP", name, operation, "operation not supported");
             throw;
         }
-        yyjson_val* expect = yyjson_obj_get(f.root(), "expect");
         const double tolerance = num(expect, "tolerance", 1e-6);
         if (yyjson_val* a = yyjson_obj_get(expect, "area")) {
             const double area = geometry::area(r.areas), want = yyjson_get_num(a);

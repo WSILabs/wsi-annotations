@@ -1,0 +1,37 @@
+{
+  "description": "A point on a line's end touches it (an open line's ends are its boundary).",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": true,
+    "within": false,
+    "coveredBy": true,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

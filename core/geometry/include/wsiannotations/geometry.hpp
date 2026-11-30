@@ -98,6 +98,54 @@ Line simplify(const Line& line, double tolerance, const Units& units = {});
 inline constexpr double kCutWidth = 0.05;
 MultiPolygon splitByLines(const MultiPolygon& a, const std::vector<Line>& lines);
 
+// ---- predicates and distance (operations.md, P1 and P2) ----
+//
+// On any geometry: a Shape is a GeoJSON geometry as its parts. Predicates are decided on the
+// same 1/256 px grid as the operations, with the OGC meanings shapely uses: a point on an
+// area's boundary intersects and touches it, but isn't within it (it's covered by it). Where
+// boundaries run along each other, they count as touching within one grid unit.
+
+struct Shape {
+    std::vector<Point> points;
+    std::vector<Line> lines;
+    MultiPolygon areas;
+    bool empty() const { return points.empty() && lines.empty() && areas.empty(); }
+};
+
+bool intersects(const Shape& a, const Shape& b);
+bool disjoint(const Shape& a, const Shape& b);
+// They meet, but only on their boundaries.
+bool touches(const Shape& a, const Shape& b);
+// No point of b is outside a, and some point of b is inside a's interior.
+bool contains(const Shape& a, const Shape& b);
+bool within(const Shape& a, const Shape& b);
+// No point of b is outside a (b may lie on a's boundary).
+bool covers(const Shape& a, const Shape& b);
+bool coveredBy(const Shape& a, const Shape& b);
+// The same point set.
+bool equals(const Shape& a, const Shape& b);
+
+// The shortest distance between them; 0 when they intersect. In µm with Units::microns.
+double distance(const Shape& a, const Shape& b, const Units& units = {});
+bool dwithin(const Shape& a, const Shape& b, double distance, const Units& units = {});
+
+// The closest pair of points, one on each (shapely's nearest_points; the segment between
+// them is shortest_line). When they intersect, both are a shared point.
+struct NearestPoints {
+    Point a, b;
+    double distance = 0;
+};
+NearestPoints nearestPoints(const Shape& a, const Shape& b, const Units& units = {});
+
+// For many items against one region.
+enum class Predicate { Intersects, Disjoint, Touches, Within, CoveredBy, Contains, Covers, Equals, DWithin };
+
+// The indices of the items for which "item <predicate> region" holds: the items within the
+// region, the items that intersect it, the items within `distance` of it (DWithin). The
+// region is prepared once (its edges indexed), so many items are fast.
+std::vector<size_t> select(const std::vector<Shape>& items, Predicate predicate, const Shape& region,
+                           double distance = 0, const Units& units = {});
+
 // ---- measures ----
 
 // Area: outer rings minus holes, whatever their orientation. In µm² with Units::microns.

@@ -56,7 +56,7 @@ if(NOT MSVC)
 endif()
 
 # ---- geometry ----
-add_library(wsiannotations_geometry STATIC core/geometry/src/geometry.cpp)
+add_library(wsiannotations_geometry STATIC core/geometry/src/geometry.cpp core/geometry/src/predicates.cpp)
 wsiannotations_warnings(wsiannotations_geometry)
 target_include_directories(wsiannotations_geometry PUBLIC core/geometry/include)
 target_link_libraries(wsiannotations_geometry PRIVATE clipper2)

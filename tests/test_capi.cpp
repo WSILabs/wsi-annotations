@@ -181,3 +181,40 @@ TEST_CASE("C API: units from the document's slide block") {
     CHECK(std::string(wsiannotations_last_error()).find("no slide block") != std::string::npos);
     wsiannotations_document_free(doc);
 }
+
+TEST_CASE("C API: predicates, distance, select") {
+    wsiannotations_geometry* sq = geom(R"({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})");
+    wsiannotations_geometry* edge = geom(R"({"type":"Point","coordinates":[10,5]})");
+    wsiannotations_geometry* far = geom(R"({"type":"Point","coordinates":[15,5]})");
+    int yes = -1;
+    REQUIRE(wsiannotations_holds(edge, WSIANNOTATIONS_TOUCHES, sq, 0, nullptr, &yes) == WSIANNOTATIONS_OK);
+    CHECK(yes == 1);
+    REQUIRE(wsiannotations_holds(edge, WSIANNOTATIONS_WITHIN, sq, 0, nullptr, &yes) == WSIANNOTATIONS_OK);
+    CHECK(yes == 0);
+    REQUIRE(wsiannotations_holds(edge, WSIANNOTATIONS_COVERED_BY, sq, 0, nullptr, &yes) == WSIANNOTATIONS_OK);
+    CHECK(yes == 1);
+    const wsiannotations_units um{0.5, 0.5};
+    REQUIRE(wsiannotations_holds(far, WSIANNOTATIONS_DWITHIN, sq, 2.5, &um, &yes) == WSIANNOTATIONS_OK);
+    CHECK(yes == 1);  // 5 px = 2.5 µm
+    double d = -1, pts[4] = {};
+    REQUIRE(wsiannotations_distance(far, sq, nullptr, &d) == WSIANNOTATIONS_OK);
+    CHECK(d == 5);
+    REQUIRE(wsiannotations_nearest_points(far, sq, nullptr, pts, &d) == WSIANNOTATIONS_OK);
+    CHECK(pts[0] == 15);
+    CHECK(pts[2] == 10);
+    CHECK(pts[3] == 5);
+
+    const wsiannotations_geometry* items[] = {edge, far, sq};
+    size_t idx[3] = {}, n = 0;
+    REQUIRE(wsiannotations_select(items, 3, WSIANNOTATIONS_INTERSECTS, sq, 0, nullptr, idx, &n) == WSIANNOTATIONS_OK);
+    CHECK(n == 2);
+    CHECK(idx[0] == 0);
+    CHECK(idx[1] == 2);
+    const double xy[] = {5, 5, 10, 5, 15, 5};
+    REQUIRE(wsiannotations_select_points(xy, 3, WSIANNOTATIONS_WITHIN, sq, 0, nullptr, idx, &n) == WSIANNOTATIONS_OK);
+    CHECK(n == 1);
+    CHECK(idx[0] == 0);
+    CHECK(wsiannotations_holds(sq, static_cast<wsiannotations_predicate>(42), sq, 0, nullptr, &yes) ==
+          WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    for (wsiannotations_geometry* g : {sq, edge, far}) wsiannotations_geometry_free(g);
+}

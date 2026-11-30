@@ -32,7 +32,9 @@ from ._capi import lib
 
 __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Units", "microns",
            "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
-           "split", "area", "length", "__version__", "spec_version"]
+           "split", "area", "length", "intersects", "disjoint", "touches", "within", "covered_by", "contains",
+           "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
+           "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
 spec_version = lib.wsiannotations_spec_version().decode()
@@ -233,6 +235,122 @@ def split(areas: GeometryLike, lines: Iterable[GeometryLike]) -> Geometry:
     owned = [_geom(l) for l in lines]
     arr = (ctypes.c_void_p * len(owned))(*[l._h for l in owned])
     return _result(lib.wsiannotations_split, g._h, arr, len(owned))
+
+
+# ---- predicates and distance (any geometry types; shapely's meanings) ----
+
+
+def _holds(a: GeometryLike, predicate: str, b: GeometryLike, distance: float = 0,
+           units: Optional[Units] = None) -> bool:
+    ga, gb, out = _geom(a), _geom(b), ctypes.c_int()
+    _check(lib.wsiannotations_holds(ga._h, _capi.PREDICATES[predicate], gb._h, distance, _units(units),
+                                    ctypes.byref(out)))
+    return bool(out.value)
+
+
+def intersects(a: GeometryLike, b: GeometryLike) -> bool:
+    return _holds(a, "intersects", b)
+
+
+def disjoint(a: GeometryLike, b: GeometryLike) -> bool:
+    return _holds(a, "disjoint", b)
+
+
+def touches(a: GeometryLike, b: GeometryLike) -> bool:
+    """They meet only on their boundaries."""
+    return _holds(a, "touches", b)
+
+
+def within(a: GeometryLike, b: GeometryLike) -> bool:
+    """a is inside b: a point on b's boundary is covered by b, but not within it."""
+    return _holds(a, "within", b)
+
+
+def covered_by(a: GeometryLike, b: GeometryLike) -> bool:
+    """No part of a is outside b."""
+    return _holds(a, "covered_by", b)
+
+
+def contains(a: GeometryLike, b: GeometryLike) -> bool:
+    return _holds(a, "contains", b)
+
+
+def covers(a: GeometryLike, b: GeometryLike) -> bool:
+    return _holds(a, "covers", b)
+
+
+def equals(a: GeometryLike, b: GeometryLike) -> bool:
+    """The same point set."""
+    return _holds(a, "equals", b)
+
+
+def dwithin(a: GeometryLike, b: GeometryLike, distance: float, units: Optional[Units] = None) -> bool:
+    """Within `distance` of each other (pixels, or µm with units)."""
+    return _holds(a, "dwithin", b, distance, units)
+
+
+def distance(a: GeometryLike, b: GeometryLike, units: Optional[Units] = None) -> float:
+    """The shortest distance between them; 0 when they intersect."""
+    ga, gb, out = _geom(a), _geom(b), ctypes.c_double()
+    _check(lib.wsiannotations_distance(ga._h, gb._h, _units(units), ctypes.byref(out)))
+    return out.value
+
+
+def nearest_points(a: GeometryLike, b: GeometryLike) -> tuple:
+    """The closest pair of points, one on each, as two Point geometries (as shapely)."""
+    ga, gb = _geom(a), _geom(b)
+    out = (ctypes.c_double * 4)()
+    _check(lib.wsiannotations_nearest_points(ga._h, gb._h, None, out, None))
+    return (Geometry.from_geojson({"type": "Point", "coordinates": [out[0], out[1]]}),
+            Geometry.from_geojson({"type": "Point", "coordinates": [out[2], out[3]]}))
+
+
+def shortest_line(a: GeometryLike, b: GeometryLike) -> Geometry:
+    """The shortest line from a to b."""
+    ga, gb = _geom(a), _geom(b)
+    out = (ctypes.c_double * 4)()
+    _check(lib.wsiannotations_nearest_points(ga._h, gb._h, None, out, None))
+    return Geometry.from_geojson({"type": "LineString", "coordinates": [[out[0], out[1]], [out[2], out[3]]]})
+
+
+def _predicate(name: str) -> int:
+    return _option(_capi.PREDICATES, name, "predicate")
+
+
+def select(items: Iterable[GeometryLike], predicate: str, region: GeometryLike, distance: float = 0,
+           units: Optional[Units] = None) -> List[int]:
+    """The indices of the items for which "item <predicate> region" holds: select(cells,
+    "within", tumour), select(cells, "dwithin", tumour, 100, units=doc.units). The region
+    is prepared once, so many items are fast."""
+    owned = [_geom(g) for g in items]
+    arr = (ctypes.c_void_p * len(owned))(*[g._h for g in owned])
+    out = (ctypes.c_size_t * max(len(owned), 1))()
+    n = ctypes.c_size_t()
+    reg = _geom(region)
+    _check(lib.wsiannotations_select(arr, len(owned), _predicate(predicate), reg._h, distance, _units(units),
+                                     out, ctypes.byref(n)))
+    return list(out[: n.value])
+
+
+def select_points(xy: Any, predicate: str, region: GeometryLike, distance: float = 0,
+                  units: Optional[Units] = None) -> List[int]:
+    """select for points given as (x, y) pairs (a list, or an N x 2 numpy array): detections
+    and cells, without a geometry for each. Returns their indices."""
+    try:
+        import numpy as np
+        flat = np.ascontiguousarray(np.asarray(xy, dtype=np.float64).reshape(-1))
+        n = flat.size // 2
+        buf = flat.ctypes.data_as(_capi.c_double_p)
+    except ImportError:
+        pts = [c for p in xy for c in (float(p[0]), float(p[1]))]
+        n = len(pts) // 2
+        buf = (ctypes.c_double * len(pts))(*pts)
+    out = (ctypes.c_size_t * max(n, 1))()
+    count = ctypes.c_size_t()
+    reg = _geom(region)
+    _check(lib.wsiannotations_select_points(buf, n, _predicate(predicate), reg._h, distance, _units(units), out,
+                                            ctypes.byref(count)))
+    return list(out[: count.value])
 
 
 def union(geometries: Iterable[Any]) -> Geometry:

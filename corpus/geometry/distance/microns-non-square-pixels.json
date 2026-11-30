@@ -1,0 +1,30 @@
+{
+  "description": "20 px tall at 0.25 \u00b5m per pixel down: 5 \u00b5m.",
+  "operation": "distance",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        0.0,
+        20.0
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "params": {
+    "units": {
+      "mppX": 0.5,
+      "mppY": 0.25
+    }
+  },
+  "expect": {
+    "distance": 5.0,
+    "tolerance": 1e-09
+  }
+}
