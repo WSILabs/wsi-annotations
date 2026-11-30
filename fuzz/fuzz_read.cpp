@@ -1,5 +1,5 @@
-// libFuzzer target: every reader, through format detection, and the writer on whatever it
-// reads. Built with -DWSIANNOTATIONS_FUZZ=ON (clang); CI runs it under ASan and UBSan,
+// libFuzzer target: every reader, through format detection, and every writer on whatever
+// it reads. Built with -DWSIANNOTATIONS_FUZZ=ON (clang); CI runs it under ASan and UBSan,
 // seeded with the corpus's files (fuzz/README.md).
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +24,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     try {
         const ReadResult r = readAnnotations(text, o);
         (void)writeJson(r.document);
+        (void)writeAperio(r.document);
+        (void)writeNdpa(r.document, s);
     } catch (const ReadError&) {
         // Unreadable input is reported, not a crash.
     }

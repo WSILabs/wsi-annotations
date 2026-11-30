@@ -326,6 +326,21 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         scalarChildren(a, {"Attributes", "Regions", "Plots"}, &aperio);
         layer.extra.push_back({"aperio", aperio.json()});
 
+        // Columns this library writes (formats.md, Aperio "Writing"): a feature's class and color.
+        std::map<std::string, std::string> columns;
+        for (const pugi::xml_node h : regions.child("RegionAttributeHeaders").children("AttributeHeader"))
+            columns[h.attribute("Id").value()] = h.attribute("Name").value();
+
+        // Features are assembled at the end, once negative regions have found their hosts.
+        struct Pending {
+            Feature f;
+            std::string name, hint;  // Text, and "shape":"ellipse" when it was one
+            Obj props;               // classification, color, type, ...
+            Obj aperio;              // attributes, Attributes
+            std::vector<std::string> holes;
+            bool negative = false;
+        };
+        std::vector<Pending> pending;
         for (const pugi::xml_node reg : regions.children("Region")) {
             const std::string fid = "aperio_" + lid + "_" + reg.attribute("Id").value();
             geometry::Ring v;
@@ -338,25 +353,25 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
                 warn(&r.issues, "feature-skipped", "region " + fid + " has no vertices; skipped", lpath);
                 continue;
             }
-            Obj props;
-            if (const std::string text = reg.attribute("Text").value(); !text.empty()) props.str("name", text);
-            Obj regionProps;
-            regionProps.add("attributes", attributes(reg));
+            Pending pf;
+            pf.name = reg.attribute("Text").value();
+            pf.aperio.add("attributes", attributes(reg));
             if (const pugi::xml_node at = reg.child("Attributes"); at && hasElementChildren(at))
-                regionProps.add("Attributes", attributeList(at));
+                pf.aperio.add("Attributes", attributeList(at));
+            pf.negative = std::string(reg.attribute("NegativeROA").value()) == "1";
             const std::string kind = reg.attribute("Type").value();
-            Feature f;
+            Feature& f = pf.f;
             f.id = fid;
             if (kind == "2" && v.size() >= 2) {  // an ellipse: two corners of its box
-                props.str("shape", "ellipse");
+                pf.hint = "ellipse";
                 f.geometry = makeGeometry(GeometryType::Polygon,
                                           {ellipseRing((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2,
                                                        std::abs(v[1].x - v[0].x) / 2, std::abs(v[1].y - v[0].y) / 2)});
             } else if (kind == "3" && v.size() >= 2) {  // an arrow, head at the first vertex
-                props.str("type", "arrow");
+                pf.props.str("type", "arrow");
                 f.geometry = makeGeometry(GeometryType::LineString, {geometry::Ring(v.rbegin(), v.rend())});
             } else if (kind == "4" && v.size() >= 2) {  // a ruler
-                props.str("type", "measure");
+                pf.props.str("type", "measure");
                 f.geometry = makeGeometry(GeometryType::LineString, {v});
             } else if (kind == "5" || v.size() == 1) {  // a counter mark
                 f.geometry = makeGeometry(GeometryType::Point, {{v[0]}});
@@ -367,9 +382,81 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
                     warn(&r.issues, "unknown-type", "region " + fid + " has unknown Type " + kind + "; read as a polygon", lpath);
                 f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
             }
-            props.add("aperio", regionProps.json());
-            f.properties = props.json();
-            layer.features.push_back(std::move(f));
+            for (const pugi::xml_node at : reg.child("Attributes").children("Attribute")) {
+                const auto col = columns.find(at.attribute("Name").value());
+                const std::string value = at.attribute("Value").value();
+                if (col == columns.end()) continue;
+                if (col->second == "Class" && !value.empty()) {
+                    pf.props.add("classification", Obj().str("name", value).json());
+                } else if (col->second == "Color" && value.size() == 7 && value[0] == '#') {
+                    const unsigned long rgb = std::strtoul(value.c_str() + 1, nullptr, 16);
+                    pf.props.add("color", "[" + std::to_string((rgb >> 16) & 255) + "," + std::to_string((rgb >> 8) & 255) +
+                                              "," + std::to_string(rgb & 255) + "]");
+                }
+            }
+            pending.push_back(std::move(pf));
+        }
+
+        // A negative region wholly inside a positive polygon of its layer (every vertex, even-odd)
+        // is a hole of the smallest such polygon; its own details go with it, under "holes".
+        auto inside = [](const geometry::Point& p, const geometry::Ring& ring) {
+            bool hit = false;
+            for (size_t i = 0, n = ring.size(); i < n; ++i) {
+                const geometry::Point& a = ring[i];
+                const geometry::Point& b = ring[(i + 1) % n];
+                if (a == p) return true;
+                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
+            }
+            return hit;
+        };
+        std::vector<bool> absorbed(pending.size(), false);
+        for (size_t i = 0; i < pending.size(); ++i) {
+            Pending& neg = pending[i];
+            if (!neg.negative || neg.f.geometry.type != GeometryType::Polygon) continue;
+            const geometry::Ring& ring = neg.f.geometry.parts[0][0];
+            size_t host = pending.size();
+            double hostArea = 0;
+            for (size_t j = 0; j < pending.size(); ++j) {
+                const Pending& h = pending[j];
+                if (j == i || h.negative || absorbed[j] || h.f.geometry.type != GeometryType::Polygon) continue;
+                const geometry::Ring& outer = h.f.geometry.parts[0][0];
+                bool all = true;
+                for (const geometry::Point& p : ring) all = all && inside(p, outer);
+                const double outerArea = std::abs(geometry::ringArea(outer));
+                if (all && (host == pending.size() || outerArea < hostArea)) {
+                    host = j;
+                    hostArea = outerArea;
+                }
+            }
+            if (host == pending.size()) continue;
+            pending[host].f.geometry.parts[0].push_back(ring);
+            Obj hole = neg.aperio;
+            if (!neg.name.empty()) hole.str("name", neg.name);
+            if (!neg.hint.empty()) hole.str("shape", neg.hint);
+            pending[host].holes.push_back(hole.json());
+            absorbed[i] = true;
+        }
+
+        for (size_t i = 0; i < pending.size(); ++i) {
+            if (absorbed[i]) continue;
+            Pending& pf = pending[i];
+            Obj props;
+            if (!pf.name.empty()) props.str("name", pf.name);
+            if (!pf.hint.empty()) props.str("shape", pf.hint);
+            // the type/class/color properties, in the order they were found
+            std::string extra = pf.props.json();
+            Obj aperioProps = pf.aperio;
+            if (!pf.holes.empty()) {
+                std::string list = "[";
+                for (size_t k = 0; k < pf.holes.size(); ++k) list += (k ? "," : "") + pf.holes[k];
+                aperioProps.add("holes", list + "]");
+            }
+            std::string json = props.json();
+            if (extra.size() > 2) json = json.size() > 2 ? json.substr(0, json.size() - 1) + "," + extra.substr(1) : extra;
+            json = json.size() > 2 ? json.substr(0, json.size() - 1) + ",\"aperio\":" + aperioProps.json() + "}"
+                                   : "{\"aperio\":" + aperioProps.json() + "}";
+            pf.f.properties = json;
+            layer.features.push_back(std::move(pf.f));
         }
         doc.layers.push_back(std::move(layer));
     }

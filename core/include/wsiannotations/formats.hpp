@@ -32,4 +32,29 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options = {});
 // centre, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
 ReadResult readNdpa(std::string_view xml, const ReadOptions& options = {});
 
+// ---- writing ----------------------------------------------------------------------------
+
+// Something a writer couldn't put in its format, so reading the file back won't have it.
+struct Drop {
+    std::string where;  // a feature's or layer's id, or "document"
+    std::string what;   // stable: "classes", "holes", "multipart", "properties", "layers", ...
+    std::string detail; // for people
+};
+
+struct FormatWriteResult {
+    std::string text;
+    std::vector<Drop> drops;
+};
+
+// Aperio ImageScope XML (formats.md, Aperio "Writing"): a layer per <Annotation>; polygons
+// as freehand, rectangles or ellipses, holes as negative regions; points as counter marks;
+// arrows and rulers as two-point regions; a feature's class and color as region attributes
+// (the "Class" and "Color" columns). What the reader kept under "aperio" is restored.
+FormatWriteResult writeAperio(const Document& doc);
+
+// Hamamatsu NDPA (formats.md, NDPA "Writing"): one annotation per feature (per part), in nm
+// from the slide's centre, so the slide's geometry is needed: `slide`, or the document's slide
+// block (all six values). What the reader kept under "ndpa" is restored.
+FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt);
+
 }  // namespace wsiannotations

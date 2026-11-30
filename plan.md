@@ -266,8 +266,12 @@ apps.
    **Readers done** (2026-11-30): `readAnnotations` detects the format (canonical JSON,
    GeoJSON, Aperio, NDPA) and reads it, a port of `corpus/tools/reference_reader.py`; the
    slide's geometry wins over a file's own values. Every corpus sample reads as its
-   expected.json in C++ and Python, and the readers are fuzzed in CI (`fuzz/`). Next: the
-   writers, with `drops.json`.
+   expected.json in C++ and Python, and the readers are fuzzed in CI (`fuzz/`).
+   **Writers done** (2026-11-30): `writeAperio`, `writeNdpa`, reporting what they drop;
+   each vendor sample written back to its own format drops nothing and reads the same. The
+   open questions in formats.md are decided (a feature's color and class as Aperio region
+   attributes, negative regions read back as holes, NDPA points as plain pins). Still to
+   come for these formats: their output schemas (XSD), below.
 2. ASAP/CAMELYON XML; HALO XML (reading first).
 3. HistomicsTK / Digital Slide Archive JSON.
 4. DICOM Microscopy Bulk Simple Annotations.

@@ -714,10 +714,29 @@ class Document:
             self._h, _capi.WRITE_PRETTY if pretty else 0, ctypes.byref(out), ctypes.byref(size)))
         return _capi.take_string(out.value, size.value)
 
-    def write(self, path: Union[str, os.PathLike], pretty: bool = True) -> None:
+    def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
+        """(text, drops): the document as "json", "aperio" or "ndpa" (which needs the slide's
+        geometry: slide, or the document's slide block), and what that format couldn't hold,
+        as a list of {"where", "what", "detail"}."""
+        out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
+        _check(lib.wsiannotations_document_write(self._h, format.encode(), _slide(slide),
+                                                 _capi.WRITE_PRETTY if pretty else 0, ctypes.byref(out),
+                                                 ctypes.byref(size), ctypes.byref(drops)))
+        text = _capi.take_string(out.value, size.value)
+        dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))
+        return text, dropped
+
+    def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
+              pretty: bool = True) -> list:
+        """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, else canonical
+        JSON) unless `format` says; returns what the format couldn't hold."""
+        if format is None:
+            name = os.fspath(path).lower()
+            format = "aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa") else "json"
+        text, drops = self.to_format(format, slide=slide, pretty=pretty)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(self.to_json(pretty=pretty))
-            f.write("\n")
+            f.write(text if text.endswith("\n") else text + "\n")
+        return drops
 
     @property
     def issues(self) -> List[Issue]:

@@ -81,6 +81,45 @@ def test_format_sample_reads_as_expected(sample):
     _same(expected, ours, 1e-3 if doc.format == "ndpa" else 1e-6)
 
 
+@pytest.mark.parametrize("sample", _format_samples(), ids=lambda s: s[0].relative_to(ROOT).as_posix())
+def test_format_sample_writes_back(sample, tmp_path):
+    """Written back to its own format: drops.json's drops (for a vendor's sample, none), and
+    it reads the same, but for Aperio's stored measurements, which are recomputed (within 1%)."""
+    path, stem, case = sample
+    doc = wa.Document.read(path, slide=SLIDES[stem])
+    out = tmp_path / path.name
+    drops = doc.write(out)
+    assert drops == json.loads((path.parent / f"{stem}.{case}.drops.json").read_text(encoding="utf-8"))
+    first = json.loads(doc.to_json())
+    again = json.loads(wa.Document.read(out, slide=SLIDES[stem]).to_json())
+
+    def measured(a, b, p=""):
+        if isinstance(a, dict):
+            for k in a:
+                if k in ("Length", "Area", "LengthMicrons", "AreaMicrons") and "/aperio" in p:
+                    assert abs(float(a[k]) - float(b[k])) <= 0.01 * max(abs(float(a[k])), 1), f"{p}/{k}"
+                    a[k] = b[k]
+                else:
+                    measured(a[k], b.get(k), f"{p}/{k}")
+        elif isinstance(a, list):
+            for x, y in zip(a, b):
+                measured(x, y, p)
+
+    measured(first, again)
+    _same(first, again, 1e-3 if doc.format == "ndpa" else 1e-6)
+
+
+def test_writing_reports_drops():
+    doc = wa.Document.read(ROOT / "schema" / "tests" / "valid" / "every-key.json")
+    _, drops = doc.to_format("aperio")
+    assert {"where": "document", "what": "classes"} in [{k: d[k] for k in ("where", "what")} for d in drops]
+    _, drops = doc.to_format("ndpa")  # its slide block has all six values NDPA needs
+    assert any(d["what"] == "layers" for d in drops)
+    with pytest.raises(wa.WsiAnnotationsError) as e:
+        wa.Document.from_json('{"layers":[]}').to_format("ndpa")  # no slide geometry anywhere
+    assert e.value.kind == "needs slide geometry"
+
+
 def test_ndpa_needs_the_slide():
     path = next(p for p, _, _ in _format_samples() if p.suffix == ".ndpa")
     with pytest.raises(wa.WsiAnnotationsError) as e:

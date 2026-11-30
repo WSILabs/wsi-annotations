@@ -2,6 +2,7 @@ add_executable(unit_tests test_main.cpp test_geometry.cpp test_predicates.cpp te
 target_include_directories(unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party/doctest)
 target_link_libraries(unit_tests PRIVATE wsiannotations_core wsiannotations)
 wsiannotations_warnings(unit_tests)
+target_compile_definitions(unit_tests PRIVATE WSIANNOTATIONS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME unit_tests COMMAND unit_tests)
 
 # The conformance corpus (corpus/README.md, "Runner contract"): one line per case.

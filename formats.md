@@ -2,7 +2,11 @@
 
 For each format: what of the [canonical model](model.md) it can hold, and what a writer
 has to drop or approximate. **Writers report what they dropped**, so nothing is lost
-silently. Readers map everything a format has into the model, putting anything without a
+silently: each drop names the feature or layer, what kind of thing was lost (`classes`,
+`holes`, `multipart`, `properties`, `shape hint`, `open line`, `layer style`, `layers`, …)
+and a sentence about it. A vendor file read and written back to its own format drops
+nothing (the corpus's `drops.json` files say so), and reads the same, but for what writers
+recompute (Aperio's stored Length and Area). Readers map everything a format has into the model, putting anything without a
 canonical meaning in `properties`.
 
 Status: the formats documented here (Aperio XML, NDPA) come from their specs. Plain
@@ -115,17 +119,19 @@ implements and the corpus's expected JSON follows.
 ### Writing
 
 - **Layers:** `<Annotation>` elements, each with its own `Name`, `LineColor` (a COLORREF)
-  and `Visible`. Colors are per layer only, so features with their own color or class
-  color need either a layer per color or the color dropped. **Open:** which one.
-- **Classes:** no concept. **Open:** map a class to a layer (one layer per class, named
-  after it), or to a region attribute?
-- **Holes:** ImageScope's `NegativeROA="1"` regions are exclusion areas within their
-  layer, not holes of one polygon. Writing a polygon with holes as an outer region plus
-  negative regions keeps what's analyzed, but not which hole belongs to which polygon.
-  Reading them back as holes requires matching each negative region to the region
-  containing it.
-- **Multi-part:** one region per part; the parts' connection is lost (**Open:** keep it
-  with a region attribute?).
+  and `Visible`. Colors are per layer only.
+- **A feature's color and class** (decided 2026-11-30): region attributes, in columns
+  named `Color` (`#rrggbb`) and `Class` (the class's name) of the layer's
+  `RegionAttributeHeaders`, added when needed. The layers stay as the document has them;
+  ImageScope draws the layer's color but lists both in its region table, and readers map
+  them back. The class list itself (and class colors) has no place: reported as dropped.
+- **Holes** (decided 2026-11-30): negative regions (`NegativeROA="1"`) in the same layer,
+  after their polygon. Readers make a negative region a hole of the smallest positive
+  polygon in its layer that holds every one of its vertices; one that isn't wholly inside a
+  positive polygon (an exclusion drawn across regions) stays a feature of its own. What
+  the reader kept of a hole's region goes under the host's `aperio.holes`, so writing it
+  back restores it.
+- **Multi-part:** one region per part; the parts' connection is lost, and reported.
 - **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the
   last, so writers reverse). Longer arrows are dropped to their last segment or written
@@ -180,12 +186,16 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
   as its outer ring (the holes dropped and reported); multi-part features become one
   annotation per part.
 - **Points:** pins, which carry an icon (`pin`, `flag`, `place` in a color) rather than a
-  marker shape. **Open:** map our marker shapes to icons and back.
+  marker shape. Decided 2026-11-30: points are written as plain pins and a marker shape is
+  dropped and reported; an NDPA file's own icon is kept under `ndpa`, so NDPA files
+  round-trip.
 - **Arrows:** `pointer`, 2 points (tail to head). **Unconfirmed:** NDP.view 2 can't draw
   one, so whether it shows a written `pointer` is untested; the fallback is a 2-point
   open freehand line. **Measurements:** `linearmeasure`, 2
   points. Longer ones are written as open freehand lines.
-- **Circles:** native `circle` (center and radius). Ellipses are written as freehand
+- **Circles:** native `circle` (center and radius): the `radius` hint, or an `ellipse` hint
+  whose ring is round in nm (on a slide whose pixels aren't square, a circle is a slight
+  ellipse in pixels, and readers mark it so). Other ellipses are written as freehand
   polygons.
 - **Rectangles:** freehand with `specialtype=rectangle` (written twice, as NDP.view does).
 - **Text:** `title` (our `name`) and `details` (our `description`).

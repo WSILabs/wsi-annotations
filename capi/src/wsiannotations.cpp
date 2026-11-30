@@ -130,6 +130,47 @@ wsiannotations_status wsiannotations_document_read_json(const char* data, size_t
     });
 }
 
+}  // extern "C"
+
+namespace {
+
+std::optional<Slide> slideOf(const wsiannotations_slide* slide) {
+    if (!slide) return std::nullopt;
+    Slide s;
+    auto set = [](double v, std::optional<double>* f) {
+        if (!std::isnan(v)) *f = v;
+    };
+    set(slide->width, &s.width);
+    set(slide->height, &s.height);
+    set(slide->mpp_x, &s.mppX);
+    set(slide->mpp_y, &s.mppY);
+    set(slide->offset_x_nm, &s.offsetXnm);
+    set(slide->offset_y_nm, &s.offsetYnm);
+    return s;
+}
+
+std::string jsonQuote(const std::string& s) {
+    std::string out = "\"";
+    for (const char ch : s) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += ch;
+        } else if (c < 0x20) {
+            char buf[8];
+            std::snprintf(buf, sizeof buf, "\\u%04x", c);
+            out += buf;
+        } else {
+            out += ch;
+        }
+    }
+    return out + "\"";
+}
+
+}  // namespace
+
+extern "C" {
+
 wsiannotations_status wsiannotations_document_read(const char* data, size_t size, const char* name,
                                                    const wsiannotations_slide* slide, int flags,
                                                    wsiannotations_document** out, const char** format) {
@@ -139,19 +180,7 @@ wsiannotations_status wsiannotations_document_read(const char* data, size_t size
         ReadOptions o;
         if (name) o.name = name;
         o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
-        if (slide) {
-            Slide s;
-            auto set = [](double v, std::optional<double>* f) {
-                if (!std::isnan(v)) *f = v;
-            };
-            set(slide->width, &s.width);
-            set(slide->height, &s.height);
-            set(slide->mpp_x, &s.mppX);
-            set(slide->mpp_y, &s.mppY);
-            set(slide->offset_x_nm, &s.offsetXnm);
-            set(slide->offset_y_nm, &s.offsetYnm);
-            o.slide = s;
-        }
+        o.slide = slideOf(slide);
         const std::string_view text(data ? data : "", size);
         if (format) *format = formatName(detectFormat(text));
         ReadResult r = readAnnotations(text, o);
@@ -171,6 +200,38 @@ wsiannotations_status wsiannotations_document_write_json(const wsiannotations_do
 }
 
 void wsiannotations_document_free(wsiannotations_document* doc) { delete doc; }
+
+
+wsiannotations_status wsiannotations_document_write(const wsiannotations_document* doc, const char* format,
+                                                    const wsiannotations_slide* slide, int flags, char** out,
+                                                    size_t* size, char** drops) {
+    if (!doc || !format || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (drops) *drops = nullptr;
+    return guarded([&] {
+        const std::string f = format;
+        FormatWriteResult w;
+        if (f == "json") {
+            WriteOptions o;
+            o.pretty = (flags & WSIANNOTATIONS_WRITE_PRETTY) != 0;
+            w.text = writeJson(doc->doc, o);
+        } else if (f == "aperio") {
+            w = writeAperio(doc->doc);
+        } else if (f == "ndpa") {
+            w = writeNdpa(doc->doc, slideOf(slide));
+        } else {
+            return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, aperio or ndpa");
+        }
+        if (drops) {
+            std::string list = "[";
+            for (size_t i = 0; i < w.drops.size(); ++i)
+                list += std::string(i ? "," : "") + "{\"where\":" + jsonQuote(w.drops[i].where) + ",\"what\":" +
+                        jsonQuote(w.drops[i].what) + ",\"detail\":" + jsonQuote(w.drops[i].detail) + "}";
+            if (auto st = giveString(list + "]", drops, nullptr)) return st;
+        }
+        return giveString(w.text, out, size);
+    });
+}
 
 size_t wsiannotations_document_issue_count(const wsiannotations_document* doc) { return doc ? doc->issues.size() : 0; }
 
