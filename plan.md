@@ -5,12 +5,12 @@ apps, so annotation handling doesn't drift apart the way the two C wrappers arou
 opentile-go did (WSILabs/opentile-go#120). Tracked in
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1).
 
-**Status (2026-11-29):** spec and corpus. The model is at draft 1, with its open questions
+**Status (2026-11-30):** spec and corpus; the core language is decided (C++). The model is at draft 1, with its open questions
 settled ([model.md](model.md)). The corpus has ImageScope and NDP.view samples with their
 expected JSON and a reference reader ([corpus/](corpus/README.md)). The earlier attempts are
 summarized in [prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md).
 This repo was split out of wsi-knowledge on 2026-11-29, before the spike, so the schema,
-writers and spike land where the library will live. The spike is under way (step 3).
+writers and spike land where the library will live. The spike (step 3) is done.
 
 ## Decisions so far
 
@@ -21,8 +21,8 @@ writers and spike land where the library will live. The spike is under way (step
 | Operations nobody has thought of | Interop rather than plugins: hand geometry to the libraries people already use and take the result back without losing properties, classes or layers. That means `__geo_interface__`/shapely in Python, and WKB and GeoJSON in the C API and Go. |
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
-| Slidebox (web) | The browser speaks canonical GeoJSON only. Import, export and occasional operations run server side through the library. A WASM build of the same core comes only if in-browser geometry editing ever needs it, never a separate JavaScript geometry library. |
-| Core language | Go, Rust or C++, decided after the spike (step 3). Not decided yet; the options are compared under step 3. |
+| Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
+| Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiann` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
 | Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. A C build, if there is one, is released as `libwsiann`, the way opentile-go releases libopentile. |
 
 ## Consumers
@@ -33,9 +33,9 @@ Expected in the next few months:
 |----------|----------|------|
 | openscope-qt | C++ (C API) | I/O and model; keeps its own geometry |
 | Slidebox | server side | I/O and occasional operations |
+| Slidebox editing (probable) | browser (WASM) | Geometry only, for interactive editing |
 | Python tooling (e.g. wsi-annotation-tools) | Python | I/O, model, operations, shapely interop |
 | Go services | Go | I/O and model |
-| openscope-native | Rust (C API, or native if the core is Rust) | I/O and model |
 
 ## Steps
 
@@ -86,9 +86,13 @@ speed is close to C++'s. Details and the harness: [spike/clipper2-ports/](spike/
 
 - [x] The Rust options through the same harness: `clipper2-rust`, `clipper2-rs`,
       `clipper2` (over the C++), `i_overlay`.
-- [ ] Trace one of the Rust ports' "close" cases: a shared numeric choice or a bug?
-- [ ] Revisit go-clipper2's deficiencies: what fixing them would take.
-- [ ] Decide (the user's call).
+- [x] Decide: **C++** (2026-11-30). The Rust ports were close to C++ but not exact, and
+      Rust would have been an island: openscope-native, the only Rust project, is
+      abandoned (no coherent cross-platform Rust GUI toolkit). C++ shares openscope-qt's
+      language and Clipper2, and the vcpkg/MinGW pipeline opentile-go already uses for
+      C++ codecs. The cost is memory safety on untrusted files, covered by fuzzing every
+      reader and running tests under sanitizers. Dropped as moot: tracing the Rust ports'
+      "close" cases and fixing go-clipper2.
 
 **Rust results (2026-11-30, full run of 16,217 cases):** the two pure-Rust ports are
 faithful. Against the C++ version each says it follows, neither has a single result that
@@ -122,7 +126,7 @@ Speed: on 10k-vertex smooth outlines everything takes milliseconds (`clipper2-rs
 | Python | Over the C API | PyO3, maturin wheels | nanobind, cibuildwheel |
 | Go consumers | Native | cgo, statically linked, like opentile-go's codecs (below) | The same; could be a vcpkg port |
 | Beside libopentile in one process (openscope-qt, Python) | Two Go runtimes in one process | No conflict | No conflict |
-| openscope-qt, openscope-native | C API | C API; native for openscope-native | C++ or C API |
+| openscope-qt | C API | C API | C++ or C API |
 | WASM | Possible, large | Native target | Emscripten |
 | Build and release | Go plus cgo and vcpkg, as opentile-go already is | cargo, plus the existing cgo/vcpkg setup for Go consumers | CMake and vcpkg, the same setup as the codecs |
 
@@ -158,8 +162,16 @@ library sits beside `libopentile` without that problem.
 ### 4. Library v1
 
 - [x] Repo created (this one).
-- [ ] Laid out like WSILabs/opentile-go#120: core, C API with a generated header,
-      Python bindings, release binaries per platform. Consumers use pinned releases.
+- [ ] Laid out like WSILabs/opentile-go#120: C++ core (CMake, vcpkg, Clipper2 2.0.1
+      vendored), C API `libwsiann` with a hand-written header, Python bindings, Go bindings
+      through cgo behind a build tag, release binaries per platform. Consumers use pinned
+      releases.
+- [ ] Geometry (Clipper2 plus our operations) is a module of its own, separate from the
+      readers and writers, with no threads, file access or platform code, so it builds
+      with Emscripten for the browser. An Emscripten build of it in CI from the start,
+      so nothing breaks the browser build before Slidebox needs it.
+- [ ] Every reader fuzzed (libFuzzer) and the tests run under ASan/UBSan in CI, from the
+      first reader on.
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API and Go.
