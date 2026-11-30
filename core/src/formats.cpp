@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -301,8 +302,15 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         const std::string lid = a.attribute("Id").value();
         const std::string lpath = "/Annotations/Annotation/" + std::to_string(li++);
         const std::string name = a.attribute("Name").value();
-        bool ok = false;
-        const long long ref = static_cast<long long>(toNumber(a.attribute("LineColor").as_string("255"), &ok));
+        // LineColor is a Windows COLORREF, 0x00BBGGRR, as a decimal integer.
+        const char* colorText = a.attribute("LineColor").as_string("255");
+        char* colorEnd = nullptr;
+        errno = 0;
+        long long ref = std::strtoll(colorText, &colorEnd, 10);
+        if (colorEnd == colorText || errno == ERANGE) {
+            warn(&r.issues, "bad-color", "layer " + lid + " has an unreadable LineColor " + colorText + "; red used", lpath);
+            ref = 255;
+        }
         Layer layer = makeLayer("aperio_" + lid, name.empty() ? "Layer " + lid : name,
                                 Rgb{uint8_t(ref & 0xFF), uint8_t((ref >> 8) & 0xFF), uint8_t((ref >> 16) & 0xFF)});
         layer.visible = std::string(a.attribute("Visible").as_string("1")) != "0";

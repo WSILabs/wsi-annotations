@@ -1,0 +1,318 @@
+<?xml version="1.0"?>
+<Annotations file="slide.jp2">
+    <SlideAnnotation Text="" Voice=""></SlideAnnotation>
+    <GridMap>
+        <Mag Factor="1"></Mag>
+        <Mag Factor="2"></Mag>
+    </GridMap>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+            aperio_1_2    <Area Value="3657"/>
+                <Area Microns="790.73"/>
+                <Vertices>
+                    <Vertex X="10213" Y="9223"/>
+                    <Vertex X="10213" Y="9223"/>
+                    <Vertex X="10218" Y="9223"/>
+                    <Vertex X="10218" Y="9218"/>
+                    <Vertex X="10218" Y="9178"/>
+                    <Vertex X="10208" Y="9183"/>
+                    <Vertex X="10193" Y="9188"/>
+                    <Vertex X="10178" Y="9193"/>
+                    <Vertex X="10163" Y="9193"/>
+                    <Vertex X="10163" Y="9203"/>
+                    <Vertex X="10163" Y="9213"/>
+                    <Vertex X="10163" Y="9228"/>
+                    <Vertex X="10173" Y="9238"/>
+                    <Vertex X="10178" Y="9243"/>
+                    <Vertex X="10188" Y="9243"/>
+                    <Vertex X="10188" Y="9248"/>
+                    <Vertex X="10198" Y="9253"/>
+                    <Vertex X="10223" Y="9253"/>
+                    <Vertex X="10238" Y="9238"/>
+                    <Vertex X="10238" Y="9223"/>
+                    <Vertex X="10228" Y="9223"/>
+                    <Vertex X="10213" Y="9223"/>
+                    <Vertex X="10218" Y="9223"/>
+                    <Vertex X="10213" Y="9223"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="67777777777777777777777777777777777777777777775280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+                <Area Value="12873"/>
+                <Area Microns="2783.46"/>
+                <Vertices>
+                    <Vertex X="14298" Y="8368"/>
+                    <Vertex X="14298" Y="8368"/>
+                    <Vertex X="14293" Y="8368"/>
+                    <Vertex X="14248" Y="8343"/>
+                    <Vertex X="14233" Y="8343"/>
+                    <Vertex X="14213" Y="8353"/>
+                    <Vertex X="14203" Y="8363"/>
+                    <Vertex X="14203" Y="8378"/>
+                    <Vertex X="14203" Y="8393"/>
+                    <Vertex X="14203" Y="8398"/>
+                    <Vertex X="14213" Y="8423"/>
+                    <Vertex X="14223" Y="8443"/>
+                    <Vertex X="14238" Y="8453"/>
+                    <Vertex X="14263" Y="8458"/>
+                    <Vertex X="14278" Y="8463"/>
+                    <Vertex X="14288" Y="8478"/>
+                    <Vertex X="14298" Y="8483"/>
+                    <Vertex X="14303" Y="8483"/>
+                    <Vertex X="14318" Y="8483"/>
+                    <Vertex X="14318" Y="8478"/>
+                    <Vertex X="14323" Y="8468"/>
+                    <Vertex X="14328" Y="8463"/>
+                    <Vertex X="14328" Y="8453"/>
+                    <Vertex X="14343" Y="8433"/>
+                    <Vertex X="14343" Y="8428"/>
+                    <Vertex X="14343" Y="8413"/>
+                    <Vertex X="14338" Y="8403"/>
+                    <Vertex X="14328" Y="8398"/>
+                    <Vertex X="14318" Y="8393"/>
+                    <Vertex X="14308" Y="8388"/>
+                    <Vertex X="14308" Y="8383"/>
+                    <Vertex X="14308" Y="8378"/>
+                    <Vertex X="14308" Y="8368"/>
+                    <Vertex X="14303" Y="8368"/>
+                    <Vertex X="14298" Y="8368"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+                <Area Value="38591"/>
+                <Area Microns="8344.34"/>
+                <Vertices>
+                    <Vertex X="10438" Y="9863"/>
+                    <Vertex X="10438" Y="9863"/>
+                    <Vertex X="10433" Y="9863"/>
+                    <Vertex X="10413" Y="9883"/>
+                    <Vertex X="10403" Y="9888"/>
+                    <Vertex X="10388" Y="9898"/>
+                    <Vertex X="10378" Y="9903"/>
+                    <Vertex X="10363" Y="9918"/>
+                    <Vertex X="10343" Y="9943"/>
+                    <Vertex X="10338" Y="9968"/>
+                    <Vertex X="10328" Y="9988"/>
+                    <Vertex X="10328" Y="10013"/>
+                    <Vertex X="10333" Y="10048"/>
+                    <Vertex X="10338" Y="10068"/>
+                 10413" Y="10113"/>
+                    <Vertex X="10433" Y="10113"/>
+                    <Vertex X="10453" Y="10113"/>
+                    <Vertex X="10463" Y="10113"/>
+                    <Vertex X="10473" Y="10108"/>
+                    <Vertex X="10483" Y="10098"/>
+                    <Vertex X="10493" Y="10078"/>
+                    <Vertex X="10503" Y="10063"/>
+                    <Vertex X="10513" Y="10048"/>
+                    <Vertex X="10523" Y="10028"/>
+                    <Vertex X="10528" Y="10013"/>
+                    <Vertex X="10528" Y="9998"/>
+                    <Vertex X="10528" Y="9978"/>
+                    <Vertex X="10528" Y="9948"/>
+                    <Vertex X="10528" Y="9928"/>
+                    <Vertex X="10523" Y="9918"/>
+                    <Vertex X="10513" Y="9903"/>
+                    <Vertex X="10508" Y="9893"/>
+                    <Vertex X="10493" Y="9883"/>
+                    <Vertex X="10478" Y="9878"/>
+                    <Vertex X="10458" Y="9873"/>
+                    <Vertex X="10448" Y="9873"/>
+                    <Vertex X="10438" Y="9863"/>
+                    <Vertex X="10433" Y="9858"/>
+                    <Vertex X="10428" Y="9858"/>
+                    <Vertex X="10433" Y="9858"/>
+                    <Vertex X="10438" Y="9863"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+                <Area Value="25971"/>
+                <Area Microns="5615.58"/>
+                <Vertices>
+                    <Vertex X="15078" Y="18513"/>
+                    <Vertex X="15078" Y="18513"/>
+                    <Vertex X="15073" Y="18513"/>
+                    <Vertex X="15053" Y="18513"/>
+                    <Vertex X="15028" Y="18508"/>
+                    <Vertex X="15023" Y="18508"/>
+                    <Vertex X="15013" Y="18508"/>
+                    <Vertex X="14988" Y="18513"/>
+                    <Vertex X="14973" Y="18528"/>
+                    <Vertex X="14963" Y="18538"/>
+                    <Vertex X="14948" Y="18553"/>
+                    <Vertex X="14943" Y="18573"/>
+                    <Vertex X="14938" Y="18598"/>
+                    <Vertex X="14938" Y="18633"/>
+                    <Vertex X="14943" Y="18663"/>
+                <Vertex X="15078" Y="18513"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+                <Area Value="25302"/>
+                <Area Microns="5470.92"/>
+                <Vertices>
+                    <Vertex X="15468" Y="18328"/>
+                    <Vertex X="15468" Y="18328"/>
+                    <Vertex X="15448" Y="18328"/>
+                    <Vertex X="15418" Y="18353"/>
+                    <Vertex X="15413" Y="18358"/>
+                    <Vertex X="15393" Y="18368"/>
+                    <Vertex X="15373" Y="18383"/>
+                    <Vertex X="15368" Y="18403"/>
+                    <Vertex X="15363" Y="18428"/>
+                    <Vertex X="15363" Y="18448"/>
+                    <Vertex X="15373" Y="18468"/>
+                    <Vertex X="15388" Y="18483"/>
+                    <Vertex X="15393" Y="18483"/>
+                    <Vertex X="15423" Y="18483"/>
+                    <Vertex X="15463" Y="18488"/>
+                    <Vertex X="15483" Y="18488"/>
+                    <Vertex X="15503" Y="18493"/>
+                    <Vertex X="15518" Y="18488"/>
+                    <Vertex X="15538" Y="18473"/>
+                    <Vertex X="15543" Y="18458"/>
+                    <Vertex X="15553" Y="18448"/>
+                    <Vertex X="15558" Y="18438"/>
+                    <Vex X="15553" Y="18373"/>
+                    <Vertex X="15548" Y="18373"/>
+                    <Vertex X="15523" Y="18353"/>
+                    <Vertex X="15518" Y="18343"/>
+                    <Vertex X="15503" Y="18333"/>
+                    <Vertex X="15488" Y="18333"/>
+                    <Vertex X="15478" Y="18328"/>
+                    <Vertex X="15463" Y="18323"/>
+                    <Vertex X="15453" Y="18323"/>
+                    <Vertex X="15468" Y="18328"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <Voice Path=""/>
+                <Area Value="114073"/>
+                <Area Microns="24665.44"/>
+                <Vertices>
+                    <Vertex X="15953" Y="17668"/>
+                    <Vertex X="15953" Y="17668"/>
+                                  <Vertex X="15978" Y="18033"/>
+                    <Vertex X="15993" Y="18048"/>
+                    <Vertex X="16013" Y="18053"/>
+                    <Vertex X="16038" Y="18053"/>
+                    <Vertex X="16063" Y="18058"/>
+                    <Vertex X="16078" Y="18058"/>
+                    <Vertex X="16103" Y="18053"/>
+                    <Vertex X="16128" Y="18043"/>
+                    <Vertex X="16158" Y="18023"/>
+                    <Vertex X="16188" Y="17983"/>
+                    <Vertex X="16203" Y="17953"/>
+                    <Vertex X="16208" Y="17933"/>
+                    <Vertex X="16208" Y="17903"/>
+                    <Vertex X="16208" Y="17883"/>
+                    <Vertex X="16208" Y="17868"/>
+                    <Vertex X="16208" Y="17843"/>
+                    <Vertex X="16203" Y="17823"/>
+                    <Vertex X="16188" Y="17798"/>
+                    <Vertex X="16178" Y="17778"/>
+                  <Vertex X="16113" Y="17683"/>
+                    <Vertex X="16083" Y="17668"/>
+                    <Vertex X="16058" Y="17663"/>
+                    <Vertex X="16023" Y="17658"/>
+                    <Vertex X="16008" Y="17658"/>
+                    <Vertex X="15993" Y="17653"/>
+                    <Vertex X="15968" Y="17653"/>
+                   <Vertex X="29338" Y="4803"/>
+                    <Vertex X="29313" Y="4813"/>
+                    <Vertex X="29303" Y="4823"/>
+                    <Vertex X="29298" Y="4828"/>
+                    <Vertex X="29293" Y="4858"/>
+                    <Vertex X="29293" Y="4863"/>
+                    <Vertex X="29298" Y="4893"/>
+                    <Vertex X="29318" Y="4923"/>
+                    <Vertex X="29333" Y="4953"/>
+                    <Vertex X="29353" Y="4973"/>
+                    <Vertex X="29368" Y="4993"/>
+                    <Vertex X="29383" Y="5003"/>
+                    <Vertex X="29403" Y="5018"/>
+                    <Vertex X="29428" Y="5028"/>
+                    <Vertex X="29458" Y="5038"/>
+                    <Vertex X="29478" Y="5043"/>
+                    <Vertex X="29493" Y="5043"/>
+                    <Vertex X="29498" Y="5018"/>
+                    <Vertex X="29498" Y="4978"/>
+                    <Vertex X="29493" Y="4948"/>
+                    <Vertex X="29473" Y="4938"/>
+                    <Vertex X="29453" Y="4928"/>
+                    <Vertex X="29443" Y="4913"/>
+                    <Vertex X="29433" Y="4903"/>
+                    <Vertex X="29428" Y="4893"/>
+                    <Vertex X="29423" Y="4888"/>
+                    <Vertex X="29423" Y="4883"/>
+                    <Vertex X="29423" Y="4883"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Annotation LineColor="65280">
+        <Regions>
+            <Region Type="rtPolyline" regSelected="FALSE">
+                <Text Value=""/>
+                <VoiText Value=""/>
+                <Voice Path=""/>
+                <Area Value="1689"/>
+                <Area Microns="365.20"/>
+                <Vertices>
+                    <Vertex X="21493" Y="9023"/>
+                    <Vertex X="21493" Y="9023"/>
+                    <Vertex X="21493" Y="9028"/>
+                    <Vertex X="21483" Y="9028"/>
+                    <Vertex X="21473" Y="9028"/>
+                    <Vertex X="21473" Y="9023"/>
+                    <Vertex X="21468" Y="9023"/>
+                    <Vertex X="21453" Y="9033"/>
+                    <Vertex X="21448" Y="9033"/>
+                    <Vertex X="21448" Y="9063"/>
+                    <Vertex X="21453" Y="9073"/>
+                    <Vertex X="21478" Y="9058"/>
+                    <Vertex X="21488" Y="9048"/>
+                    <Vertex X="21493" Y="9048"/>
+                    <Vertex X="21498" Y="9043"/>
+                    <Vertex X="21503" Y="9038"/>
+                    <Vertex X="21503" Y="9023"/>
+                    <Vertex X="21493" Y="9023"/>
+                    <Vertex X="21488" Y="9023"/>
+                    <Vertex X="21493" Y="9023"/>
+                </Vertices>
+            </Region>
+        </Regions>
+    </Annotation>
+    <Counters></Counters>
+</Annotations>
