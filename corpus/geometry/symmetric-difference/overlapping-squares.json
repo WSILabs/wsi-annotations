@@ -1,0 +1,65 @@
+{
+  "description": "What's in exactly one of two overlapping squares.",
+  "operation": "symmetric-difference",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            5,
+            5
+          ],
+          [
+            15,
+            5
+          ],
+          [
+            15,
+            15
+          ],
+          [
+            5,
+            15
+          ],
+          [
+            5,
+            5
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 150,
+    "tolerance": 1e-09
+  }
+}

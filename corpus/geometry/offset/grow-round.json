@@ -1,0 +1,41 @@
+{
+  "description": "Round corners add a quarter circle at each corner.",
+  "operation": "offset",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1
+  },
+  "expect": {
+    "area": 143.14159,
+    "polygons": 1,
+    "tolerance": 0.005
+  }
+}

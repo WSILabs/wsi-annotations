@@ -1,0 +1,67 @@
+{
+  "description": "A square inside another becomes a hole.",
+  "operation": "difference",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            30
+          ],
+          [
+            0,
+            30
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10,
+            10
+          ],
+          [
+            20,
+            10
+          ],
+          [
+            20,
+            20
+          ],
+          [
+            10,
+            20
+          ],
+          [
+            10,
+            10
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 800,
+    "polygons": 1,
+    "holes": 1,
+    "tolerance": 1e-09
+  }
+}

@@ -68,15 +68,3 @@ def test_round_trip_to_a_file(tmp_path):
     doc.write(p)
     again = wa.Document.read(p)
     assert again.layers[0].features[0].properties == {"keep": {"me": [1, None]}}
-
-
-shapely = pytest.importorskip("shapely")
-
-
-def test_shapely_both_ways():
-    from shapely.geometry import box, shape
-
-    u = wa.union([box(0, 0, 10, 10), box(5, 5, 15, 15)])  # __geo_interface__ in
-    s = shape(u)                                         # __geo_interface__ out
-    assert s.area == 175
-    assert s.equals(box(0, 0, 10, 10).union(box(5, 5, 15, 15)))

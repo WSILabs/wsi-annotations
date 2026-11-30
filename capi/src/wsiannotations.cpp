@@ -5,6 +5,7 @@
 #include <cstring>
 #include <exception>
 #include <new>
+#include <stdexcept>
 #include <string>
 
 #include "wsiannotations/geometry.hpp"
@@ -39,6 +40,8 @@ wsiannotations_status guarded(F&& f) {
         return fail(e.code() == "unsupported-version" ? WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION
                                                      : WSIANNOTATIONS_ERROR_PARSE,
                     e.what());
+    } catch (const std::invalid_argument& e) {
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, e.what());
     } catch (const std::bad_alloc&) {
         return fail(WSIANNOTATIONS_ERROR_INTERNAL, "out of memory");
     } catch (const std::exception& e) {
@@ -57,6 +60,42 @@ wsiannotations_status giveString(const std::string& s, char** out, size_t* size)
     *out = p;
     if (size) *size = s.size();
     return WSIANNOTATIONS_OK;
+}
+
+geometry::Units unitsOf(const wsiannotations_units* u) {
+    return u ? geometry::Units::microns(u->mpp_x, u->mpp_y) : geometry::Units::pixels();
+}
+
+bool isLines(const Geometry& g) {
+    return g.type == GeometryType::LineString || g.type == GeometryType::MultiLineString;
+}
+
+std::vector<geometry::Line> linesOf(const Geometry& g) {
+    std::vector<geometry::Line> out;
+    for (const auto& part : g.parts) out.push_back(part.at(0));
+    return out;
+}
+
+wsiannotations_status give(const geometry::MultiPolygon& mp, wsiannotations_geometry** out) {
+    *out = new wsiannotations_geometry{Geometry::fromMultiPolygon(mp)};
+    return WSIANNOTATIONS_OK;
+}
+
+wsiannotations_status needAreas(std::initializer_list<const wsiannotations_geometry*> gs) {
+    for (const auto* g : gs) {
+        if (!g) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null geometry");
+        if (!g->g.isArea()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "this operation takes polygons and multipolygons");
+    }
+    return WSIANNOTATIONS_OK;
+}
+
+template <typename Op>
+wsiannotations_status binaryOp(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                               wsiannotations_geometry** out, Op op) {
+    if (!out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (auto st = needAreas({a, b})) return st;
+    return guarded([&] { return give(op(a->g.toMultiPolygon(), b->g.toMultiPolygon()), out); });
 }
 
 const Feature* featureAt(const wsiannotations_document* d, size_t layer, size_t feature) {
@@ -163,8 +202,39 @@ wsiannotations_status wsiannotations_geometry_to_geojson(const wsiannotations_ge
 
 void wsiannotations_geometry_free(wsiannotations_geometry* g) { delete g; }
 
-double wsiannotations_geometry_area(const wsiannotations_geometry* g) {
-    return g ? geometry::area(g->g.toMultiPolygon()) : 0;
+wsiannotations_status wsiannotations_geometry_area(const wsiannotations_geometry* g, const wsiannotations_units* units,
+                                                   double* out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        *out = geometry::area(g->g.toMultiPolygon(), unitsOf(units));
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_geometry_length(const wsiannotations_geometry* g,
+                                                     const wsiannotations_units* units, double* out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        const geometry::Units u = unitsOf(units);
+        double total = 0;
+        if (g->g.isArea()) {
+            total = geometry::perimeter(g->g.toMultiPolygon(), u);
+        } else if (isLines(g->g)) {
+            for (const auto& l : linesOf(g->g)) total += geometry::length(l, u);
+        }
+        *out = total;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_document_units(const wsiannotations_document* doc, wsiannotations_units* out) {
+    if (!doc || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    const auto& slide = doc->doc.slide;
+    if (!slide) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "the document has no slide block, so no mppX or mppY");
+    if (!slide->mppX) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "the document's slide block has no mppX");
+    if (!slide->mppY) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "the document's slide block has no mppY");
+    *out = {*slide->mppX, *slide->mppY};
+    return WSIANNOTATIONS_OK;
 }
 
 wsiannotations_status wsiannotations_union(const wsiannotations_geometry* const* inputs, size_t count,
@@ -185,4 +255,90 @@ wsiannotations_status wsiannotations_union(const wsiannotations_geometry* const*
     });
 }
 
+
+wsiannotations_status wsiannotations_difference(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                                                wsiannotations_geometry** out) {
+    return binaryOp(a, b, out, geometry::difference);
+}
+
+wsiannotations_status wsiannotations_intersection(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                                                  wsiannotations_geometry** out) {
+    return binaryOp(a, b, out, geometry::intersection);
+}
+
+wsiannotations_status wsiannotations_symmetric_difference(const wsiannotations_geometry* a,
+                                                          const wsiannotations_geometry* b,
+                                                          wsiannotations_geometry** out) {
+    return binaryOp(a, b, out, geometry::symmetricDifference);
+}
+
+wsiannotations_status wsiannotations_offset(const wsiannotations_geometry* areas, double distance,
+                                            wsiannotations_join join, double miter_limit,
+                                            const wsiannotations_units* units, wsiannotations_geometry** out) {
+    if (!out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (auto st = needAreas({areas})) return st;
+    if (join < WSIANNOTATIONS_JOIN_ROUND || join > WSIANNOTATIONS_JOIN_BEVEL)
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown join");
+    return guarded([&] {
+        geometry::OffsetOptions o;
+        o.join = static_cast<geometry::Join>(join);
+        o.miterLimit = miter_limit;
+        o.units = unitsOf(units);
+        return give(geometry::offset(areas->g.toMultiPolygon(), distance, o), out);
+    });
+}
+
+wsiannotations_status wsiannotations_buffer(const wsiannotations_geometry* lines, double distance,
+                                            wsiannotations_join join, wsiannotations_end end, double miter_limit,
+                                            const wsiannotations_units* units, wsiannotations_geometry** out) {
+    if (!out || !lines) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (!isLines(lines->g)) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "buffer takes lines and multilines");
+    if (join < WSIANNOTATIONS_JOIN_ROUND || join > WSIANNOTATIONS_JOIN_BEVEL || end < WSIANNOTATIONS_END_ROUND ||
+        end > WSIANNOTATIONS_END_SQUARE)
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown join or end");
+    return guarded([&] {
+        geometry::BufferOptions o;
+        o.join = static_cast<geometry::Join>(join);
+        o.end = static_cast<geometry::End>(end);
+        o.miterLimit = miter_limit;
+        o.units = unitsOf(units);
+        std::vector<geometry::MultiPolygon> parts;
+        for (const auto& l : linesOf(lines->g)) parts.push_back(geometry::buffer(l, distance, o));
+        return give(parts.size() == 1 ? parts[0] : geometry::unite(parts), out);
+    });
+}
+
+wsiannotations_status wsiannotations_simplify(const wsiannotations_geometry* g, double tolerance,
+                                              const wsiannotations_units* units, wsiannotations_geometry** out) {
+    if (!out || !g) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (!g->g.isArea() && !isLines(g->g)) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "simplify takes areas and lines");
+    return guarded([&] {
+        const geometry::Units u = unitsOf(units);
+        if (g->g.isArea()) return give(geometry::simplify(g->g.toMultiPolygon(), tolerance, u), out);
+        Geometry r = g->g;
+        for (auto& part : r.parts) part.at(0) = geometry::simplify(part.at(0), tolerance, u);
+        *out = new wsiannotations_geometry{std::move(r)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_split(const wsiannotations_geometry* areas,
+                                           const wsiannotations_geometry* const* lines, size_t count,
+                                           wsiannotations_geometry** out) {
+    if (!out || (!lines && count)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (auto st = needAreas({areas})) return st;
+    std::vector<geometry::Line> cuts;
+    for (size_t i = 0; i < count; ++i) {
+        if (!lines[i]) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null geometry");
+        if (!isLines(lines[i]->g)) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "split cuts along lines and multilines");
+        for (auto& l : linesOf(lines[i]->g)) cuts.push_back(std::move(l));
+    }
+    return guarded([&] { return give(geometry::splitByLines(areas->g.toMultiPolygon(), cuts), out); });
+}
+
 }  // extern "C"
+

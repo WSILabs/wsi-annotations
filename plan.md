@@ -199,7 +199,7 @@ the Emscripten and wheel builds then need nothing but a compiler.
 Steps:
 
 - [x] Repo created (this one).
-- [ ] **Skeleton:** the layout above with one format (canonical JSON, read and write) and
+- [x] **Skeleton** (#3, 2026-11-30): the layout above with one format (canonical JSON, read and write) and
       one operation (union) going through all three targets, and CI building and testing
       each: Linux, macOS and Windows for the C library and Python wheels, Emscripten and
       Node for the browser build. The corpus runner (step 2) runs in each target's CI.
@@ -216,18 +216,27 @@ Steps:
       ([prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)).
       The ones interactive editing needs (booleans, buffer, split along a line, simplify)
       come first, since the browser build exists from the start.
-- [ ] On top of Clipper2, what the prior-art Python code needed from GEOS
-      ([prior-art code](https://github.com/WSILabs/wsi-knowledge/tree/master/annotations/prior-art/code)),
-      more as needed:
-      - predicates: `intersects`, `contains`, `within` between polygons, lines and points
-        (the prior art classified split pieces by which one an arrow touches);
-      - measures: distance from a point to a geometry; linear referencing along a line
-        (`project`, `interpolate`), which snapped line ends onto a boundary;
-      - split along a line: what `createRegionsFromLine.py` did with `polygonize` (buffer a
-        drawn line with flat ends, split the band along it, classify each side by an
-        arrow). That workflow becomes a corpus fixture.
-      `polygonize` itself isn't needed: the prior art used it to repair self-intersecting
-      outlines (make valid, a Clipper2 union) and to split (above).
+      Distances and measurements in pixels or µm: the slide's µm per pixel comes from the
+      caller or the document's `slide` block, and with non-square pixels µm operations
+      work in µm space (a µm buffer is round in µm). Line buffers take round, flat or square
+      ends, and offsets and buffers round, miter, square or bevel corners.
+      **Done** (2026-11-30), in all three targets with corpus fixtures: union, difference,
+      intersection, symmetric difference, offset, buffer, simplify, split along lines,
+      area, perimeter and length.
+- [ ] What GEOS has and Clipper2 doesn't, built on Clipper2, in the order
+      [operations.md](operations.md) sets out (every shapely 2.2 function, with its
+      disposition): P1 predicates, with `dwithin` and bulk queries over an internal
+      spatial index; P2 distance and nearest points; P3 bounds and clipping to a rectangle
+      (tiles); P4 centroid and a point inside; P5 size (largest dimension, minimum rotated
+      rectangle, bounding and inscribed circles, minimum width); P6 agreement (IoU, Dice,
+      Hausdorff); P7 convex and concave hulls; P8 validity with reasons, and `make_valid`
+      by name; P9 affine transforms. The rest waits until something needs it, and Python
+      reaches all of GEOS through shapely meanwhile.
+      No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
+      front, split along the drawn front, each side classified by an arrow) was one study's
+      workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side
+      is which is the caller's logic, with a predicate. The corpus has the band split as a
+      fixture (`split/band-along-its-line`).
 - [ ] Go bindings, when a Go service needs them.
 - [ ] Passes the whole corpus in CI on every platform and target.
 

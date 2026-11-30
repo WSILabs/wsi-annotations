@@ -13,6 +13,12 @@ wsiannotations_geometry* geom(const char* geojson) {
     return g;
 }
 
+double areaOf(const wsiannotations_geometry* g, const wsiannotations_units* u = nullptr) {
+    double a = -1;
+    REQUIRE(wsiannotations_geometry_area(g, u, &a) == WSIANNOTATIONS_OK);
+    return a;
+}
+
 }  // namespace
 
 TEST_CASE("C API: versions") {
@@ -82,7 +88,7 @@ TEST_CASE("C API: union") {
     const wsiannotations_geometry* in[] = {a, b};
     wsiannotations_geometry* u = nullptr;
     REQUIRE(wsiannotations_union(in, 2, &u) == WSIANNOTATIONS_OK);
-    CHECK(wsiannotations_geometry_area(u) == 175);
+    CHECK(areaOf(u) == 175);
     char* text = nullptr;
     REQUIRE(wsiannotations_geometry_to_geojson(u, &text, nullptr) == WSIANNOTATIONS_OK);
     CHECK(std::string(text).rfind(R"({"type":"Polygon")", 0) == 0);
@@ -96,7 +102,82 @@ TEST_CASE("C API: union") {
 
     wsiannotations_geometry* empty = nullptr;
     REQUIRE(wsiannotations_union(nullptr, 0, &empty) == WSIANNOTATIONS_OK);
-    CHECK(wsiannotations_geometry_area(empty) == 0);
+    CHECK(areaOf(empty) == 0);
 
     for (wsiannotations_geometry* g : {a, b, u, p, empty}) wsiannotations_geometry_free(g);
+}
+
+TEST_CASE("C API: booleans, offset, buffer, simplify, split, with units") {
+    wsiannotations_geometry* a = geom(R"({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})");
+    wsiannotations_geometry* b = geom(R"({"type":"Polygon","coordinates":[[[5,5],[15,5],[15,15],[5,15],[5,5]]]})");
+    wsiannotations_geometry* line = geom(R"({"type":"LineString","coordinates":[[0,0],[10,0]]})");
+    wsiannotations_geometry* cut = geom(R"({"type":"LineString","coordinates":[[5,-1],[5,11]]})");
+    wsiannotations_geometry* r = nullptr;
+
+    REQUIRE(wsiannotations_difference(a, b, &r) == WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 75);
+    wsiannotations_geometry_free(r);
+    REQUIRE(wsiannotations_intersection(a, b, &r) == WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 25);
+    wsiannotations_geometry_free(r);
+    REQUIRE(wsiannotations_symmetric_difference(a, b, &r) == WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 150);
+    wsiannotations_geometry_free(r);
+
+    REQUIRE(wsiannotations_offset(a, 1, WSIANNOTATIONS_JOIN_MITER, 2, nullptr, &r) == WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 144);
+    wsiannotations_geometry_free(r);
+
+    REQUIRE(wsiannotations_buffer(line, 1, WSIANNOTATIONS_JOIN_ROUND, WSIANNOTATIONS_END_FLAT, 2, nullptr, &r) ==
+            WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 20);
+    wsiannotations_geometry_free(r);
+    const wsiannotations_units um{0.5, 0.25};
+    REQUIRE(wsiannotations_buffer(line, 1, WSIANNOTATIONS_JOIN_ROUND, WSIANNOTATIONS_END_FLAT, 2, &um, &r) ==
+            WSIANNOTATIONS_OK);
+    CHECK(areaOf(r) == 80);       // 4 px up and down
+    CHECK(areaOf(r, &um) == 10);  // 5 µm by 2 µm
+    double len = 0;
+    REQUIRE(wsiannotations_geometry_length(line, &um, &len) == WSIANNOTATIONS_OK);
+    CHECK(len == 5);
+    wsiannotations_geometry_free(r);
+
+    REQUIRE(wsiannotations_split(a, &cut, 1, &r) == WSIANNOTATIONS_OK);
+    char* text = nullptr;
+    REQUIRE(wsiannotations_geometry_to_geojson(r, &text, nullptr) == WSIANNOTATIONS_OK);
+    CHECK(std::string(text).rfind(R"({"type":"MultiPolygon")", 0) == 0);
+    wsiannotations_free(text);
+    wsiannotations_geometry_free(r);
+
+    REQUIRE(wsiannotations_simplify(line, 1, nullptr, &r) == WSIANNOTATIONS_OK);
+    REQUIRE(wsiannotations_geometry_to_geojson(r, &text, nullptr) == WSIANNOTATIONS_OK);
+    CHECK(std::string(text) == R"({"type":"LineString","coordinates":[[0,0],[10,0]]})");
+    wsiannotations_free(text);
+    wsiannotations_geometry_free(r);
+
+    // the wrong kind of geometry, and bad arguments
+    CHECK(wsiannotations_buffer(a, 1, WSIANNOTATIONS_JOIN_ROUND, WSIANNOTATIONS_END_ROUND, 2, nullptr, &r) ==
+          WSIANNOTATIONS_ERROR_GEOMETRY);
+    CHECK(wsiannotations_offset(line, 1, WSIANNOTATIONS_JOIN_ROUND, 2, nullptr, &r) == WSIANNOTATIONS_ERROR_GEOMETRY);
+    const wsiannotations_units bad{0, 1};
+    CHECK(wsiannotations_offset(a, 1, WSIANNOTATIONS_JOIN_ROUND, 2, &bad, &r) == WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    CHECK(r == nullptr);
+
+    for (wsiannotations_geometry* g : {a, b, line, cut}) wsiannotations_geometry_free(g);
+}
+
+TEST_CASE("C API: units from the document's slide block") {
+    const char* with = R"({"slide":{"mppX":0.25,"mppY":0.5},"layers":[]})";
+    const char* without = R"({"layers":[]})";
+    wsiannotations_document* doc = nullptr;
+    wsiannotations_units u{};
+    REQUIRE(wsiannotations_document_read_json(with, std::strlen(with), nullptr, 0, &doc) == WSIANNOTATIONS_OK);
+    REQUIRE(wsiannotations_document_units(doc, &u) == WSIANNOTATIONS_OK);
+    CHECK(u.mpp_x == 0.25);
+    CHECK(u.mpp_y == 0.5);
+    wsiannotations_document_free(doc);
+    REQUIRE(wsiannotations_document_read_json(without, std::strlen(without), nullptr, 0, &doc) == WSIANNOTATIONS_OK);
+    CHECK(wsiannotations_document_units(doc, &u) == WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    CHECK(std::string(wsiannotations_last_error()).find("no slide block") != std::string::npos);
+    wsiannotations_document_free(doc);
 }

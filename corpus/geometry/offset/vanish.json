@@ -1,0 +1,41 @@
+{
+  "description": "Shrinking by more than half the width leaves nothing.",
+  "operation": "offset",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": -6
+  },
+  "expect": {
+    "area": 0,
+    "polygons": 0,
+    "tolerance": 1e-09
+  }
+}

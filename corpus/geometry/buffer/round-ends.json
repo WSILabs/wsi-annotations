@@ -1,0 +1,26 @@
+{
+  "description": "Round ends add a circle in all.",
+  "operation": "buffer",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1
+  },
+  "expect": {
+    "area": 23.14159,
+    "tolerance": 0.005
+  }
+}

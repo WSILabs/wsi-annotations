@@ -34,6 +34,7 @@ c_char_pp = ctypes.POINTER(ctypes.c_char_p)
 c_void_pp = ctypes.POINTER(ctypes.c_void_p)
 c_size_p = ctypes.POINTER(ctypes.c_size_t)
 c_int_p = ctypes.POINTER(ctypes.c_int)
+c_double_p = ctypes.POINTER(ctypes.c_double)
 
 # Returned strings that the caller frees come back as c_void_p, so ctypes doesn't copy
 # and lose the pointer.
@@ -59,9 +60,30 @@ _SIGNATURES = {
     "wsiannotations_geometry_from_geojson": (ctypes.c_int, [ctypes.c_char_p, ctypes.c_size_t, c_void_pp]),
     "wsiannotations_geometry_to_geojson": (ctypes.c_int, [ctypes.c_void_p, c_void_pp, c_size_p]),
     "wsiannotations_geometry_free": (None, [ctypes.c_void_p]),
-    "wsiannotations_geometry_area": (ctypes.c_double, [ctypes.c_void_p]),
+    "wsiannotations_geometry_area": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_geometry_length": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_document_units": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p]),
     "wsiannotations_union": (ctypes.c_int, [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, c_void_pp]),
+    "wsiannotations_difference": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_intersection": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_symmetric_difference": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_offset": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_int, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_buffer": (
+        ctypes.c_int,
+        [ctypes.c_void_p, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_simplify": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_split": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, c_void_pp]),
 }
+
+
+class units_t(ctypes.Structure):
+    _fields_ = [("mpp_x", ctypes.c_double), ("mpp_y", ctypes.c_double)]
+
+
+JOINS = {"round": 0, "miter": 1, "square": 2, "bevel": 3}
+ENDS = {"round": 0, "flat": 1, "square": 2}
 
 for _name, (_res, _args) in _SIGNATURES.items():
     _f = getattr(lib, _name)

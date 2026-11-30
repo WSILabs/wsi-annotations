@@ -34,6 +34,8 @@ cd js && npm test
 
 - [plan.md](plan.md): goals, decisions so far, and the steps (spec, corpus, the
   Clipper2 spike that chose C++, library v1, vendor formats, adoption).
+- [operations.md](operations.md): the geometry operations: every shapely/GEOS function,
+  what the library does with it (has it, adds it, in what order, or leaves it out), and why.
 - [model.md](model.md): the canonical model. Features with GeoJSON geometry in level-0
   pixels, an open property bag, layers and a class list.
 - [schema/](schema/README.md): the model as a JSON Schema, and `validate.py`, which checks

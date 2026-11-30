@@ -13,7 +13,13 @@
     merged = wa.union([f.geometry for f in doc.layers[0].features if f.geometry.is_area])
     shapely.geometry.shape(merged)              # any object with __geo_interface__ works both ways
 
-Coordinates are level-0 pixels of the slide, y down.
+    band = wa.buffer(line, 200, end="flat", units=doc.units)   # 200 µm each side, flat ends
+    wa.area(band, units=doc.units)                             # µm²
+
+Coordinates are level-0 pixels of the slide, y down. Distances and measurements are in
+pixels unless `units` says µm (wa.microns(mpp_x, mpp_y), or a document's slide block via
+doc.units). With non-square pixels µm operations work in µm space, so a µm buffer is round
+in µm.
 """
 
 import ctypes
@@ -24,8 +30,9 @@ from typing import Any, Iterable, List, NamedTuple, Optional, Union
 from . import _capi
 from ._capi import lib
 
-__all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "union",
-           "__version__", "spec_version"]
+__all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Units", "microns",
+           "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
+           "split", "area", "length", "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
 spec_version = lib.wsiannotations_spec_version().decode()
@@ -57,6 +64,22 @@ class Issue(NamedTuple):
 
     def __str__(self) -> str:
         return f"{self.severity}: {self.message} ({self.path})"
+
+
+class Units(NamedTuple):
+    """µm per level-0 pixel, in x and y: what makes distances and measurements µm."""
+
+    mpp_x: float
+    mpp_y: float
+
+
+def microns(mpp_x: float, mpp_y: Optional[float] = None) -> Units:
+    """Units in µm, with the slide's µm per pixel (mpp_y defaults to mpp_x)."""
+    return Units(float(mpp_x), float(mpp_x if mpp_y is None else mpp_y))
+
+
+def _units(units: Optional[Units]):
+    return None if units is None else ctypes.byref(_capi.units_t(units[0], units[1]))
 
 
 class Geometry:
@@ -105,8 +128,15 @@ class Geometry:
 
     @property
     def area(self) -> float:
-        """Square level-0 pixels: outer rings minus holes; 0 for points and lines."""
-        return lib.wsiannotations_geometry_area(self._h)
+        """Square level-0 pixels: outer rings minus holes; 0 for points and lines.
+        wa.area(g, units=...) gives µm²."""
+        return area(self)
+
+    @property
+    def length(self) -> float:
+        """Level-0 pixels: a line's length, or polygons' perimeter; 0 for points.
+        wa.length(g, units=...) gives µm."""
+        return length(self)
 
     def __repr__(self) -> str:
         return f"<Geometry {self.type}>"
@@ -119,6 +149,90 @@ def _plain(obj):
     if isinstance(obj, (list, tuple)):
         return [_plain(v) for v in obj]
     return obj
+
+
+GeometryLike = Union[Geometry, dict, str, bytes, Any]
+
+
+def _geom(g: GeometryLike) -> Geometry:
+    return g if isinstance(g, Geometry) else Geometry.from_geojson(g)
+
+
+def _result(call, *args) -> Geometry:
+    out = ctypes.c_void_p()
+    _check(call(*args, ctypes.byref(out)))
+    return Geometry(out.value)
+
+
+def area(geometry: GeometryLike, units: Optional[Units] = None) -> float:
+    """Outer rings minus holes; 0 for points and lines. Square pixels, or µm² with units."""
+    g, out = _geom(geometry), ctypes.c_double()
+    _check(lib.wsiannotations_geometry_area(g._h, _units(units), ctypes.byref(out)))
+    return out.value
+
+
+def length(geometry: GeometryLike, units: Optional[Units] = None) -> float:
+    """A line's length, or polygons' perimeter; 0 for points. Pixels, or µm with units."""
+    g, out = _geom(geometry), ctypes.c_double()
+    _check(lib.wsiannotations_geometry_length(g._h, _units(units), ctypes.byref(out)))
+    return out.value
+
+
+def difference(a: GeometryLike, b: GeometryLike) -> Geometry:
+    """a minus b (polygons and multipolygons)."""
+    ga, gb = _geom(a), _geom(b)
+    return _result(lib.wsiannotations_difference, ga._h, gb._h)
+
+
+def intersection(a: GeometryLike, b: GeometryLike) -> Geometry:
+    """What a and b share."""
+    ga, gb = _geom(a), _geom(b)
+    return _result(lib.wsiannotations_intersection, ga._h, gb._h)
+
+
+def symmetric_difference(a: GeometryLike, b: GeometryLike) -> Geometry:
+    """What's in exactly one of a and b."""
+    ga, gb = _geom(a), _geom(b)
+    return _result(lib.wsiannotations_symmetric_difference, ga._h, gb._h)
+
+
+def _option(table, value, what):
+    try:
+        return table[value]
+    except KeyError:
+        raise ValueError(f"{what} must be one of {', '.join(table)}, not {value!r}") from None
+
+
+def offset(areas: GeometryLike, distance: float, join: str = "round", miter_limit: float = 2,
+           units: Optional[Units] = None) -> Geometry:
+    """Grows (distance > 0) or shrinks (< 0) polygons, merged first. join: round, miter,
+    square or bevel."""
+    g = _geom(areas)
+    return _result(lib.wsiannotations_offset, g._h, distance, _option(_capi.JOINS, join, "join"), miter_limit,
+                   _units(units))
+
+
+def buffer(lines: GeometryLike, distance: float, join: str = "round", end: str = "round", miter_limit: float = 2,
+           units: Optional[Units] = None) -> Geometry:
+    """The area within `distance` of lines, on both sides. end: round, flat (cut at the
+    line's ends) or square (flat, extended past them by the distance)."""
+    g = _geom(lines)
+    return _result(lib.wsiannotations_buffer, g._h, distance, _option(_capi.JOINS, join, "join"),
+                   _option(_capi.ENDS, end, "end"), miter_limit, _units(units))
+
+
+def simplify(geometry: GeometryLike, tolerance: float, units: Optional[Units] = None) -> Geometry:
+    """Fewer vertices, each within `tolerance` of the original; areas stay valid."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_simplify, g._h, tolerance, _units(units))
+
+
+def split(areas: GeometryLike, lines: Iterable[GeometryLike]) -> Geometry:
+    """Cuts polygons along lines, as openscope-qt does: the pieces as a MultiPolygon."""
+    g = _geom(areas)
+    owned = [_geom(l) for l in lines]
+    arr = (ctypes.c_void_p * len(owned))(*[l._h for l in owned])
+    return _result(lib.wsiannotations_split, g._h, arr, len(owned))
 
 
 def union(geometries: Iterable[Any]) -> Geometry:
@@ -239,3 +353,10 @@ class Document:
     @property
     def layers(self) -> List[Layer]:
         return [Layer(self, i) for i in range(lib.wsiannotations_document_layer_count(self._h))]
+
+    @property
+    def units(self) -> Units:
+        """µm units from the document's slide block (mppX, mppY); an error when it has none."""
+        u = _capi.units_t()
+        _check(lib.wsiannotations_document_units(self._h, ctypes.byref(u)))
+        return Units(u.mpp_x, u.mpp_y)

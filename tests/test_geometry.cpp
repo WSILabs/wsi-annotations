@@ -69,3 +69,129 @@ TEST_CASE("unite: coordinates are kept to 1/256 px") {
     MultiPolygon r = unite({{{rect(0.5, 0.5, 10.25, 10.25)}}});
     CHECK(area(r) == 9.75 * 9.75);  // exact: 0.5 and 10.25 are whole multiples of 1/256
 }
+
+// ---- booleans ----
+
+TEST_CASE("difference, intersection, symmetric difference") {
+    const MultiPolygon a{{rect(0, 0, 10, 10)}}, b{{rect(5, 5, 15, 15)}};
+    CHECK(area(difference(a, b)) == 75);
+    CHECK(area(intersection(a, b)) == 25);
+    CHECK(area(symmetricDifference(a, b)) == 150);
+    CHECK(difference(a, a).empty());
+    CHECK(intersection(a, {{rect(20, 20, 30, 30)}}).empty());
+    MultiPolygon punched = difference({{rect(0, 0, 30, 30)}}, {{rect(10, 10, 20, 20)}});
+    CHECK(punched.size() == 1);
+    CHECK(holes(punched) == 1);
+    CHECK(area(punched) == 800);
+}
+
+// ---- offset and buffer ----
+
+TEST_CASE("offset grows and shrinks, by corner style") {
+    const MultiPolygon sq{{rect(0, 0, 10, 10)}};
+    OffsetOptions miter;
+    miter.join = Join::Miter;
+    CHECK(area(offset(sq, 1, miter)) == 144);
+    CHECK(area(offset(sq, 1)) == doctest::Approx(100 + 40 + 3.14159).epsilon(0.005));  // round corners
+    OffsetOptions bevel;
+    bevel.join = Join::Bevel;
+    CHECK(area(offset(sq, 1, bevel)) == doctest::Approx(144 - 2).epsilon(0.001));  // corners cut by 1/2 each
+    CHECK(area(offset(sq, -2)) == 36);
+    CHECK(offset(sq, -6).empty());
+    CHECK(area(offset(sq, 0)) == 100);
+}
+
+TEST_CASE("offset merges overlapping polygons first") {
+    MultiPolygon r = offset({{rect(0, 0, 10, 10)}, {rect(5, 0, 15, 10)}}, 1, OffsetOptions{Join::Miter, 2, {}});
+    CHECK(r.size() == 1);
+    CHECK(area(r) == 17 * 12);
+}
+
+TEST_CASE("buffer a line: round, flat or square ends") {
+    const Line l{{0, 0}, {10, 0}};
+    BufferOptions o;
+    CHECK(area(buffer(l, 1, o)) == doctest::Approx(20 + 3.14159).epsilon(0.005));
+    o.end = End::Flat;
+    CHECK(area(buffer(l, 1, o)) == 20);
+    o.end = End::Square;
+    CHECK(area(buffer(l, 1, o)) == 24);
+    CHECK(buffer(l, 0, o).empty());
+    CHECK(buffer(Line{{0, 0}}, 1, o).empty());
+}
+
+// ---- simplify and split ----
+
+TEST_CASE("simplify drops vertices within the tolerance") {
+    // A square with a slight bump in the middle of each side.
+    Ring bumpy{{0, 0}, {5, 0.1}, {10, 0}, {9.9, 5}, {10, 10}, {5, 9.9}, {0, 10}, {0.1, 5}, {0, 0}};
+    MultiPolygon s = simplify(MultiPolygon{{bumpy}}, 0.5);
+    REQUIRE(s.size() == 1);
+    CHECK(s[0][0].size() == 5);  // 4 corners, closed
+    CHECK(area(s) == 100);
+    CHECK(simplify(MultiPolygon{{bumpy}}, 0.01)[0][0].size() == 9);
+    Line wobbly{{0, 0}, {3, 0.2}, {6, -0.2}, {10, 0}};
+    CHECK(simplify(wobbly, 0.5).size() == 2);
+    CHECK(simplify(wobbly, 0.1).size() == 4);
+    Line three{{0, 0}, {5, 0.2}, {10, 0}};
+    CHECK(simplify(three, 0.5).size() == 3);  // Clipper2 leaves paths under 4 points as they are
+}
+
+TEST_CASE("split along a line, as openscope-qt cuts") {
+    const MultiPolygon sq{{rect(0, 0, 10, 10)}};
+    MultiPolygon two = splitByLines(sq, {Line{{5, -1}, {5, 11}}});
+    CHECK(two.size() == 2);
+    CHECK(area(two) == doctest::Approx(100 - kCutWidth * 10).epsilon(1e-3));
+    CHECK(splitByLines(sq, {Line{{5, -1}, {5, 11}}, Line{{-1, 5}, {11, 5}}}).size() == 4);
+    CHECK(splitByLines(sq, {Line{{20, 0}, {30, 0}}}).size() == 1);  // misses
+    CHECK(splitByLines(sq, {Line{{5, 2}, {5, 8}}}).size() == 1);    // doesn't cross
+}
+
+// ---- measures and units ----
+
+TEST_CASE("length and perimeter") {
+    CHECK(length(Line{{0, 0}, {3, 4}, {3, 10}}) == 11);
+    CHECK(perimeter({{rect(0, 0, 30, 30), rect(10, 10, 20, 20)}}) == 160);
+}
+
+TEST_CASE("µm units: measures") {
+    const Units square = Units::microns(0.5, 0.5);
+    CHECK(area({{rect(0, 0, 10, 10)}}, square) == 25);
+    CHECK(length(Line{{0, 0}, {10, 0}}, square) == 5);
+    const Units tall = Units::microns(0.5, 0.25);
+    CHECK(area({{rect(0, 0, 10, 10)}}, tall) == 12.5);
+    CHECK(length(Line{{0, 0}, {0, 10}}, tall) == 2.5);
+    CHECK_THROWS(Units::microns(0, 1));
+}
+
+TEST_CASE("µm units: square pixels give the pixel result, scaled") {
+    const Units u = Units::microns(0.5, 0.5);
+    BufferOptions o;
+    o.end = End::Flat;
+    o.units = u;
+    MultiPolygon b = buffer(Line{{0, 0}, {10, 0}}, 1, o);  // 1 µm = 2 px each side
+    CHECK(area(b) == 40);
+    CHECK(area(b, u) == 10);  // 5 µm long, 2 µm wide
+    OffsetOptions m;
+    m.join = Join::Miter;
+    m.units = u;
+    CHECK(area(offset({{rect(0, 0, 10, 10)}}, 1, m)) == 14 * 14);
+}
+
+TEST_CASE("µm units: non-square pixels buffer round in µm") {
+    const Units u = Units::microns(0.5, 0.25);  // a pixel is twice as wide as it is tall
+    BufferOptions o;
+    o.end = End::Flat;
+    o.units = u;
+    // 1 µm each side of a horizontal line: 4 px up and down.
+    MultiPolygon h = buffer(Line{{0, 0}, {10, 0}}, 1, o);
+    CHECK(area(h) == 80);
+    CHECK(area(h, u) == 10);
+    // ... and of a vertical one: 2 px left and right.
+    MultiPolygon v = buffer(Line{{0, 0}, {0, 20}}, 1, o);
+    CHECK(area(v) == 80);
+    CHECK(area(v, u) == 10);
+    // Round ends are round in µm: a point-like line buffers to a 1 µm circle.
+    BufferOptions round;
+    round.units = u;
+    CHECK(area(buffer(Line{{0, 0}, {0.001, 0}}, 1, round), u) == doctest::Approx(3.14159).epsilon(0.01));
+}

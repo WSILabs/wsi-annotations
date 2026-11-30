@@ -1,0 +1,52 @@
+{
+  "description": "A line across a square cuts it in two (less a 0.05 px cut).",
+  "operation": "split",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          5,
+          -1
+        ],
+        [
+          5,
+          11
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 99.5,
+    "polygons": 2,
+    "tolerance": 0.001
+  }
+}

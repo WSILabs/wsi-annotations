@@ -1,0 +1,181 @@
+# Geometry operations: what the library does, and what it leaves out
+
+The library's geometry is [Clipper2](https://github.com/AngusJohnson/Clipper2) 2.0.1 plus
+operations of our own built on it (see [plan.md](plan.md), "Geometry engine"). This
+document goes through everything shapely 2.2 (GEOS) offers and decides, function by
+function, what whole-slide image annotation work needs. Python users still reach all of
+GEOS through shapely (`__geo_interface__` both ways), so anything marked Skip or Later stays
+one call away there.
+
+Reviewed 2026-11-30, against shapely 2.2.0.
+
+## Dispositions
+
+| | Meaning |
+|---|---|
+| **Have** | Built, in all three targets (C library, Python, browser), with corpus fixtures. |
+| **P1 … P9** | To add, in this order (the priorities below). |
+| **Model** | Covered by the annotation model or its I/O, not by an operation. |
+| **Internal** | Used inside the library, not offered on its own. |
+| **Later** | Not now; add when something needs it. |
+| **Skip** | Not for this library: GIS-specific, binding plumbing, or analysis better done elsewhere. |
+
+## Priorities
+
+What to add, in order. Each lands in all three targets with corpus fixtures, and takes
+pixels or µm like the operations already there.
+
+| | What | Why, for annotations on whole-slide images |
+|---|---|---|
+| **P1** | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
+| **P2** | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
+| **P3** | `bounds`, `envelope`, and **clip to a rectangle** (Clipper2's `RectClip`) | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
+| **P4** | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
+| **P5** | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
+| **P6** | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
+| **P7** | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
+| **P8** | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
+| **P9** | Affine transforms: `translate`, `rotate`, `scale`, `skew`, `affine_transform` | Moving annotations between registered serial sections (H&E to IHC), and between scans. |
+
+Raster masks to polygons and back, already in the plan, isn't a GEOS function but sits with
+these: it's the most used conversion in ML work.
+
+## Every function
+
+How each would be built on Clipper2 is noted where it isn't obvious.
+
+### Set operations
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `union`, `union_all`, `unary_union` | **Have** | `union`. |
+| `difference` | **Have** | |
+| `intersection` | **Have** | |
+| `symmetric_difference` | **Have** | |
+| `intersection_all`, `symmetric_difference_all` | Later | Folds of the binary forms, if a caller needs them. |
+| `coverage_union`, `coverage_union_all` | Skip | A faster union for polygons known not to overlap; Clipper2's union is fast enough. |
+| `disjoint_subset_union`, `disjoint_subset_union_all` | Skip | The same, for disjoint subsets. |
+
+### Constructive
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `buffer` (polygons) | **Have** | `offset`: round, miter, square or bevel corners; merged first. |
+| `buffer` (lines) | **Have** | `buffer`: round, flat or square ends. |
+| `buffer(single_sided=True)` | Later | Buffer then `split` along the line gives each side; a `side` option if it's wanted often. |
+| `offset_curve` | Later | A line parallel to a line. Clipper2 offsets open paths only as closed outlines, so it would be our own. |
+| `simplify` | **Have** | Areas stay valid (always topology-preserving); lines too. |
+| `split` | **Have** | Along lines, including a line that ends exactly on the boundary. |
+| `make_valid` | **Have**, P8 to name it | A union (even-odd per polygon, then NonZero) repairs self-intersections; today it happens inside every operation. |
+| `convex_hull` | P7 | Monotone chain on the vertices. |
+| `concave_hull` | P7 | Delaunay triangulation of the points, then the longest boundary edges removed (GEOS's method). Clipper2 2.0.1 has a Delaunay triangulation (`clipper.triangulation.h`, not yet vendored); otherwise our own. |
+| `envelope` | P3 | |
+| `clip_by_rect` | P3 | Clipper2's `RectClip64` and `RectClipLines64`: much faster than a general intersection. |
+| `centroid` | P4 | Area-weighted, for polygons with holes. |
+| `point_on_surface` | P4 | Pole of inaccessibility (the "polylabel" algorithm): a point inside and well away from the edge, which suits labels. It's also P5's maximum inscribed circle. |
+| `minimum_rotated_rectangle`, `oriented_envelope` | P5 | Rotating calipers on the convex hull. |
+| `minimum_bounding_circle`, `minimum_bounding_radius` | P5 | Welzl's algorithm. |
+| `maximum_inscribed_circle` | P5 | Polylabel (as `point_on_surface`). |
+| `minimum_width` | P5 | Rotating calipers on the convex hull. |
+| `boundary` | Later | The rings as lines; `Geometry` already gives them. |
+| `normalize` | Internal | The corpus compares paths order-free already. |
+| `orient_polygons` | Internal | Writers for formats that require a winding order. The model doesn't promise one. |
+| `reverse` | Later | |
+| `segmentize` | Later | Adds vertices along edges; useful before non-linear warps from registration. |
+| `remove_repeated_points` | Internal | The 1/256 px grid and simplify already drop them. |
+| `extract_unique_points` | Later | |
+| `delaunay_triangles`, `constrained_delaunay_triangles`, `voronoi_polygons` | Skip | Cell graphs and cell territories are spatial analysis, better in shapely or scipy. Revisit if annotation tools need them. |
+| `polygonize`, `polygonize_full` | Skip | The prior art used them to repair outlines (union does) and to split (split does). |
+| `build_area` | Skip | The same, from rings. |
+| `node` | Skip | Clipper2 nodes inside every operation. |
+| `snap` | Skip | GIS: lining up nearly coincident edges. |
+| `minimum_clearance`, `minimum_clearance_line` | Skip | Robustness metric for GIS data. |
+
+### Coverages (polygons that tile without overlapping)
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `coverage_simplify` | Later | Simplifies shared edges once, so neighbours stay matched. Useful for tissue segmentation maps from ML, where regions tile the slide. |
+| `coverage_is_valid`, `coverage_invalid_edges`, `coverage_clean` | Later | With `coverage_simplify`, if segmentation maps become a format we handle. |
+
+### Predicates
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals` | P1 | Clipper2's `PointInPolygon`, an intersection test, and clipping lines against areas. |
+| `dwithin` | P1 | Distance (P2) against a threshold, with an early out. |
+| `contains_xy`, `intersects_xy` | P1 | The point forms; the common case for detections. |
+| `contains_properly` | Later | |
+| `crosses`, `overlaps` | Skip | GIS distinctions that `intersects`, `contains` and `touches` cover for annotations. |
+| `relate`, `relate_pattern` | Skip | The DE-9IM matrix; GIS detail. |
+| `equals_exact`, `equals_identical` | Internal | The corpus compares within tolerances its own way. |
+| `is_valid`, `is_valid_reason` | P8 | Our own checks: too few points, self-intersecting rings, holes outside or touching their shell, overlapping parts. |
+| `is_simple`, `is_ring`, `is_closed`, `is_ccw` | Later | |
+| `is_empty`, `is_geometry`, `is_missing`, `is_valid_input`, `is_prepared` | Skip | Binding plumbing. |
+| `has_z`, `has_m` | Model | 2D only; z is dropped on read. |
+
+### Measurement
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `area` | **Have** | Pixels² or µm². |
+| `length` | **Have** | Lines; perimeter for polygons. |
+| `distance` | P2 | Point to segment, the minimum over segments (with the spatial index for many features); 0 when they intersect. |
+| `bounds`, `total_bounds` | P3 | |
+| `hausdorff_distance` | P6 | Discrete, on the vertices (optionally densified), as GEOS. |
+| IoU, Dice | P6 | Not in shapely: intersection and union areas. |
+| `frechet_distance` | Skip | Order-dependent curve similarity; Hausdorff covers boundary agreement. |
+
+### Linear referencing
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `nearest_points`, `shortest_line` | P2 | Come with distance. |
+| `line_interpolate_point`, `line_locate_point` (`interpolate`, `project`), `substring` | Later | The prior art used them only to snap a line's ends onto a band, which split now handles. |
+| `line_merge`, `linemerge` | Later | Joining touching line pieces, e.g. a line drawn in strokes. |
+| `shared_paths` | Skip | |
+
+### Affine transforms (`shapely.affinity`)
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `translate`, `rotate`, `scale`, `skew`, `affine_transform` | P9 | Pure coordinate arithmetic; shape hints are dropped when the result isn't still the hinted shape (model.md). |
+| `interpret_origin` | Skip | Helper. |
+
+### Coordinates and parts
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `get_coordinates`, `set_coordinates`, `count_coordinates`, `transform`, `transform_coordseq` | Model | Geometry crosses as GeoJSON, flat arrays (browser) or numpy (Python, with WKB); callers transform coordinates themselves. |
+| `get_parts`, `get_rings`, `get_exterior_ring`, `get_interior_ring`, `get_geometry`, `get_point`, `get_segments`, `get_num_*`, `get_x`, `get_y` | Model | The geometry's own structure. |
+| `get_z`, `get_m`, `force_2d`, `force_3d`, `get_coordinate_dimension`, `get_dimensions` | Model | 2D only. |
+| `get_type_id` | Model | The GeoJSON type. |
+| `get_precision`, `set_precision` | Internal | Fixed: 1/256 px (`kScale`). |
+| `get_srid`, `set_srid` | Skip | Pixels have no coordinate reference system. |
+
+### Creation and I/O
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `points`, `linestrings`, `linearrings`, `polygons`, `multi*`, `box`, `empty`, `shape`, `mapping` | Model | Geometry comes from documents, GeoJSON or `__geo_interface__`. A `box` helper may come with P3. |
+| `geometrycollections` | Skip | Not in the model (model.md). |
+| `from_geojson`, `to_geojson` | **Have** | |
+| `from_wkb`, `to_wkb` | Model | Planned interop (plan.md, step 4). |
+| `from_wkt`, `to_wkt` | Later | |
+| `from_ragged_array`, `to_ragged_array` | Later | Fast numpy exchange for many features in Python. |
+| `prepare`, `destroy_prepared` | Internal | Preparing a region for many predicates is what P1's bulk queries do inside. |
+
+### Spatial index (`STRtree`)
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `STRtree.query`, `query_nearest`, `nearest` | Internal | Behind P1's bulk predicates and P2's nearest feature: "which of 200,000 detections are in this region" needs one. Not offered on its own (plan.md: spatial indexes are out of scope as a feature). |
+
+### Other `shapely.ops`
+
+| shapely | Disposition | Notes |
+|---|---|---|
+| `split` | **Have** | |
+| `orient` | Internal | As `orient_polygons`. |
+| `validate` | P8 | As `is_valid_reason`. |
+| `triangulate`, `voronoi_diagram` | Skip | As `delaunay_triangles`, `voronoi_polygons`. |

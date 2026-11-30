@@ -81,7 +81,24 @@ vertex placement):
 ```
 
 `tolerance` is relative to the expected area. Offsets and simplification may need looser
-tolerances, set per fixture. openscope-qt's operation tests (`tests/test_annotations.cpp`)
+tolerances, set per fixture.
+
+| `operation` | `input` | `params` |
+|-------------|---------|----------|
+| `union` | polygons and multipolygons | |
+| `difference`, `intersection`, `symmetric-difference` | two areas, a then b | |
+| `offset` | one area | `distance` (negative shrinks), `join` |
+| `buffer` | one LineString or MultiLineString | `distance` (each side), `join`, `end` |
+| `simplify` | one area or line | `tolerance` |
+| `split` | one area, then the lines that cut it | |
+
+- `join` is `round` (the default), `miter`, `square` or `bevel`; `miterLimit` defaults to 2.
+- `end` is `round` (the default), `flat` or `square` (flat, extended past the ends by the
+  distance).
+- `units: {"mppX", "mppY"}` makes distances µm, with that many µm per pixel; without it
+  they're pixels.
+- `expect` measures the result in pixels: `area` (px²), `polygons`, `holes`, and
+  `vertices` (every ring's distinct vertices, or a line's positions). Each is optional. openscope-qt's operation tests (`tests/test_annotations.cpp`)
 are the first source of cases: holes, multipolygons, touching edges, self-intersecting
 input.
 

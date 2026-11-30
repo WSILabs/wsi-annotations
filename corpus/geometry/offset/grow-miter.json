@@ -1,0 +1,43 @@
+{
+  "description": "Miter corners grow a square into a square.",
+  "operation": "offset",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1,
+    "join": "miter"
+  },
+  "expect": {
+    "area": 144,
+    "polygons": 1,
+    "holes": 0,
+    "tolerance": 1e-09
+  }
+}

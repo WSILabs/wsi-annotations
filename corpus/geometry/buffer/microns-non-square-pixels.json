@@ -1,0 +1,32 @@
+{
+  "description": "1 \u00b5m each side with pixels 0.5 \u00b5m wide and 0.25 \u00b5m tall: 4 px above and below a horizontal line.",
+  "operation": "buffer",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1,
+    "end": "flat",
+    "units": {
+      "mppX": 0.5,
+      "mppY": 0.25
+    }
+  },
+  "expect": {
+    "area": 80,
+    "polygons": 1,
+    "tolerance": 1e-09
+  }
+}
