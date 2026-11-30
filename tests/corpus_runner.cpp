@@ -354,6 +354,29 @@ void fixture(const fs::path& file, const fs::path& root) {
                 return report("FAIL", name, operation, "the point isn't within the shape");
             return report("PASS", name, operation);
         }
+        if (operation == "convex-hull") {
+            const double a = std::abs(geometry::ringArea(geometry::convexHull(inputs.at(0).toShape())));
+            if (!near(a, num(expect, "area", 0))) return report("FAIL", name, operation, "area " + std::to_string(a));
+            return report("PASS", name, operation);
+        }
+        if (operation == "feret-diameter" || operation == "minimum-width") {
+            const geometry::Shape s = inputs.at(0).toShape();
+            const double len = operation == "feret-diameter" ? geometry::feretDiameter(s, unitsOf(params)).length
+                                                             : geometry::minimumWidth(s, unitsOf(params));
+            if (!near(len, num(expect, "length", 0))) return report("FAIL", name, operation, "length " + std::to_string(len));
+            return report("PASS", name, operation);
+        }
+        if (operation == "minimum-rotated-rectangle") {
+            const geometry::RotatedRectangle m = geometry::minimumRotatedRectangle(inputs.at(0).toShape(), unitsOf(params));
+            if (!near(m.length * m.width, num(expect, "area", 0)))
+                return report("FAIL", name, operation, "area " + std::to_string(m.length * m.width));
+            return report("PASS", name, operation);
+        }
+        if (operation == "minimum-bounding-circle") {
+            const double r = geometry::minimumBoundingCircle(inputs.at(0).toShape(), unitsOf(params)).radius;
+            if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));
+            return report("PASS", name, operation);
+        }
         if (operation == "maximum-inscribed-circle") {
             const double r = geometry::maximumInscribedCircle(inputs.at(0).toMultiPolygon()).radius;
             if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));

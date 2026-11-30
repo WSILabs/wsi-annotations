@@ -123,6 +123,22 @@ def test_geometry_fixture(path):
         if "within" in want:
             assert wa.within(p, inp[0]) == want["within"]
         return
+    if op == "convex-hull":
+        assert near(wa.convex_hull(inp[0]).area, want["area"])
+        return
+    if op == "feret-diameter":
+        assert near(wa.feret_diameter(inp[0], units=units), want["length"])
+        return
+    if op == "minimum-width":
+        assert near(wa.minimum_width(inp[0], units=units), want["length"])
+        return
+    if op == "minimum-rotated-rectangle":
+        length, width = wa.rectangle_sides(inp[0], units=units)
+        assert near(length * width, want["area"])
+        return
+    if op == "minimum-bounding-circle":
+        assert near(wa.minimum_bounding_circle(inp[0], units=units)[1], want["radius"])
+        return
     if op == "maximum-inscribed-circle":
         assert near(wa.maximum_inscribed_circle(inp[0])[1], want["radius"])
         return

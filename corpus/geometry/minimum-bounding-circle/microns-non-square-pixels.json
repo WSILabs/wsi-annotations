@@ -1,0 +1,43 @@
+{
+  "description": "A 10 by 10 px square is 5 by 2.5 \u00b5m with pixels 0.5 \u00b5m wide and 0.25 \u00b5m tall.",
+  "operation": "minimum-bounding-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "units": {
+      "mppX": 0.5,
+      "mppY": 0.25
+    }
+  },
+  "expect": {
+    "radius": 2.7950849718747373,
+    "tolerance": 1e-09
+  }
+}

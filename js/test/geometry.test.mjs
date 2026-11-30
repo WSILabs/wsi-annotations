@@ -84,7 +84,8 @@ function run(op, input, params) {
 
 const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify',
   'split', 'predicates', 'distance', 'select', 'bounds', 'clip-by-rect', 'centroid', 'point-on-surface',
-  'maximum-inscribed-circle']);
+  'maximum-inscribed-circle', 'convex-hull', 'feret-diameter', 'minimum-width', 'minimum-rotated-rectangle',
+  'minimum-bounding-circle']);
 const fixtures = join(root, 'corpus', 'geometry');
 for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {
@@ -113,6 +114,15 @@ for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
         if ('within' in want) assert.equal(geo.within(p, fx.input[0]), want.within);
         return;
       }
+      const g = fx.input[0];
+      if (fx.operation === 'convex-hull') return assert.ok(near(geo.area(geo.convexHull(g)), want.area), 'area');
+      if (fx.operation === 'feret-diameter') return assert.ok(near(geo.feretDiameter(g, fx.params).length, want.length), 'length');
+      if (fx.operation === 'minimum-width') return assert.ok(near(geo.minimumWidth(g, fx.params), want.length), 'width');
+      if (fx.operation === 'minimum-rotated-rectangle') {
+        const r = geo.minimumRotatedRectangle(g, fx.params);
+        return assert.ok(near(r.length * r.width, want.area), 'area');
+      }
+      if (fx.operation === 'minimum-bounding-circle') return assert.ok(near(geo.minimumBoundingCircle(g, fx.params).radius, want.radius), 'radius');
       if (fx.operation === 'maximum-inscribed-circle') {
         assert.ok(near(geo.maximumInscribedCircle(fx.input[0]).radius, want.radius), 'radius');
         return;

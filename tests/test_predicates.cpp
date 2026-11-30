@@ -234,3 +234,58 @@ TEST_CASE("maximum inscribed circle") {
     c = maximumInscribedCircle(donut().areas);
     CHECK(c.radius == doctest::Approx(10 * std::sqrt(2.0) / (1 + std::sqrt(2.0))).epsilon(1e-3));
 }
+
+// ---- convex hull and size ----
+
+TEST_CASE("convex hull") {
+    Shape l;  // an L: its hull fills in the notch
+    l.areas = {{{{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}, {0, 0}}}};
+    const Ring h = convexHull(l);
+    CHECK(h.front() == h.back());
+    CHECK(std::abs(ringArea(h)) == 900 - 200);  // the notch's triangle, 20 x 20 / 2
+    CHECK(convexHull(point(1, 2)).size() == 1);
+}
+
+TEST_CASE("size of a 10 x 20 rectangle") {
+    const Shape r = area(0, 0, 10, 20);
+    const Segment f = feretDiameter(r);
+    CHECK(f.length == doctest::Approx(std::sqrt(500.0)));
+    const RotatedRectangle m = minimumRotatedRectangle(r);
+    CHECK(m.length == doctest::Approx(20));
+    CHECK(m.width == doctest::Approx(10));
+    CHECK(minimumWidth(r) == doctest::Approx(10));
+    const Circle c = minimumBoundingCircle(r);
+    CHECK(c.radius == doctest::Approx(std::sqrt(125.0)));
+    CHECK(c.center.x == doctest::Approx(5));
+    CHECK(c.center.y == doctest::Approx(10));
+}
+
+TEST_CASE("size in µm with non-square pixels") {
+    const Units u = Units::microns(0.5, 0.25);  // a 10 x 10 px square is 5 x 2.5 µm
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(feretDiameter(sq, u).length == doctest::Approx(std::sqrt(25 + 6.25)));
+    CHECK(minimumWidth(sq, u) == doctest::Approx(2.5));
+    const RotatedRectangle m = minimumRotatedRectangle(sq, u);
+    CHECK(m.length == doctest::Approx(5));
+    CHECK(m.width == doctest::Approx(2.5));
+    CHECK(minimumBoundingCircle(sq, u).radius == doctest::Approx(std::sqrt(25 + 6.25) / 2));
+}
+
+TEST_CASE("size of a circle and of a tilted rectangle") {
+    Shape c;
+    Ring r;
+    const double pi = 3.14159265358979323846;
+    for (int i = 0; i <= 128; ++i) r.push_back({10 * std::cos(2 * pi * (i % 128) / 128), 10 * std::sin(2 * pi * (i % 128) / 128)});
+    c.areas = {{r}};
+    CHECK(feretDiameter(c).length == doctest::Approx(20));
+    CHECK(minimumBoundingCircle(c).radius == doctest::Approx(10));
+    CHECK(minimumWidth(c) == doctest::Approx(20).epsilon(0.001));
+    // A 4 x 12 rectangle at 30°: the minimum rotated rectangle finds it again.
+    const double a = pi / 6, ca = std::cos(a), sa = std::sin(a);
+    Shape t;
+    t.areas = {{{{0, 0}, {12 * ca, 12 * sa}, {12 * ca - 4 * sa, 12 * sa + 4 * ca}, {-4 * sa, 4 * ca}, {0, 0}}}};
+    const RotatedRectangle m = minimumRotatedRectangle(t);
+    CHECK(m.length == doctest::Approx(12));
+    CHECK(m.width == doctest::Approx(4));
+    CHECK(feretDiameter(t).length == doctest::Approx(std::sqrt(144.0 + 16)));
+}

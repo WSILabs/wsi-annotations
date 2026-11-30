@@ -66,6 +66,12 @@ export interface Geometry {
   /** A point on the geometry, for a label: inside areas, far from their edges. */
   pointOnSurface(g: AnyGeometry): Point;
   maximumInscribedCircle(g: Area | Feature<Area>, precision?: number): { center: Position; radius: number };
+  convexHull(g: AnyGeometry): Polygon | LineString | Point;
+  /** The largest dimension (maximum Feret diameter). */
+  feretDiameter(g: AnyGeometry, options?: MeasureOptions): { length: number; line: LineString };
+  minimumRotatedRectangle(g: AnyGeometry, options?: MeasureOptions): { polygon: Polygon; length: number; width: number };
+  minimumWidth(g: AnyGeometry, options?: MeasureOptions): number;
+  minimumBoundingCircle(g: AnyGeometry, options?: MeasureOptions): { center: Position; radius: number };
   /** The WebAssembly module's flat-coordinate functions. */
   readonly flat: {
     union(multipolygons: Flat[][][]): Float64Array[][];

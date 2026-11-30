@@ -237,6 +237,8 @@ Steps:
       **P3 and P4 done** (2026-11-30): bounds, envelope, clipping to a rectangle (tiles),
       centroid and a point inside (the pole of inaccessibility); with it, P5's maximum
       inscribed circle.
+      **P5 done** (2026-11-30): Feret diameter (largest dimension) and its line, minimum
+      rotated rectangle, minimum width, minimum bounding circle; and P7's convex hull.
       No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
       front, split along the drawn front, each side classified by an arrow) was one study's
       workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side

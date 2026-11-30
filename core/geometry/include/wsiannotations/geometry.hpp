@@ -182,6 +182,37 @@ struct Circle {
 };
 Circle maximumInscribedCircle(const MultiPolygon& areas, double precision = 0);
 
+// ---- convex hull and size (operations.md, P5 and P7) ----
+//
+// With Units::microns these work in µm space, so with non-square pixels the rectangle and
+// circle are true in µm (a parallelogram and an ellipse in pixels), and lengths are µm.
+
+// The smallest convex polygon around every vertex, as a closed ring in pixels; fewer than 3
+// non-collinear points give what they are (1 or 2 points, not closed).
+Ring convexHull(const Shape& s);
+
+// The largest dimension (maximum Feret, maximum caliper diameter): the farthest pair of
+// points, and their distance.
+struct Segment {
+    Point a, b;
+    double length = 0;
+};
+Segment feretDiameter(const Shape& s, const Units& units = {});
+
+// The smallest-area rectangle around the shape, at any angle: its corners (a closed ring)
+// and its sides, length >= width.
+struct RotatedRectangle {
+    Ring corners;
+    double length = 0, width = 0;
+};
+RotatedRectangle minimumRotatedRectangle(const Shape& s, const Units& units = {});
+
+// The narrowest the shape is at any angle (minimum caliper width).
+double minimumWidth(const Shape& s, const Units& units = {});
+
+// The smallest circle around the shape: its centre in pixels, its radius in units.
+Circle minimumBoundingCircle(const Shape& s, const Units& units = {});
+
 // ---- measures ----
 
 // Area: outer rings minus holes, whatever their orientation. In µm² with Units::microns.

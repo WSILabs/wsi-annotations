@@ -1,0 +1,38 @@
+{
+  "description": "A 10 by 20 rectangle.",
+  "operation": "feret-diameter",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            0.0,
+            20.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "length": 22.360679774997898,
+    "tolerance": 1e-09
+  }
+}

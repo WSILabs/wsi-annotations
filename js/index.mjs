@@ -115,6 +115,32 @@ function api(m) {
       return { center: [r[0], r[1]], radius: r[2] };
     },
 
+    // ---- convex hull and size (pixels, or µm with options.units) ----
+    /** The smallest convex polygon around the geometry. */
+    convexHull(g) {
+      const pts = fromFlat(m.convexHull(toShape(g)));
+      if (pts.length === 1) return { type: 'Point', coordinates: pts[0] };
+      if (pts.length === 2) return { type: 'LineString', coordinates: pts };
+      return { type: 'Polygon', coordinates: [pts] };
+    },
+    /** The largest dimension (maximum Feret diameter): { length, line } (line in pixels). */
+    feretDiameter(g, options = {}) {
+      const r = m.feretDiameter(toShape(g), options);
+      return { length: r[4], line: { type: 'LineString', coordinates: [[r[0], r[1]], [r[2], r[3]]] } };
+    },
+    /** The smallest-area rectangle at any angle: { polygon, length, width }, length >= width. */
+    minimumRotatedRectangle(g, options = {}) {
+      const r = m.minimumRotatedRectangle(toShape(g), options);
+      return { polygon: { type: 'Polygon', coordinates: [fromFlat(r.corners)] }, length: r.length, width: r.width };
+    },
+    /** The narrowest the geometry is at any angle. */
+    minimumWidth: (g, options = {}) => m.minimumWidth(toShape(g), options),
+    /** The smallest circle around the geometry: { center: [x, y], radius }. */
+    minimumBoundingCircle(g, options = {}) {
+      const r = m.minimumBoundingCircle(toShape(g), options);
+      return { center: [r[0], r[1]], radius: r[2] };
+    },
+
     /** The same operations on flat coordinates, without GeoJSON conversion: a
      * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line
      * a Float64Array [x0, y0, x1, y1, ...]. */

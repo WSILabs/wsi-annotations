@@ -334,9 +334,57 @@ val maximumInscribedCircle(const val& areas, double precision) {
     });
 }
 
+val convexHull(const val& s) {
+    return guarded("convexHull", [&] { return fromPoints(g::convexHull(toShape(s))); });
+}
+
+val feretDiameter(const val& s, const val& options) {
+    return guarded("feretDiameter", [&] {
+        const g::Segment f = g::feretDiameter(toShape(s), units(options));
+        val out = val::global("Float64Array").new_(5);
+        out.set(0, f.a.x);
+        out.set(1, f.a.y);
+        out.set(2, f.b.x);
+        out.set(3, f.b.y);
+        out.set(4, f.length);
+        return out;
+    });
+}
+
+val minimumRotatedRectangle(const val& s, const val& options) {
+    return guarded("minimumRotatedRectangle", [&] {
+        const g::RotatedRectangle m = g::minimumRotatedRectangle(toShape(s), units(options));
+        val out = val::object();
+        out.set("corners", fromPoints(m.corners));
+        out.set("length", m.length);
+        out.set("width", m.width);
+        return out;
+    });
+}
+
+double minimumWidth(const val& s, const val& options) {
+    return guarded("minimumWidth", [&] { return g::minimumWidth(toShape(s), units(options)); });
+}
+
+val minimumBoundingCircle(const val& s, const val& options) {
+    return guarded("minimumBoundingCircle", [&] {
+        const g::Circle c = g::minimumBoundingCircle(toShape(s), units(options));
+        val out = val::global("Float64Array").new_(3);
+        out.set(0, c.center.x);
+        out.set(1, c.center.y);
+        out.set(2, c.radius);
+        return out;
+    });
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
+    emscripten::function("convexHull", &convexHull);
+    emscripten::function("feretDiameter", &feretDiameter);
+    emscripten::function("minimumRotatedRectangle", &minimumRotatedRectangle);
+    emscripten::function("minimumWidth", &minimumWidth);
+    emscripten::function("minimumBoundingCircle", &minimumBoundingCircle);
     emscripten::function("bounds", &bounds);
     emscripten::function("clipByRect", &clipByRect);
     emscripten::function("centroid", &centroid);

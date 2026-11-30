@@ -1,0 +1,46 @@
+{
+  "description": "An irregular hexagon, like a freehand outline.",
+  "operation": "feret-diameter",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            40.0,
+            5.0
+          ],
+          [
+            55.0,
+            30.0
+          ],
+          [
+            35.0,
+            50.0
+          ],
+          [
+            10.0,
+            45.0
+          ],
+          [
+            -5.0,
+            20.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "length": 62.64982043070834,
+    "tolerance": 1e-09
+  }
+}

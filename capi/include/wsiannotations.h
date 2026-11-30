@@ -282,6 +282,36 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_point_on_surface(
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_maximum_inscribed_circle(
     const wsiannotations_geometry* areas, double precision, double out[3]);
 
+
+/* ---- convex hull and size ----
+ * With units these work in µm space: with non-square pixels the rectangle and circle are
+ * true in µm, and lengths are µm. */
+
+/* The smallest convex polygon around g (a Point or LineString when g has fewer than 3
+ * non-collinear points). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_convex_hull(
+    const wsiannotations_geometry* g, wsiannotations_geometry** out);
+
+/* The largest dimension (maximum Feret diameter): out[5] = {ax, ay, bx, by, length}, the
+ * farthest pair of points in pixels and their distance in units. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_feret_diameter(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, double out[5]);
+
+/* The smallest-area rectangle around g at any angle, as a Polygon; sides[2] (if not null)
+ * = {length, width} in units, length >= width. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_rotated_rectangle(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, wsiannotations_geometry** out,
+    double sides[2]);
+
+/* The narrowest g is at any angle (minimum caliper width), in units. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_width(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, double* out);
+
+/* The smallest circle around g: out[3] = {cx, cy, radius}, the centre in pixels and the
+ * radius in units. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_bounding_circle(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, double out[3]);
+
 #ifdef __cplusplus
 }
 #endif
