@@ -23,7 +23,7 @@ function api(m) {
   const areas = (g) => toFlatAreas(g);
   return {
     /** Clipper64 units per level-0 pixel (1/256 px), the same in every target. */
-    scale: m.scale,
+    gridScale: m.scale,
 
     /** The union of Polygon and MultiPolygon geometries. */
     union: (geometries) => toGeoJSON(m.union(geometries.map(areas))),
@@ -149,6 +149,55 @@ function api(m) {
     dice: (a, b) => m.overlap(toFlatAreas(a), toFlatAreas(b), {}).dice,
     /** As shapely: the farthest any vertex of one lies from the other's edges, both ways. */
     hausdorffDistance: (a, b, options = {}) => m.hausdorffDistance(toShape(a), toShape(b), options.densify ?? 0, options),
+
+    // ---- concave hull, validity, affine transforms ----
+    /** A tighter outline than the convex hull (GEOS's method): ratio 1 is convex, 0 tightest. */
+    concaveHull(g, ratio = 0) {
+      const pts = fromFlat(m.concaveHull(toShape(g), ratio));
+      if (pts.length === 1) return { type: 'Point', coordinates: pts[0] };
+      if (pts.length === 2) return { type: 'LineString', coordinates: pts };
+      return { type: 'Polygon', coordinates: [pts] };
+    },
+    /** { valid, reason, where }: whether areas are valid by the OGC rules, and if not why. */
+    isValid(g) {
+      const geom = unwrap(g);
+      if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) return { valid: true, reason: '', where: [0, 0] };
+      return m.isValid(toFlatAreas(geom));
+    },
+    /** Valid areas covering what g encloses (a bow tie becomes two triangles). */
+    makeValid: (g) => toGeoJSON(m.makeValid(toFlatAreas(g))),
+    /** x' = a x + b y + xoff, y' = d x + e y + yoff; matrix [a, b, d, e, xoff, yoff] (shapely's order). */
+    affineTransform(g, [a, b, d, e, xoff, yoff]) {
+      const geom = unwrap(g);
+      return fromShape(m.affineTransform(toShape(geom), a, b, d, e, xoff, yoff), geom.type);
+    },
+    translate(g, xoff = 0, yoff = 0) {
+      return this.affineTransform(g, [1, 0, 0, 1, xoff, yoff]);
+    },
+    /** About origin: 'center' (of the bounds, the default, as shapely), 'centroid', or [x, y]. */
+    scale(g, xfact = 1, yfact = 1, origin = 'center') {
+      const [x0, y0] = this._origin(g, origin);
+      return this.affineTransform(g, [xfact, 0, 0, yfact, x0 - xfact * x0, y0 - yfact * y0]);
+    },
+    /** Degrees, as shapely: positive is counter-clockwise with y up (clockwise on screen). */
+    rotate(g, angle, origin = 'center') {
+      const r = (angle * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+      const [x0, y0] = this._origin(g, origin);
+      return this.affineTransform(g, [c, -s, s, c, x0 - c * x0 + s * y0, y0 - s * x0 - c * y0]);
+    },
+    skew(g, xs = 0, ys = 0, origin = 'center') {
+      const tx = Math.tan((xs * Math.PI) / 180), ty = Math.tan((ys * Math.PI) / 180);
+      const [x0, y0] = this._origin(g, origin);
+      return this.affineTransform(g, [1, tx, ty, 1, -y0 * tx, -x0 * ty]);
+    },
+    _origin(g, origin) {
+      if (origin === 'center') {
+        const [x0, y0, x1, y1] = m.bounds(toShape(g));
+        return [(x0 + x1) / 2, (y0 + y1) / 2];
+      }
+      if (origin === 'centroid') return Array.from(m.centroid(toShape(g)));
+      return origin;
+    },
 
     /** The same operations on flat coordinates, without GeoJSON conversion: a
      * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line

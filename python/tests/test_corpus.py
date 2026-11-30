@@ -148,6 +148,22 @@ def test_geometry_fixture(path):
     if op == "hausdorff-distance":
         assert near(wa.hausdorff_distance(inp[0], inp[1], params.get("densify", 0), units=units), want["distance"])
         return
+    if op == "concave-hull":
+        assert near(wa.concave_hull(inp[0], params["ratio"]).area, want["area"])
+        return
+    if op == "is-valid":
+        assert wa.is_valid(inp[0]) == want["valid"]
+        return
+    if op == "make-valid":
+        fixed = wa.make_valid(inp[0])
+        assert wa.is_valid(fixed)
+        assert near(fixed.area, want["area"])
+        return
+    if op == "affine-transform":
+        t = wa.affine_transform(inp[0], params["matrix"])
+        assert all(near(g, w) for g, w in zip(wa.bounds(t), want["bounds"]))
+        assert near(t.area, want["area"])
+        return
     if op == "maximum-inscribed-circle":
         assert near(wa.maximum_inscribed_circle(inp[0])[1], want["radius"])
         return

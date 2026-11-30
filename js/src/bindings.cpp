@@ -395,9 +395,39 @@ double hausdorffDistance(const val& a, const val& b, double densify, const val& 
     return guarded("hausdorffDistance", [&] { return g::hausdorffDistance(toShape(a), toShape(b), densify, units(options)); });
 }
 
+val concaveHull(const val& s, double ratio) {
+    return guarded("concaveHull", [&] { return fromPoints(g::concaveHull(toShape(s), ratio)); });
+}
+
+val isValid(const val& areas) {
+    return guarded("isValid", [&] {
+        const g::Validity v = g::validity(toMultiPolygon(areas));
+        val out = val::object();
+        out.set("valid", v.valid);
+        out.set("reason", v.reason);
+        val where = val::array();
+        where.call<void>("push", v.where.x);
+        where.call<void>("push", v.where.y);
+        out.set("where", where);
+        return out;
+    });
+}
+
+val makeValid(const val& areas) {
+    return guarded("makeValid", [&] { return fromMultiPolygon(g::makeValid(toMultiPolygon(areas))); });
+}
+
+val affineTransform(const val& s, double a, double b, double d, double e, double xoff, double yoff) {
+    return guarded("affineTransform", [&] { return fromShape(g::affineTransform(toShape(s), g::Affine{a, b, d, e, xoff, yoff})); });
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
+    emscripten::function("concaveHull", &concaveHull);
+    emscripten::function("isValid", &isValid);
+    emscripten::function("makeValid", &makeValid);
+    emscripten::function("affineTransform", &affineTransform);
     emscripten::function("overlap", &overlap);
     emscripten::function("hausdorffDistance", &hausdorffDistance);
     emscripten::function("convexHull", &convexHull);

@@ -1,0 +1,63 @@
+{
+  "description": "Two parts touching at a corner: valid.",
+  "operation": "is-valid",
+  "input": [
+    {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              10.0,
+              10.0
+            ],
+            [
+              0.0,
+              10.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              20.0,
+              10.0
+            ],
+            [
+              20.0,
+              20.0
+            ],
+            [
+              10.0,
+              20.0
+            ],
+            [
+              10.0,
+              10.0
+            ],
+            [
+              20.0,
+              10.0
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "valid": true
+  }
+}

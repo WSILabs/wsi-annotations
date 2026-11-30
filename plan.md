@@ -241,6 +241,8 @@ Steps:
       rotated rectangle, minimum width, minimum bounding circle; and P7's convex hull.
       **P6 done** (2026-11-30): `overlap` (IoU, Dice) and the Hausdorff distance, for
       comparing annotators or a model with ground truth.
+      **P7-P9 done** (2026-11-30): concave hull, validity with reasons and `make_valid`,
+      affine transforms. Every priority in operations.md is now built.
       No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
       front, split along the drawn front, each side classified by an arrow) was one study's
       workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side

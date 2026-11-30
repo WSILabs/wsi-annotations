@@ -160,3 +160,66 @@ def test_agreement_matches_shapely(seed):
             inter, union = a.intersection(b).area, a.union(b).area
             assert o.intersection == pytest.approx(inter, abs=grid)
             assert o.iou == pytest.approx(inter / union, abs=2 * grid / union)
+
+
+def random_rings(rng, n):
+    """Polygons from random point sequences: many cross themselves, touch, or fold back."""
+    out = []
+    for _ in range(n):
+        pts = [(rng.randint(0, SPAN), rng.randint(0, SPAN)) for _ in range(rng.randint(3, 7))]
+        holes = []
+        if rng.random() < 0.3:
+            holes = [[(rng.randint(0, SPAN), rng.randint(0, SPAN)) for _ in range(rng.randint(3, 5))]]
+        out.append(Polygon(pts, holes))
+    return out
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_validity_matches_shapely(seed):
+    rng = random.Random(2000 + seed)
+    polys = random_rings(rng, 400)
+    polys += [shapely.MultiPolygon([random_shape_box(rng), random_shape_box(rng)]) for _ in range(100)]
+    bad = []
+    for p in polys:
+        ours, theirs = wa.is_valid(mapping(p)), shapely.is_valid(p)
+        if ours != theirs:
+            bad.append(f"{p.wkt}: ours {ours} ({wa.is_valid_reason(mapping(p))}), shapely {shapely.is_valid_reason(p)}")
+    assert not bad, f"{len(bad)} of {len(polys)} differ, e.g.\n" + "\n".join(bad[:12])
+    for p in polys:
+        fixed = wa.make_valid(mapping(p))
+        assert wa.is_valid(fixed)
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_concave_hull_against_shapely(seed):
+    rng = random.Random(3000 + seed)
+    for _ in range(40):
+        pts = shapely.MultiPoint([(rng.uniform(0, 100), rng.uniform(0, 100)) for _ in range(rng.randint(10, 200))])
+        g = mapping(pts)
+        convex = wa.concave_hull(g, 1)
+        grid = pts.convex_hull.length / 256  # the hull is merged triangles, on the 1/256 px grid
+        assert convex.area == pytest.approx(pts.convex_hull.area, abs=grid)
+        for ratio in (0.0, 0.3):
+            ours = wa.concave_hull(g, ratio)
+            assert wa.is_valid(ours)
+            assert all(wa.covered_by(mapping(q), ours) for q in pts.geoms)
+            theirs = shapely.concave_hull(pts, ratio)
+            # Same method; ties in edge length may resolve differently, so compare areas loosely.
+            assert ours.area == pytest.approx(theirs.area, rel=0.05, abs=grid)
+
+
+def test_affine_matches_shapely():
+    import shapely.affinity as af
+    rng = random.Random(4000)
+    for a, _ in cases(100, 4000):
+        g = mapping(a)
+        for ours, theirs in [
+            (wa.translate(g, 3, -2), af.translate(a, 3, -2)),
+            (wa.scale(g, 2, 0.5), af.scale(a, 2, 0.5)),
+            (wa.scale(g, 1.5, 1.5, origin="centroid"), af.scale(a, 1.5, 1.5, origin="centroid")),
+            (wa.rotate(g, 30), af.rotate(a, 30)),
+            (wa.rotate(g, 90, origin=(0, 0)), af.rotate(a, 90, origin=(0, 0))),
+            (wa.skew(g, 15, 5), af.skew(a, 15, 5)),
+        ]:
+            o = shapely.geometry.shape(ours.__geo_interface__)
+            assert shapely.equals_exact(shapely.normalize(o), shapely.normalize(theirs), tolerance=1e-9), (a.wkt, o.wkt, theirs.wkt)

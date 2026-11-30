@@ -27,7 +27,7 @@ export type Flat = Float64Array | number[];
 
 export interface Geometry {
   /** Clipper64 units per level-0 pixel (1/256 px), the same in every target. */
-  readonly scale: number;
+  readonly gridScale: number;
   union(geometries: Array<Area | Feature<Area>>): Area;
   difference(a: Area | Feature<Area>, b: Area | Feature<Area>): Area;
   intersection(a: Area | Feature<Area>, b: Area | Feature<Area>): Area;
@@ -77,6 +77,14 @@ export interface Geometry {
   iou(a: Area | Feature<Area>, b: Area | Feature<Area>): number;
   dice(a: Area | Feature<Area>, b: Area | Feature<Area>): number;
   hausdorffDistance(a: AnyGeometry, b: AnyGeometry, options?: MeasureOptions & { densify?: number }): number;
+  concaveHull(g: AnyGeometry, ratio?: number): Polygon | LineString | Point;
+  isValid(g: AnyGeometry): { valid: boolean; reason: string; where: Position };
+  makeValid(g: Area | Feature<Area>): Area;
+  affineTransform<G extends AnyGeometry>(g: G, matrix: [number, number, number, number, number, number]): G;
+  translate<G extends AnyGeometry>(g: G, xoff?: number, yoff?: number): G;
+  scale<G extends AnyGeometry>(g: G, xfact?: number, yfact?: number, origin?: 'center' | 'centroid' | Position): G;
+  rotate<G extends AnyGeometry>(g: G, angle: number, origin?: 'center' | 'centroid' | Position): G;
+  skew<G extends AnyGeometry>(g: G, xs?: number, ys?: number, origin?: 'center' | 'centroid' | Position): G;
   /** The WebAssembly module's flat-coordinate functions. */
   readonly flat: {
     union(multipolygons: Flat[][][]): Float64Array[][];

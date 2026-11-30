@@ -320,3 +320,62 @@ TEST_CASE("Hausdorff distance, as GEOS: vertices to the other's edges") {
     CHECK(hausdorffDistance(line({{0, 0}, {10, 0}}), line({{0, 1}, {5, 3}, {10, 1}}), 0.25) == 3);
     CHECK(hausdorffDistance(area(0, 0, 10, 10), area(1, 0, 11, 10), 0, Units::microns(0.5, 0.5)) == 0.5);
 }
+
+// ---- concave hull, validity, affine ----
+
+TEST_CASE("concave hull: a C of points") {
+    // Points filling a C shape: 30 x 30 with the middle of the right side missing.
+    Shape c;
+    for (int x = 0; x <= 30; x += 2)
+        for (int y = 0; y <= 30; y += 2)
+            if (!(x > 10 && y > 10 && y < 20)) c.points.push_back({double(x), double(y)});
+    const Ring convex = concaveHull(c, 1);
+    CHECK(std::abs(ringArea(convex)) == doctest::Approx(900));
+    const Ring tight = concaveHull(c, 0);
+    CHECK(std::abs(ringArea(tight)) < 900 - 150);  // the notch is cut out
+    // Every point is still inside or on it.
+    Shape hull;
+    hull.areas = {{tight}};
+    for (const Point& p : c.points) CHECK(coveredBy(Shape{{p}, {}, {}}, hull));
+}
+
+TEST_CASE("validity, with reasons") {
+    CHECK(validity(area(0, 0, 10, 10).areas).valid);
+    CHECK(validity(donut().areas).valid);
+    const MultiPolygon bowtie{{{{0, 0}, {10, 10}, {10, 0}, {0, 10}, {0, 0}}}};
+    CHECK(validity(bowtie).reason == "Ring self-intersection");
+    const MultiPolygon tiny{{{{0, 0}, {1, 1}, {0, 0}}}};
+    CHECK(validity(tiny).reason == "Too few points");
+    MultiPolygon holeOut = area(0, 0, 10, 10).areas;
+    holeOut[0].push_back({{20, 20}, {25, 20}, {25, 25}, {20, 25}, {20, 20}});
+    CHECK(validity(holeOut).reason == "Hole lies outside shell");
+    MultiPolygon crossing = area(0, 0, 10, 10).areas;
+    crossing[0].push_back({{5, 5}, {15, 5}, {15, 8}, {5, 8}, {5, 5}});
+    CHECK(validity(crossing).reason == "Self-intersection");
+    MultiPolygon overlapping = area(0, 0, 10, 10).areas;
+    overlapping.push_back(area(5, 5, 15, 15).areas[0]);
+    CHECK(validity(overlapping).reason == "Self-intersection");
+    MultiPolygon nested = area(0, 0, 10, 10).areas;
+    nested.push_back(area(2, 2, 4, 4).areas[0]);
+    CHECK(validity(nested).reason == "Nested shells");
+    MultiPolygon touching = area(0, 0, 10, 10).areas;  // parts touching at a corner are fine
+    touching.push_back(area(10, 10, 20, 20).areas[0]);
+    CHECK(validity(touching).valid);
+    // make_valid: the bow tie becomes two triangles, the overlap one shape.
+    CHECK(validity(makeValid(bowtie)).valid);
+    CHECK(area(makeValid(bowtie)) == 50);
+    CHECK(makeValid(overlapping).size() == 1);
+}
+
+TEST_CASE("affine transforms") {
+    const Shape sq = area(0, 0, 10, 10);
+    Shape moved = affineTransform(sq, Affine{1, 0, 0, 1, 5, -2});
+    CHECK(bounds(moved).x0 == 5);
+    CHECK(bounds(moved).y0 == -2);
+    Shape scaled = affineTransform(sq, Affine{2, 0, 0, 3, 0, 0});
+    CHECK(area(scaled.areas) == 600);
+    const double pi = 3.14159265358979323846;
+    Shape turned = affineTransform(sq, Affine{std::cos(pi / 2), -std::sin(pi / 2), std::sin(pi / 2), std::cos(pi / 2), 0, 0});
+    CHECK(area(turned.areas) == doctest::Approx(100));
+    CHECK(bounds(turned).x0 == doctest::Approx(-10));
+}

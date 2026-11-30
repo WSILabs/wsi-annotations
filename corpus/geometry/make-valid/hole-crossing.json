@@ -1,0 +1,61 @@
+{
+  "description": "A hole crossing its shell. Made valid: its area.",
+  "operation": "make-valid",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            15.0,
+            5.0
+          ],
+          [
+            15.0,
+            8.0
+          ],
+          [
+            5.0,
+            8.0
+          ],
+          [
+            5.0,
+            5.0
+          ],
+          [
+            15.0,
+            5.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 100.0,
+    "valid": true,
+    "tolerance": 1e-09
+  }
+}

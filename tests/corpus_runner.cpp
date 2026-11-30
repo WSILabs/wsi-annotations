@@ -391,6 +391,35 @@ void fixture(const fs::path& file, const fs::path& root) {
             if (!near(h, num(expect, "distance", 0))) return report("FAIL", name, operation, "distance " + std::to_string(h));
             return report("PASS", name, operation);
         }
+        if (operation == "concave-hull") {
+            const double a = std::abs(geometry::ringArea(geometry::concaveHull(inputs.at(0).toShape(), num(params, "ratio", 0))));
+            if (!near(a, num(expect, "area", 0))) return report("FAIL", name, operation, "area " + std::to_string(a));
+            return report("PASS", name, operation);
+        }
+        if (operation == "is-valid") {
+            const bool v = !inputs.at(0).isArea() || geometry::validity(inputs.at(0).toMultiPolygon()).valid;
+            if (v != yyjson_get_bool(yyjson_obj_get(expect, "valid"))) return report("FAIL", name, operation, v ? "valid" : "invalid");
+            return report("PASS", name, operation);
+        }
+        if (operation == "make-valid") {
+            const geometry::MultiPolygon m = geometry::makeValid(inputs.at(0).toMultiPolygon());
+            if (!geometry::validity(m).valid) return report("FAIL", name, operation, "still invalid");
+            if (!near(geometry::area(m), num(expect, "area", 0))) return report("FAIL", name, operation, "area " + std::to_string(geometry::area(m)));
+            return report("PASS", name, operation);
+        }
+        if (operation == "affine-transform") {
+            yyjson_val* m = yyjson_obj_get(params, "matrix");
+            const geometry::Affine a{yyjson_get_num(yyjson_arr_get(m, 0)), yyjson_get_num(yyjson_arr_get(m, 1)), yyjson_get_num(yyjson_arr_get(m, 2)),
+                                     yyjson_get_num(yyjson_arr_get(m, 3)), yyjson_get_num(yyjson_arr_get(m, 4)), yyjson_get_num(yyjson_arr_get(m, 5))};
+            const geometry::Shape t = geometry::affineTransform(inputs.at(0).toShape(), a);
+            const geometry::Bounds b = geometry::bounds(t);
+            yyjson_val* w = yyjson_obj_get(expect, "bounds");
+            const double got[] = {b.x0, b.y0, b.x1, b.y1};
+            for (size_t i = 0; i < 4; ++i)
+                if (!near(got[i], yyjson_get_num(yyjson_arr_get(w, i)))) return report("FAIL", name, operation, "other bounds");
+            if (!near(geometry::area(t.areas), num(expect, "area", 0))) return report("FAIL", name, operation, "other area");
+            return report("PASS", name, operation);
+        }
         if (operation == "maximum-inscribed-circle") {
             const double r = geometry::maximumInscribedCircle(inputs.at(0).toMultiPolygon()).radius;
             if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));

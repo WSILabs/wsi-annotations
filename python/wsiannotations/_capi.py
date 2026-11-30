@@ -99,6 +99,10 @@ _SIGNATURES = {
     "wsiannotations_overlap": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
     "wsiannotations_hausdorff_distance": (
         ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_concave_hull": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, c_void_pp]),
+    "wsiannotations_is_valid": (ctypes.c_int, [ctypes.c_void_p, c_int_p, c_char_pp, c_double_p]),
+    "wsiannotations_make_valid": (ctypes.c_int, [ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_affine_transform": (ctypes.c_int, [ctypes.c_void_p, c_double_p, c_void_pp]),
     "wsiannotations_select_points": (
         ctypes.c_int,
         [c_double_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_size_p,

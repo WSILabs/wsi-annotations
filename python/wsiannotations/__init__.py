@@ -37,6 +37,8 @@ __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsE
            "bounds", "envelope", "clip_by_rect", "centroid", "point_on_surface", "maximum_inscribed_circle",
            "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
            "minimum_width", "minimum_bounding_circle", "Overlap", "overlap", "iou", "dice", "hausdorff_distance",
+           "concave_hull", "is_valid", "is_valid_reason", "make_valid", "affine_transform", "translate", "scale",
+           "rotate", "skew",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
@@ -490,6 +492,92 @@ def hausdorff_distance(a: GeometryLike, b: GeometryLike, densify: float = 0,
     ga, gb, out = _geom(a), _geom(b), ctypes.c_double()
     _check(lib.wsiannotations_hausdorff_distance(ga._h, gb._h, densify, _units(units), ctypes.byref(out)))
     return out.value
+
+
+# ---- concave hull, validity, affine transforms ----
+
+
+def concave_hull(geometry: GeometryLike, ratio: float = 0.0) -> Geometry:
+    """A tighter outline than the convex hull around the vertices (GEOS's method, as
+    shapely's concave_hull): ratio 1 is the convex hull, 0 the tightest. For outlining a
+    cluster of detected cells."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_concave_hull, g._h, ratio)
+
+
+def _validity(geometry: GeometryLike):
+    g, valid, reason, where = _geom(geometry), ctypes.c_int(), ctypes.c_char_p(), (ctypes.c_double * 2)()
+    _check(lib.wsiannotations_is_valid(g._h, ctypes.byref(valid), ctypes.byref(reason), where))
+    return bool(valid.value), reason.value.decode() if reason.value else "", (where[0], where[1])
+
+
+def is_valid(geometry: GeometryLike) -> bool:
+    """Whether the geometry is valid by the OGC rules."""
+    return _validity(geometry)[0]
+
+
+def is_valid_reason(geometry: GeometryLike) -> str:
+    """"Valid Geometry", or why it isn't and where, as shapely words it:
+    "Ring self-intersection[5 5]"."""
+    valid, reason, (x, y) = _validity(geometry)
+    return "Valid Geometry" if valid else f"{reason}[{x:g} {y:g}]"
+
+
+def make_valid(geometry: GeometryLike) -> Geometry:
+    """Valid areas covering what the geometry encloses, read as every operation reads areas:
+    each part's rings even-odd (a bow tie becomes two triangles), then the parts merged
+    (overlapping parts count once). In shapely's terms: make_valid (its default "linework"
+    method) on each part, then union_all. Parts that collapse to lines are dropped."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_make_valid, g._h)
+
+
+def affine_transform(geometry: GeometryLike, matrix: Iterable[float]) -> Geometry:
+    """x' = a x + b y + xoff, y' = d x + e y + yoff; matrix = [a, b, d, e, xoff, yoff]
+    (shapely's order)."""
+    g, m = _geom(geometry), (ctypes.c_double * 6)(*[float(v) for v in matrix])
+    return _result(lib.wsiannotations_affine_transform, g._h, m)
+
+
+def _origin(geometry: GeometryLike, origin) -> tuple:
+    if origin == "center":
+        x0, y0, x1, y1 = bounds(geometry)
+        return (x0 + x1) / 2, (y0 + y1) / 2
+    if origin == "centroid":
+        return tuple(centroid(geometry).__geo_interface__["coordinates"])
+    if hasattr(origin, "__geo_interface__") or isinstance(origin, dict):
+        return tuple(_geom(origin).__geo_interface__["coordinates"][:2])
+    return float(origin[0]), float(origin[1])
+
+
+def translate(geometry: GeometryLike, xoff: float = 0, yoff: float = 0) -> Geometry:
+    return affine_transform(geometry, [1, 0, 0, 1, xoff, yoff])
+
+
+def scale(geometry: GeometryLike, xfact: float = 1, yfact: float = 1, origin="center") -> Geometry:
+    """Scales about origin: "center" (of the bounds, the default, as shapely), "centroid",
+    or a point."""
+    x0, y0 = _origin(geometry, origin)
+    return affine_transform(geometry, [xfact, 0, 0, yfact, x0 - xfact * x0, y0 - yfact * y0])
+
+
+def rotate(geometry: GeometryLike, angle: float, origin="center", use_radians: bool = False) -> Geometry:
+    """Rotates by angle (degrees unless use_radians) about origin, as shapely: positive is
+    counter-clockwise with y up, so clockwise on screen, where y points down."""
+    import math
+    a = angle if use_radians else math.radians(angle)
+    c, s = math.cos(a), math.sin(a)
+    x0, y0 = _origin(geometry, origin)
+    return affine_transform(geometry, [c, -s, s, c, x0 - c * x0 + s * y0, y0 - s * x0 - c * y0])
+
+
+def skew(geometry: GeometryLike, xs: float = 0, ys: float = 0, origin="center", use_radians: bool = False) -> Geometry:
+    """Shears by angles xs and ys (degrees unless use_radians) about origin, as shapely."""
+    import math
+    tx = math.tan(xs if use_radians else math.radians(xs))
+    ty = math.tan(ys if use_radians else math.radians(ys))
+    x0, y0 = _origin(geometry, origin)
+    return affine_transform(geometry, [1, tx, ty, 1, -y0 * tx, -x0 * ty])
 
 
 def union(geometries: Iterable[Any]) -> Geometry:

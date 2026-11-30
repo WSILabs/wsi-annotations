@@ -2,6 +2,7 @@
 #include "wsiannotations.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -613,6 +614,68 @@ wsiannotations_status wsiannotations_hausdorff_distance(const wsiannotations_geo
     if (!a || !b || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
     return guarded([&] {
         *out = geometry::hausdorffDistance(a->g.toShape(), b->g.toShape(), densify, unitsOf(units));
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_concave_hull(const wsiannotations_geometry* g, double ratio,
+                                                 wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        const geometry::Ring h = geometry::concaveHull(g->g.toShape(), ratio);
+        Geometry r;
+        if (h.size() == 1) {
+            r.type = GeometryType::Point;
+            r.parts = {{{h[0]}}};
+        } else if (h.size() == 2) {
+            r.type = GeometryType::LineString;
+            r.parts = {{h}};
+        } else {
+            r.type = GeometryType::Polygon;
+            r.parts = {{h}};
+        }
+        *out = new wsiannotations_geometry{std::move(r)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_is_valid(const wsiannotations_geometry* g, int* valid, const char** reason,
+                                              double where[2]) {
+    if (!g || !valid) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        thread_local std::string why;
+        const geometry::Validity v = g->g.isArea() ? geometry::validity(g->g.toMultiPolygon()) : geometry::Validity{};
+        why = v.reason;
+        *valid = v.valid ? 1 : 0;
+        if (reason) *reason = why.c_str();
+        if (where) {
+            where[0] = v.where.x;
+            where[1] = v.where.y;
+        }
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_make_valid(const wsiannotations_geometry* g, wsiannotations_geometry** out) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        *out = new wsiannotations_geometry{g->g.isArea() ? Geometry::fromMultiPolygon(geometry::makeValid(g->g.toMultiPolygon()))
+                                                         : g->g};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_affine_transform(const wsiannotations_geometry* g, const double m[6],
+                                                      wsiannotations_geometry** out) {
+    if (!g || !m || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    for (int i = 0; i < 6; ++i)
+        if (!std::isfinite(m[i])) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "the matrix isn't finite");
+    return guarded([&] {
+        const geometry::Shape t = geometry::affineTransform(g->g.toShape(), geometry::Affine{m[0], m[1], m[2], m[3], m[4], m[5]});
+        *out = new wsiannotations_geometry{Geometry::fromShape(t, g->g.type)};
         return WSIANNOTATIONS_OK;
     });
 }
