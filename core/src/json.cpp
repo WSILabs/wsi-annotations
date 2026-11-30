@@ -1,0 +1,821 @@
+#include "wsiannotations/json.hpp"
+
+#include <cctype>
+#include <charconv>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <unordered_set>
+
+#include "yyjson.h"
+
+namespace wsiannotations {
+
+namespace {
+
+// ---- small helpers ------------------------------------------------------------------------
+
+struct DocFree {
+    void operator()(yyjson_doc* d) const { yyjson_doc_free(d); }
+};
+struct MutDocFree {
+    void operator()(yyjson_mut_doc* d) const { yyjson_mut_doc_free(d); }
+};
+using DocPtr = std::unique_ptr<yyjson_doc, DocFree>;
+using MutDocPtr = std::unique_ptr<yyjson_mut_doc, MutDocFree>;
+
+DocPtr parse(std::string_view text) {
+    yyjson_read_err err{};
+    yyjson_doc* doc = yyjson_read_opts(const_cast<char*>(text.data()), text.size(), YYJSON_READ_ALLOW_BOM,
+                                       nullptr, &err);
+    if (!doc) throw ReadError("not JSON: " + std::string(err.msg) + " at byte " + std::to_string(err.pos));
+    return DocPtr(doc);
+}
+
+std::string toText(yyjson_val* v) {
+    size_t len = 0;
+    char* s = yyjson_val_write(v, 0, &len);
+    if (!s) return "null";
+    std::string out(s, len);
+    std::free(s);
+    return out;
+}
+
+std::string str(yyjson_val* v) { return std::string(yyjson_get_str(v), yyjson_get_len(v)); }
+
+std::string keyOf(yyjson_val* k) { return std::string(yyjson_get_str(k), yyjson_get_len(k)); }
+
+bool isKnown(const std::string& key, std::initializer_list<const char*> known) {
+    for (const char* k : known)
+        if (key == k) return true;
+    return false;
+}
+
+std::vector<Extra> extras(yyjson_val* obj, std::initializer_list<const char*> known) {
+    std::vector<Extra> out;
+    size_t idx, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(obj, idx, max, k, v) {
+        std::string key = keyOf(k);
+        if (!isKnown(key, known)) out.push_back({std::move(key), toText(v)});
+    }
+    return out;
+}
+
+std::string formatNumberId(double d) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.17g", d);
+    return buf;
+}
+
+// "#rrggbb", [r, g, b] (extra values ignored), or QuPath's packed ARGB integer.
+bool parseColor(yyjson_val* v, Rgb* out) {
+    if (yyjson_is_str(v)) {
+        std::string s = str(v);
+        if (s.size() != 7 || s[0] != '#') return false;
+        for (size_t i = 1; i < 7; ++i)
+            if (!std::isxdigit(static_cast<unsigned char>(s[i]))) return false;
+        const unsigned long rgb = std::strtoul(s.c_str() + 1, nullptr, 16);
+        *out = {uint8_t((rgb >> 16) & 255), uint8_t((rgb >> 8) & 255), uint8_t(rgb & 255)};
+        return true;
+    }
+    if (yyjson_is_arr(v)) {
+        if (yyjson_arr_size(v) < 3) return false;
+        double c[3];
+        for (size_t i = 0; i < 3; ++i) {
+            yyjson_val* e = yyjson_arr_get(v, i);
+            if (!yyjson_is_num(e)) return false;
+            c[i] = yyjson_get_num(e);
+            if (!(c[i] >= 0 && c[i] <= 255)) return false;
+        }
+        *out = {uint8_t(std::lround(c[0])), uint8_t(std::lround(c[1])), uint8_t(std::lround(c[2]))};
+        return true;
+    }
+    if (yyjson_is_int(v)) {
+        const int64_t packed = yyjson_is_sint(v) ? yyjson_get_sint(v) : int64_t(yyjson_get_uint(v));
+        const uint32_t argb = uint32_t(packed);
+        *out = {uint8_t((argb >> 16) & 255), uint8_t((argb >> 8) & 255), uint8_t(argb & 255)};
+        return true;
+    }
+    return false;
+}
+
+std::string hex(Rgb c) {
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "#%02x%02x%02x", c.r, c.g, c.b);
+    return buf;
+}
+
+// ---- geometry ----------------------------------------------------------------------------
+
+bool readPosition(yyjson_val* v, geometry::Point* p) {
+    if (!yyjson_is_arr(v) || yyjson_arr_size(v) < 2) return false;
+    yyjson_val* x = yyjson_arr_get(v, 0);
+    yyjson_val* y = yyjson_arr_get(v, 1);
+    if (!yyjson_is_num(x) || !yyjson_is_num(y)) return false;
+    p->x = yyjson_get_num(x);
+    p->y = yyjson_get_num(y);
+    return std::isfinite(p->x) && std::isfinite(p->y);  // a third coordinate is ignored
+}
+
+bool readPositions(yyjson_val* v, std::vector<geometry::Point>* out, std::string* why) {
+    if (!yyjson_is_arr(v)) {
+        *why = "positions aren't an array";
+        return false;
+    }
+    size_t idx, max;
+    yyjson_val* e;
+    yyjson_arr_foreach(v, idx, max, e) {
+        geometry::Point p;
+        if (!readPosition(e, &p)) {
+            *why = "a position isn't two numbers";
+            return false;
+        }
+        out->push_back(p);
+    }
+    return true;
+}
+
+bool readLine(yyjson_val* v, std::vector<geometry::Point>* out, std::string* why) {
+    if (!readPositions(v, out, why)) return false;
+    if (out->size() < 2) {
+        *why = "a line has fewer than 2 positions";
+        return false;
+    }
+    return true;
+}
+
+// Rings are closed on read (model.md: readers accept open rings and close them).
+bool readRing(yyjson_val* v, std::vector<geometry::Point>* out, std::string* why) {
+    if (!readPositions(v, out, why)) return false;
+    if (!out->empty() && !(out->front() == out->back())) out->push_back(out->front());
+    if (out->size() < 4) {
+        *why = "a ring has fewer than 3 distinct positions";
+        return false;
+    }
+    return true;
+}
+
+bool readPolygon(yyjson_val* v, std::vector<std::vector<geometry::Point>>* rings, std::string* why) {
+    if (!yyjson_is_arr(v) || yyjson_arr_size(v) == 0) {
+        *why = "a polygon has no rings";
+        return false;
+    }
+    size_t idx, max;
+    yyjson_val* e;
+    yyjson_arr_foreach(v, idx, max, e) {
+        std::vector<geometry::Point> ring;
+        if (!readRing(e, &ring, why)) return false;
+        rings->push_back(std::move(ring));
+    }
+    return true;
+}
+
+bool readGeometryValue(yyjson_val* v, Geometry* g, std::string* why) {
+    if (!yyjson_is_obj(v)) {
+        *why = "no geometry";
+        return false;
+    }
+    yyjson_val* type = yyjson_obj_get(v, "type");
+    if (!yyjson_is_str(type)) {
+        *why = "geometry has no type";
+        return false;
+    }
+    const std::string t = str(type);
+    yyjson_val* c = yyjson_obj_get(v, "coordinates");
+    g->parts.clear();
+    auto eachMember = [&](auto readOne) -> bool {
+        if (!yyjson_is_arr(c) || yyjson_arr_size(c) == 0) {
+            *why = t + " has no members";
+            return false;
+        }
+        size_t idx, max;
+        yyjson_val* e;
+        yyjson_arr_foreach(c, idx, max, e) {
+            g->parts.emplace_back();
+            if (!readOne(e, &g->parts.back())) return false;
+        }
+        return true;
+    };
+    if (t == "Point") {
+        g->type = GeometryType::Point;
+        geometry::Point p;
+        if (!readPosition(c, &p)) {
+            *why = "a point isn't two numbers";
+            return false;
+        }
+        g->parts = {{{p}}};
+        return true;
+    }
+    if (t == "LineString") {
+        g->type = GeometryType::LineString;
+        g->parts.resize(1);
+        g->parts[0].resize(1);
+        return readLine(c, &g->parts[0][0], why);
+    }
+    if (t == "Polygon") {
+        g->type = GeometryType::Polygon;
+        g->parts.resize(1);
+        return readPolygon(c, &g->parts[0], why);
+    }
+    if (t == "MultiPoint") {
+        g->type = GeometryType::MultiPoint;
+        return eachMember([&](yyjson_val* e, std::vector<std::vector<geometry::Point>>* part) {
+            geometry::Point p;
+            if (!readPosition(e, &p)) {
+                *why = "a point isn't two numbers";
+                return false;
+            }
+            *part = {{p}};
+            return true;
+        });
+    }
+    if (t == "MultiLineString") {
+        g->type = GeometryType::MultiLineString;
+        return eachMember([&](yyjson_val* e, std::vector<std::vector<geometry::Point>>* part) {
+            part->resize(1);
+            return readLine(e, &(*part)[0], why);
+        });
+    }
+    if (t == "MultiPolygon") {
+        g->type = GeometryType::MultiPolygon;
+        return eachMember([&](yyjson_val* e, std::vector<std::vector<geometry::Point>>* part) {
+            return readPolygon(e, part, why);
+        });
+    }
+    *why = t == "GeometryCollection" ? "GeometryCollection isn't supported" : "unknown geometry type " + t;
+    return false;
+}
+
+const char* typeName(GeometryType t) {
+    switch (t) {
+    case GeometryType::Point: return "Point";
+    case GeometryType::LineString: return "LineString";
+    case GeometryType::Polygon: return "Polygon";
+    case GeometryType::MultiPoint: return "MultiPoint";
+    case GeometryType::MultiLineString: return "MultiLineString";
+    case GeometryType::MultiPolygon: return "MultiPolygon";
+    }
+    return "Point";
+}
+
+const char* toolName(GeometryType t) {
+    switch (t) {
+    case GeometryType::Point:
+    case GeometryType::MultiPoint: return "point";
+    case GeometryType::LineString:
+    case GeometryType::MultiLineString: return "line";
+    default: return "polygon";
+    }
+}
+
+// ---- reading ------------------------------------------------------------------------------
+
+// Ids in wsi-viewer's style, <tool>_<epoch ms>, unique within the document.
+class IdMaker {
+public:
+    IdMaker()
+        : ms_(std::chrono::duration_cast<std::chrono::milliseconds>(
+                  std::chrono::system_clock::now().time_since_epoch())
+                  .count()) {}
+    void reserve(const std::string& id) { reserved_.insert(id); }
+    bool used(const std::string& id) const { return used_.count(id) > 0; }
+    void use(const std::string& id) { used_.insert(id); }
+    std::string make(const char* tool) {
+        for (;;) {
+            std::string id = std::string(tool) + "_" + std::to_string(ms_++);
+            if (!used_.count(id) && !reserved_.count(id)) {
+                used_.insert(id);
+                return id;
+            }
+        }
+    }
+
+private:
+    long long ms_;
+    std::unordered_set<std::string> used_, reserved_;
+};
+
+class Reader {
+public:
+    explicit Reader(const ReadOptions& o) : opts_(o) {}
+
+    ReadResult read(std::string_view text) {
+        DocPtr doc = parse(text);
+        yyjson_val* root = yyjson_doc_get_root(doc.get());
+        ReadResult r;
+        if (yyjson_is_arr(root)) {
+            reserveFeatureIds(root);
+            r.document.layers.push_back(bareLayer());
+            readFeatures(root, &r.document.layers.back(), "");
+        } else if (yyjson_is_obj(root)) {
+            yyjson_val* type = yyjson_obj_get(root, "type");
+            const std::string t = yyjson_is_str(type) ? str(type) : "";
+            if (yyjson_obj_get(root, "layers")) {
+                readDocument(root, &r.document);
+            } else if (t == "FeatureCollection") {
+                yyjson_val* feats = yyjson_obj_get(root, "features");
+                if (!yyjson_is_arr(feats)) throw ReadError("a FeatureCollection without a features array");
+                reserveFeatureIds(feats);
+                r.document.layers.push_back(bareLayer());
+                r.document.layers.back().extra = extras(root, {"type", "features"});
+                readFeatures(feats, &r.document.layers.back(), "/features");
+            } else if (t == "Feature") {
+                if (yyjson_val* id = yyjson_obj_get(root, "id"); yyjson_is_str(id)) ids_.reserve(str(id));
+                r.document.layers.push_back(bareLayer());
+                readFeature(root, &r.document.layers.back(), "");
+            } else {
+                throw ReadError("not an annotation document: no layers, and not GeoJSON features", "not-a-document");
+            }
+        } else {
+            throw ReadError("not an annotation document: the top level isn't an object or an array", "not-a-document");
+        }
+        addUnlistedClasses(&r.document);
+        r.issues = std::move(issues_);
+        return r;
+    }
+
+private:
+    void warn(std::string code, std::string message, std::string path) {
+        issues_.push_back({Issue::Severity::Warning, std::move(code), std::move(message), std::move(path)});
+    }
+
+    Layer bareLayer() {
+        Layer l;
+        l.id = layerIds_.make("layer");
+        l.name = opts_.name;
+        return l;
+    }
+
+    void readVersion(yyjson_val* block, Document* doc) {
+        if (!yyjson_is_obj(block)) {
+            if (block) warn("bad-version", "wsiAnnotations isn't an object; read as 1.0", "/wsiAnnotations");
+            return;
+        }
+        doc->wsiAnnotationsExtra = extras(block, {"version", "writer"});
+        yyjson_val* v = yyjson_obj_get(block, "version");
+        if (!yyjson_is_str(v)) {
+            warn("bad-version", "wsiAnnotations.version isn't a string; read as 1.0", "/wsiAnnotations/version");
+            return;
+        }
+        const std::string s = str(v);
+        int major = 0, minor = 0;
+        const char* end = s.data() + s.size();
+        auto [dot, e1] = std::from_chars(s.data(), end, major);
+        auto [last, e2] = e1 == std::errc() && dot < end && *dot == '.' ? std::from_chars(dot + 1, end, minor)
+                                                                         : std::from_chars_result{dot, std::errc::invalid_argument};
+        if (e1 != std::errc() || e2 != std::errc() || last != end) {
+            warn("bad-version", "wsiAnnotations.version isn't major.minor; read as 1.0", "/wsiAnnotations/version");
+            return;
+        }
+        if (major > 1) {
+            if (!opts_.bestEffortNewerMajor)
+                throw ReadError("spec version " + s + " is newer than this library reads (1.x)", "unsupported-version");
+            warn("newer-version", "spec version " + s + " is newer than 1.x; read best effort", "/wsiAnnotations/version");
+        }
+        doc->version = s;
+    }
+
+    void readDocument(yyjson_val* root, Document* doc) {
+        readVersion(yyjson_obj_get(root, "wsiAnnotations"), doc);
+        doc->extra = extras(root, {"wsiAnnotations", "slide", "classes", "layers"});
+
+        if (yyjson_val* s = yyjson_obj_get(root, "slide"); yyjson_is_obj(s)) {
+            Slide slide;
+            // Sizes must be positive; one that isn't is dropped and reported.
+            auto num = [&](const char* k, std::optional<double>* out, bool positive) {
+                yyjson_val* v = yyjson_obj_get(s, k);
+                if (!yyjson_is_num(v)) return;
+                if (positive && !(yyjson_get_num(v) > 0)) {
+                    warn("out-of-range", std::string("slide ") + k + " isn't positive; dropped", std::string("/slide/") + k);
+                    return;
+                }
+                *out = yyjson_get_num(v);
+            };
+            num("width", &slide.width, true);
+            num("height", &slide.height, true);
+            num("mppX", &slide.mppX, true);
+            num("mppY", &slide.mppY, true);
+            num("offsetXnm", &slide.offsetXnm, false);
+            num("offsetYnm", &slide.offsetYnm, false);
+            slide.extra = extras(s, {"width", "height", "mppX", "mppY", "offsetXnm", "offsetYnm"});
+            doc->slide = std::move(slide);
+        }
+
+        if (yyjson_val* cs = yyjson_obj_get(root, "classes"); yyjson_is_arr(cs)) {
+            size_t idx, max;
+            yyjson_val* c;
+            yyjson_arr_foreach(cs, idx, max, c) {
+                const std::string path = "/classes/" + std::to_string(idx);
+                yyjson_val* name = yyjson_obj_get(c, "name");
+                if (!yyjson_is_obj(c) || !yyjson_is_str(name)) {
+                    warn("class-skipped", "a class without a name", path);
+                    continue;
+                }
+                Class k;
+                k.name = str(name);
+                if (classNames_.count(k.name)) {
+                    warn("duplicate-class", "class " + k.name + " is listed twice; the first is kept", path);
+                    continue;
+                }
+                if (!parseColor(yyjson_obj_get(c, "color"), &k.color)) {
+                    k.color = {128, 128, 128};
+                    warn("bad-color", "class " + k.name + " has no usable color; gray used", path + "/color");
+                }
+                if (yyjson_val* vis = yyjson_obj_get(c, "visible"); yyjson_is_bool(vis)) k.visible = yyjson_get_bool(vis);
+                k.extra = extras(c, {"name", "color", "visible"});
+                classNames_.insert(k.name);
+                doc->classes.push_back(std::move(k));
+            }
+        }
+
+        yyjson_val* layers = yyjson_obj_get(root, "layers");
+        if (!yyjson_is_arr(layers)) throw ReadError("layers isn't an array", "not-a-document");
+        // Explicit ids first, so generated ones can't take an id a later feature names.
+        size_t idx, max;
+        yyjson_val* l;
+        yyjson_arr_foreach(layers, idx, max, l) {
+            if (yyjson_val* id = yyjson_obj_get(l, "id"); yyjson_is_str(id)) layerIds_.reserve(str(id));
+            yyjson_val* f = yyjson_obj_get(l, "features");
+            if (yyjson_is_obj(f)) f = yyjson_obj_get(f, "features");
+            if (yyjson_is_arr(f)) reserveFeatureIds(f);
+        }
+        yyjson_arr_foreach(layers, idx, max, l) {
+            const std::string path = "/layers/" + std::to_string(idx);
+            if (!yyjson_is_obj(l)) {
+                warn("layer-skipped", "a layer that isn't an object", path);
+                continue;
+            }
+            doc->layers.push_back(readLayer(l, path));
+        }
+    }
+
+    Layer readLayer(yyjson_val* l, const std::string& path) {
+        Layer layer;
+        yyjson_val* id = yyjson_obj_get(l, "id");
+        std::string want = yyjson_is_str(id) ? str(id) : yyjson_is_num(id) ? formatNumberId(yyjson_get_num(id)) : "";
+        if (want.empty()) {
+            layer.id = layerIds_.make("layer");
+        } else if (layerIds_.used(want)) {
+            layer.id = layerIds_.make("layer");
+            warn("duplicate-id", "layer id " + want + " is used twice; this one is now " + layer.id, path + "/id");
+        } else {
+            layer.id = want;
+            layerIds_.use(want);
+        }
+        yyjson_val* name = yyjson_obj_get(l, "name");
+        layer.name = yyjson_is_str(name) ? str(name) : layer.id;
+        if (yyjson_val* c = yyjson_obj_get(l, "color"); c && !parseColor(c, &layer.color))
+            warn("bad-color", "layer color isn't usable; red used", path + "/color");
+        // Out-of-range values are clamped and reported, so what's written is valid.
+        auto num = [&](const char* k, double* out, double lo, double hi) {
+            yyjson_val* v = yyjson_obj_get(l, k);
+            if (!yyjson_is_num(v)) return;
+            const double d = yyjson_get_num(v);
+            *out = d < lo ? lo : d > hi ? hi : d;
+            if (*out != d)
+                warn("out-of-range", std::string(k) + " " + toText(v) + " is out of range; clamped to " +
+                                         formatNumberId(*out), path + "/" + k);
+        };
+        num("fillOpacity", &layer.fillOpacity, 0, 1);
+        num("strokeWidth", &layer.strokeWidth, 0, HUGE_VAL);
+        num("opacity", &layer.opacity, 0, 1);
+        if (yyjson_val* v = yyjson_obj_get(l, "visible"); yyjson_is_bool(v)) layer.visible = yyjson_get_bool(v);
+        if (yyjson_val* v = yyjson_obj_get(l, "locked"); yyjson_is_bool(v)) layer.locked = yyjson_get_bool(v);
+        if (yyjson_val* v = yyjson_obj_get(l, "type"); yyjson_is_str(v)) layer.type = str(v);
+        layer.extra = extras(l, {"id", "name", "color", "fillOpacity", "strokeWidth", "opacity", "visible", "locked",
+                                 "type", "features"});
+        yyjson_val* f = yyjson_obj_get(l, "features");
+        std::string fpath = path + "/features";
+        if (yyjson_is_obj(f)) {
+            f = yyjson_obj_get(f, "features");
+            fpath += "/features";
+        }
+        if (yyjson_is_arr(f)) readFeatures(f, &layer, fpath);
+        else if (f) warn("features-skipped", "the layer's features aren't a FeatureCollection or an array", fpath);
+        return layer;
+    }
+
+    void reserveFeatureIds(yyjson_val* arr) {
+        size_t idx, max;
+        yyjson_val* f;
+        yyjson_arr_foreach(arr, idx, max, f) {
+            yyjson_val* id = yyjson_obj_get(f, "id");
+            if (yyjson_is_str(id)) ids_.reserve(str(id));
+            else if (yyjson_is_num(id)) ids_.reserve(formatNumberId(yyjson_get_num(id)));
+        }
+    }
+
+    void readFeatures(yyjson_val* arr, Layer* layer, const std::string& path) {
+        size_t idx, max;
+        yyjson_val* f;
+        yyjson_arr_foreach(arr, idx, max, f) readFeature(f, layer, path + "/" + std::to_string(idx));
+    }
+
+    void readFeature(yyjson_val* f, Layer* layer, const std::string& path) {
+        if (!yyjson_is_obj(f)) {
+            warn("feature-skipped", "a feature that isn't an object", path);
+            return;
+        }
+        if (yyjson_val* t = yyjson_obj_get(f, "type"); t && !(yyjson_is_str(t) && str(t) == "Feature")) {
+            warn("feature-skipped", "an object whose type isn't Feature", path);
+            return;
+        }
+        Feature feat;
+        std::string why;
+        if (!readGeometryValue(yyjson_obj_get(f, "geometry"), &feat.geometry, &why)) {
+            warn("feature-skipped", "feature skipped: " + why, path + "/geometry");
+            return;
+        }
+        yyjson_val* id = yyjson_obj_get(f, "id");
+        std::string want = yyjson_is_str(id) ? str(id) : yyjson_is_num(id) ? formatNumberId(yyjson_get_num(id)) : "";
+        if (want.empty()) {
+            feat.id = ids_.make(toolName(feat.geometry.type));
+        } else if (ids_.used(want)) {
+            feat.id = ids_.make(toolName(feat.geometry.type));
+            warn("duplicate-id", "feature id " + want + " is used twice; this one is now " + feat.id, path + "/id");
+        } else {
+            feat.id = want;
+            ids_.use(want);
+        }
+        yyjson_val* props = yyjson_obj_get(f, "properties");
+        if (yyjson_is_obj(props)) feat.properties = readProperties(props, path + "/properties");
+        else if (props && !yyjson_is_null(props)) warn("bad-properties", "properties isn't an object; dropped", path + "/properties");
+        feat.extra = extras(f, {"type", "id", "geometry", "properties"});
+        layer->features.push_back(std::move(feat));
+    }
+
+    // Properties are kept as they are, except colors, which become [r, g, b]
+    // (model.md: writers write feature colors in QuPath's form).
+    std::string readProperties(yyjson_val* props, const std::string& path) {
+        yyjson_val* color = yyjson_obj_get(props, "color");
+        yyjson_val* cls = yyjson_obj_get(props, "classification");
+        yyjson_val* clsColor = yyjson_is_obj(cls) ? yyjson_obj_get(cls, "color") : nullptr;
+        if (yyjson_val* name = yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr; yyjson_is_str(name)) {
+            Rgb c{128, 128, 128};
+            if (clsColor) parseColor(clsColor, &c);
+            featureClasses_.push_back({str(name), c});
+        }
+        if (!needsNormalizing(color) && !needsNormalizing(clsColor)) return toText(props);
+
+        MutDocPtr m(yyjson_mut_doc_new(nullptr));
+        yyjson_mut_val* obj = yyjson_val_mut_copy(m.get(), props);
+        yyjson_mut_doc_set_root(m.get(), obj);
+        auto fix = [&](yyjson_mut_val* owner, yyjson_val* value, const char* key, const std::string& where) {
+            if (!needsNormalizing(value)) return;
+            Rgb c;
+            if (!parseColor(value, &c)) {
+                warn("bad-color", "a color that isn't #rrggbb, [r, g, b] or a packed integer; kept as is", where);
+                return;
+            }
+            yyjson_mut_val* arr = yyjson_mut_arr(m.get());
+            yyjson_mut_arr_add_uint(m.get(), arr, c.r);
+            yyjson_mut_arr_add_uint(m.get(), arr, c.g);
+            yyjson_mut_arr_add_uint(m.get(), arr, c.b);
+            yyjson_mut_obj_replace(owner, yyjson_mut_str(m.get(), key), arr);
+        };
+        fix(obj, color, "color", path + "/color");
+        if (clsColor) fix(yyjson_mut_obj_get(obj, "classification"), clsColor, "color", path + "/classification/color");
+        size_t len = 0;
+        char* s = yyjson_mut_write(m.get(), 0, &len);
+        std::string out(s, len);
+        std::free(s);
+        return out;
+    }
+
+    // True unless the color is already [r, g, b] with integers 0-255.
+    static bool needsNormalizing(yyjson_val* c) {
+        if (!c) return false;
+        if (!yyjson_is_arr(c) || yyjson_arr_size(c) != 3) return true;
+        size_t idx, max;
+        yyjson_val* e;
+        yyjson_arr_foreach(c, idx, max, e) {
+            if (!yyjson_is_int(e)) return true;
+            const int64_t v = yyjson_is_sint(e) ? yyjson_get_sint(e) : int64_t(yyjson_get_uint(e));
+            if (v < 0 || v > 255) return true;
+        }
+        return false;
+    }
+
+    // model.md: a feature can name a class that isn't listed; readers add it to the end of
+    // the list, taking the color from the feature's classification.color.
+    void addUnlistedClasses(Document* doc) {
+        for (const auto& [name, color] : featureClasses_) {
+            if (classNames_.count(name)) continue;
+            classNames_.insert(name);
+            Class k;
+            k.name = name;
+            k.color = color;
+            doc->classes.push_back(std::move(k));
+        }
+    }
+
+    ReadOptions opts_;
+    IdMaker ids_, layerIds_;
+    std::unordered_set<std::string> classNames_;
+    std::vector<std::pair<std::string, Rgb>> featureClasses_;
+    std::vector<Issue> issues_;
+};
+
+// ---- writing ------------------------------------------------------------------------------
+
+class Writer {
+public:
+    Writer() : doc_(yyjson_mut_doc_new(nullptr)) {}
+
+    yyjson_mut_doc* doc() { return doc_.get(); }
+
+    yyjson_mut_val* num(double v) {
+        // Integral values as integers, so 100 doesn't come out as 100.0.
+        if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) return yyjson_mut_sint(doc(), int64_t(v));
+        return yyjson_mut_real(doc(), v);
+    }
+    yyjson_mut_val* text(const std::string& s) { return yyjson_mut_strncpy(doc(), s.data(), s.size()); }
+    void add(yyjson_mut_val* obj, const char* key, yyjson_mut_val* v) { yyjson_mut_obj_add(obj, yyjson_mut_str(doc(), key), v); }
+
+    // Unknown keys come back as values parsed from their saved JSON, so pretty output
+    // indents them like everything else.
+    yyjson_mut_val* parsed(const std::string& json) {
+        DocPtr d = parse(json);
+        return yyjson_val_mut_copy(doc(), yyjson_doc_get_root(d.get()));
+    }
+    void addExtras(yyjson_mut_val* obj, const std::vector<Extra>& ex) {
+        for (const Extra& e : ex) yyjson_mut_obj_add(obj, text(e.key), parsed(e.json));
+    }
+
+    yyjson_mut_val* position(const geometry::Point& p) {
+        yyjson_mut_val* a = yyjson_mut_arr(doc());
+        yyjson_mut_arr_append(a, num(p.x));
+        yyjson_mut_arr_append(a, num(p.y));
+        return a;
+    }
+    yyjson_mut_val* positions(const std::vector<geometry::Point>& pts) {
+        yyjson_mut_val* a = yyjson_mut_arr(doc());
+        for (const auto& p : pts) yyjson_mut_arr_append(a, position(p));
+        return a;
+    }
+    yyjson_mut_val* rings(const std::vector<std::vector<geometry::Point>>& rs) {
+        yyjson_mut_val* a = yyjson_mut_arr(doc());
+        for (const auto& r : rs) yyjson_mut_arr_append(a, positions(r));
+        return a;
+    }
+
+    yyjson_mut_val* geometry(const Geometry& g) {
+        yyjson_mut_val* o = yyjson_mut_obj(doc());
+        add(o, "type", yyjson_mut_str(doc(), typeName(g.type)));
+        yyjson_mut_val* c = nullptr;
+        switch (g.type) {
+        case GeometryType::Point: c = position(g.parts.at(0).at(0).at(0)); break;
+        case GeometryType::LineString: c = positions(g.parts.at(0).at(0)); break;
+        case GeometryType::Polygon: c = rings(g.parts.at(0)); break;
+        case GeometryType::MultiPoint:
+            c = yyjson_mut_arr(doc());
+            for (const auto& part : g.parts) yyjson_mut_arr_append(c, position(part.at(0).at(0)));
+            break;
+        case GeometryType::MultiLineString:
+            c = yyjson_mut_arr(doc());
+            for (const auto& part : g.parts) yyjson_mut_arr_append(c, positions(part.at(0)));
+            break;
+        case GeometryType::MultiPolygon:
+            c = yyjson_mut_arr(doc());
+            for (const auto& part : g.parts) yyjson_mut_arr_append(c, rings(part));
+            break;
+        }
+        add(o, "coordinates", c);
+        return o;
+    }
+
+    yyjson_mut_val* feature(const Feature& f) {
+        yyjson_mut_val* o = yyjson_mut_obj(doc());
+        add(o, "type", yyjson_mut_str(doc(), "Feature"));
+        add(o, "id", text(f.id));
+        add(o, "geometry", geometry(f.geometry));
+        add(o, "properties", parsed(f.properties));
+        addExtras(o, f.extra);
+        return o;
+    }
+
+    yyjson_mut_val* layer(const Layer& l) {
+        yyjson_mut_val* o = yyjson_mut_obj(doc());
+        add(o, "id", text(l.id));
+        add(o, "name", text(l.name));
+        add(o, "color", text(hex(l.color)));
+        add(o, "fillOpacity", num(l.fillOpacity));
+        add(o, "strokeWidth", num(l.strokeWidth));
+        add(o, "opacity", num(l.opacity));
+        add(o, "visible", yyjson_mut_bool(doc(), l.visible));
+        if (l.locked) add(o, "locked", yyjson_mut_true(doc()));
+        add(o, "type", text(l.type));
+        addExtras(o, l.extra);
+        yyjson_mut_val* fc = yyjson_mut_obj(doc());
+        add(fc, "type", yyjson_mut_str(doc(), "FeatureCollection"));
+        yyjson_mut_val* arr = yyjson_mut_arr(doc());
+        for (const Feature& f : l.features) yyjson_mut_arr_append(arr, feature(f));
+        add(fc, "features", arr);
+        add(o, "features", fc);
+        return o;
+    }
+
+    yyjson_mut_val* document(const Document& d) {
+        yyjson_mut_val* root = yyjson_mut_obj(doc());
+        yyjson_mut_val* block = yyjson_mut_obj(doc());
+        add(block, "version", yyjson_mut_str(doc(), kSpecVersion));
+        yyjson_mut_val* writer = yyjson_mut_obj(doc());
+        add(writer, "name", yyjson_mut_str(doc(), "wsiannotations"));
+        add(writer, "version", yyjson_mut_str(doc(), libraryVersion()));
+        add(block, "writer", writer);
+        addExtras(block, d.wsiAnnotationsExtra);
+        add(root, "wsiAnnotations", block);
+        if (d.slide) {
+            yyjson_mut_val* s = yyjson_mut_obj(doc());
+            const Slide& sl = *d.slide;
+            auto opt = [&](const char* k, const std::optional<double>& v) {
+                if (v) add(s, k, num(*v));
+            };
+            opt("width", sl.width);
+            opt("height", sl.height);
+            opt("mppX", sl.mppX);
+            opt("mppY", sl.mppY);
+            opt("offsetXnm", sl.offsetXnm);
+            opt("offsetYnm", sl.offsetYnm);
+            addExtras(s, sl.extra);
+            add(root, "slide", s);
+        }
+        if (!d.classes.empty()) {
+            yyjson_mut_val* arr = yyjson_mut_arr(doc());
+            for (const Class& c : d.classes) {
+                yyjson_mut_val* o = yyjson_mut_obj(doc());
+                add(o, "name", text(c.name));
+                add(o, "color", text(hex(c.color)));
+                if (!c.visible) add(o, "visible", yyjson_mut_false(doc()));
+                addExtras(o, c.extra);
+                yyjson_mut_arr_append(arr, o);
+            }
+            add(root, "classes", arr);
+        }
+        addExtras(root, d.extra);
+        yyjson_mut_val* layers = yyjson_mut_arr(doc());
+        for (const Layer& l : d.layers) yyjson_mut_arr_append(layers, layer(l));
+        add(root, "layers", layers);
+        return root;
+    }
+
+    std::string write(yyjson_mut_val* root, bool pretty) {
+        yyjson_mut_doc_set_root(doc(), root);
+        size_t len = 0;
+        yyjson_write_err err{};
+        char* s = yyjson_mut_write_opts(doc(), pretty ? YYJSON_WRITE_PRETTY_TWO_SPACES : 0, nullptr, &len, &err);
+        if (!s) throw std::runtime_error(std::string("writing JSON failed: ") + err.msg);
+        std::string out(s, len);
+        std::free(s);
+        return out;
+    }
+
+private:
+    MutDocPtr doc_;
+};
+
+}  // namespace
+
+// ---- public -------------------------------------------------------------------------------
+
+geometry::MultiPolygon Geometry::toMultiPolygon() const {
+    geometry::MultiPolygon mp;
+    if (!isArea()) return mp;
+    for (const auto& part : parts) mp.push_back(part);
+    return mp;
+}
+
+Geometry Geometry::fromMultiPolygon(const geometry::MultiPolygon& mp) {
+    Geometry g;
+    g.type = mp.size() == 1 ? GeometryType::Polygon : GeometryType::MultiPolygon;
+    g.parts.assign(mp.begin(), mp.end());
+    return g;
+}
+
+ReadResult readJson(std::string_view text, const ReadOptions& options) { return Reader(options).read(text); }
+
+std::string writeJson(const Document& doc, const WriteOptions& options) {
+    Writer w;
+    return w.write(w.document(doc), options.pretty);
+}
+
+Geometry readGeometry(std::string_view text) {
+    DocPtr doc = parse(text);
+    Geometry g;
+    std::string why;
+    if (!readGeometryValue(yyjson_doc_get_root(doc.get()), &g, &why)) throw ReadError(why, "bad-geometry");
+    return g;
+}
+
+std::string writeGeometry(const Geometry& g) {
+    Writer w;
+    return w.write(w.geometry(g), false);
+}
+
+const char* libraryVersion() { return WSIANNOTATIONS_VERSION; }
+
+}  // namespace wsiannotations

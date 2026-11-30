@@ -1,0 +1,17 @@
+add_executable(unit_tests test_main.cpp test_geometry.cpp test_json.cpp test_capi.cpp)
+target_include_directories(unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party/doctest)
+target_link_libraries(unit_tests PRIVATE wsiannotations_core wsiannotations)
+wsiannotations_warnings(unit_tests)
+add_test(NAME unit_tests COMMAND unit_tests)
+
+# The conformance corpus (corpus/README.md, "Runner contract"): one line per case.
+add_executable(corpus_runner corpus_runner.cpp)
+target_link_libraries(corpus_runner PRIVATE wsiannotations_core yyjson)
+wsiannotations_warnings(corpus_runner)
+add_test(NAME corpus COMMAND corpus_runner ${PROJECT_SOURCE_DIR})
+
+# The C API's DLL next to the test executables on Windows.
+if(WIN32 AND WSIANNOTATIONS_SHARED)
+  add_custom_command(TARGET unit_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:wsiannotations> $<TARGET_FILE_DIR:unit_tests>)
+endif()

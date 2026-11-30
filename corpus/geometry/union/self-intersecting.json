@@ -1,0 +1,38 @@
+{
+  "description": "A bow tie is read even-odd: two triangles of 25 each, touching at a point.",
+  "operation": "union",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 50,
+    "tolerance": 1e-09
+  }
+}

@@ -1,0 +1,102 @@
+// The C API: ownership, errors and the union, as a C caller sees them.
+#include <cstring>
+#include <string>
+
+#include "doctest.h"
+#include "wsiannotations.h"
+
+namespace {
+
+wsiannotations_geometry* geom(const char* geojson) {
+    wsiannotations_geometry* g = nullptr;
+    REQUIRE(wsiannotations_geometry_from_geojson(geojson, std::strlen(geojson), &g) == WSIANNOTATIONS_OK);
+    return g;
+}
+
+}  // namespace
+
+TEST_CASE("C API: versions") {
+    CHECK(std::string(wsiannotations_spec_version()) == "1.0");
+    CHECK(std::strlen(wsiannotations_version()) > 0);
+}
+
+TEST_CASE("C API: read, inspect and write a document") {
+    const char* in = R"({"layers":[{"id":"l","features":[)"
+                     R"({"type":"Feature","id":7,"geometry":{"type":"Point","coordinates":[1,2]},"properties":{"name":"p"}},)"
+                     R"({"type":"Feature","id":"bad","geometry":null}]}]})";
+    wsiannotations_document* doc = nullptr;
+    REQUIRE(wsiannotations_document_read_json(in, std::strlen(in), nullptr, 0, &doc) == WSIANNOTATIONS_OK);
+    CHECK(wsiannotations_document_layer_count(doc) == 1);
+    CHECK(wsiannotations_layer_feature_count(doc, 0) == 1);
+    CHECK(wsiannotations_layer_feature_count(doc, 5) == 0);
+
+    const char* id = nullptr;
+    REQUIRE(wsiannotations_feature_id(doc, 0, 0, &id) == WSIANNOTATIONS_OK);
+    CHECK(std::string(id) == "7");
+
+    char* props = nullptr;
+    REQUIRE(wsiannotations_feature_properties_json(doc, 0, 0, &props, nullptr) == WSIANNOTATIONS_OK);
+    CHECK(std::string(props) == R"({"name":"p"})");
+    wsiannotations_free(props);
+
+    REQUIRE(wsiannotations_document_issue_count(doc) == 1);
+    wsiannotations_severity sev;
+    const char *code = nullptr, *message = nullptr, *path = nullptr;
+    REQUIRE(wsiannotations_document_issue(doc, 0, &sev, &code, &message, &path) == WSIANNOTATIONS_OK);
+    CHECK(sev == WSIANNOTATIONS_WARNING);
+    CHECK(std::string(code) == "feature-skipped");
+    CHECK(std::string(path) == "/layers/0/features/1/geometry");
+
+    char* out = nullptr;
+    size_t size = 0;
+    REQUIRE(wsiannotations_document_write_json(doc, 0, &out, &size) == WSIANNOTATIONS_OK);
+    CHECK(std::strlen(out) == size);
+    CHECK(std::string(out).find(R"("id":"7")") != std::string::npos);
+    wsiannotations_free(out);
+    wsiannotations_document_free(doc);
+}
+
+TEST_CASE("C API: errors are statuses with a message, not crashes") {
+    wsiannotations_document* doc = nullptr;
+    CHECK(wsiannotations_document_read_json("{", 1, nullptr, 0, &doc) == WSIANNOTATIONS_ERROR_PARSE);
+    CHECK(doc == nullptr);
+    CHECK(std::string(wsiannotations_last_error()).find("not JSON") == 0);
+
+    const char* v2 = R"({"wsiAnnotations":{"version":"2.0"},"layers":[]})";
+    CHECK(wsiannotations_document_read_json(v2, std::strlen(v2), nullptr, 0, &doc) ==
+          WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION);
+    REQUIRE(wsiannotations_document_read_json(v2, std::strlen(v2), nullptr, WSIANNOTATIONS_READ_BEST_EFFORT, &doc) ==
+            WSIANNOTATIONS_OK);
+    wsiannotations_document_free(doc);
+
+    CHECK(wsiannotations_document_read_json(nullptr, 3, nullptr, 0, &doc) == WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    CHECK(wsiannotations_feature_id(nullptr, 0, 0, nullptr) == WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    wsiannotations_document_free(nullptr);
+    wsiannotations_geometry_free(nullptr);
+    wsiannotations_free(nullptr);
+}
+
+TEST_CASE("C API: union") {
+    wsiannotations_geometry* a = geom(R"({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})");
+    wsiannotations_geometry* b = geom(R"({"type":"Polygon","coordinates":[[[5,5],[15,5],[15,15],[5,15],[5,5]]]})");
+    const wsiannotations_geometry* in[] = {a, b};
+    wsiannotations_geometry* u = nullptr;
+    REQUIRE(wsiannotations_union(in, 2, &u) == WSIANNOTATIONS_OK);
+    CHECK(wsiannotations_geometry_area(u) == 175);
+    char* text = nullptr;
+    REQUIRE(wsiannotations_geometry_to_geojson(u, &text, nullptr) == WSIANNOTATIONS_OK);
+    CHECK(std::string(text).rfind(R"({"type":"Polygon")", 0) == 0);
+    wsiannotations_free(text);
+
+    wsiannotations_geometry* p = geom(R"({"type":"Point","coordinates":[1,2]})");
+    const wsiannotations_geometry* bad[] = {a, p};
+    wsiannotations_geometry* none = nullptr;
+    CHECK(wsiannotations_union(bad, 2, &none) == WSIANNOTATIONS_ERROR_GEOMETRY);
+    CHECK(none == nullptr);
+
+    wsiannotations_geometry* empty = nullptr;
+    REQUIRE(wsiannotations_union(nullptr, 0, &empty) == WSIANNOTATIONS_OK);
+    CHECK(wsiannotations_geometry_area(empty) == 0);
+
+    for (wsiannotations_geometry* g : {a, b, u, p, empty}) wsiannotations_geometry_free(g);
+}

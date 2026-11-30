@@ -22,6 +22,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
+| Geometry engine | **Clipper2**, not GEOS (2026-11-30). GEOS is GIS software (a port of JTS, LGPL 2.1); Clipper2 is built for clipping and offsetting drawn shapes, works on integers (no rounding failures, which the prior art hit in GEOS: `poly.buffer(-0.1)` to keep polygonize working), is Boost-licensed (static linking and WASM are free of conditions) and is what openscope-qt uses. What GEOS has and Clipper2 doesn't is added on top, starting with what the prior-art Python code used (step 4, operations); more as needed. Python users reach the rest of GEOS through shapely. |
 | Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
 | Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
 
@@ -166,13 +167,17 @@ C API over the C++ core), the **Python package**, and the **browser build** of t
 (WASM). Go bindings follow when a Go service needs them.
 
 ```
-core/          C++17 core (CMake, vcpkg): model, canonical JSON, readers and writers
+core/          C++17 core (CMake): model, canonical JSON, readers and writers
 core/geometry/ Clipper2 2.0.1 (vendored) and our operations: no I/O, threads or platform code
 capi/          wsiannotations.h (hand-written) and its extern "C" implementation: libwsiannotations
 python/        the wsiannotations package: ctypes over libwsiannotations, like opentile_go
 js/            Emscripten build of core/geometry with a small TypeScript wrapper (npm)
 go/            cgo bindings behind a build tag (later)
+third_party/   small dependencies, vendored unchanged: Clipper2, yyjson (JSON), doctest
 ```
+
+Dependencies are vendored rather than fetched with vcpkg: they're a few files each, and
+the Emscripten and wheel builds then need nothing but a compiler.
 
 - **C library.** Opaque handles, error codes and messages, buffers owned by the library;
   no C++ exceptions cross the boundary. Static and shared builds for Linux, macOS and
@@ -211,6 +216,18 @@ Steps:
       ([prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)).
       The ones interactive editing needs (booleans, buffer, split along a line, simplify)
       come first, since the browser build exists from the start.
+- [ ] On top of Clipper2, what the prior-art Python code needed from GEOS
+      ([prior-art code](https://github.com/WSILabs/wsi-knowledge/tree/master/annotations/prior-art/code)),
+      more as needed:
+      - predicates: `intersects`, `contains`, `within` between polygons, lines and points
+        (the prior art classified split pieces by which one an arrow touches);
+      - measures: distance from a point to a geometry; linear referencing along a line
+        (`project`, `interpolate`), which snapped line ends onto a boundary;
+      - split along a line: what `createRegionsFromLine.py` did with `polygonize` (buffer a
+        drawn line with flat ends, split the band along it, classify each side by an
+        arrow). That workflow becomes a corpus fixture.
+      `polygonize` itself isn't needed: the prior art used it to repair self-intersecting
+      outlines (make valid, a Clipper2 union) and to split (above).
 - [ ] Go bindings, when a Go service needs them.
 - [ ] Passes the whole corpus in CI on every platform and target.
 
