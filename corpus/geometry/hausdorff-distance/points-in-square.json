@@ -1,0 +1,63 @@
+{
+  "description": "A polygon counts as its rings: the centre point is 5 from the edges.",
+  "operation": "hausdorff-distance",
+  "input": [
+    {
+      "type": "MultiPoint",
+      "coordinates": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0
+        ],
+        [
+          10.0,
+          10.0
+        ],
+        [
+          0.0,
+          10.0
+        ],
+        [
+          5.0,
+          5.0
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "distance": 5.0,
+    "tolerance": 1e-09
+  }
+}

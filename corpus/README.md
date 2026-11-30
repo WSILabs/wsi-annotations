@@ -97,6 +97,8 @@ tolerances, set per fixture.
 | `bounds`, `centroid`, `point-on-surface`, `maximum-inscribed-circle` | one geometry | |
 | `clip-by-rect` | one geometry | `rect`: `[x0, y0, x1, y1]` |
 | `convex-hull`, `feret-diameter`, `minimum-rotated-rectangle`, `minimum-width`, `minimum-bounding-circle` | one geometry | `units` |
+| `overlap` | two areas | `units`; expects `iou`, `dice`, `intersection` |
+| `hausdorff-distance` | two geometries | `densify`, `units`; expects `distance` |
 
 - `join` is `round` (the default), `miter`, `square` or `bevel`; `miterLimit` defaults to 2.
 - `end` is `round` (the default), `flat` or `square` (flat, extended past the ends by the

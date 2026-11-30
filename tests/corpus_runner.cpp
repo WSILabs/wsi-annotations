@@ -377,6 +377,20 @@ void fixture(const fs::path& file, const fs::path& root) {
             if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));
             return report("PASS", name, operation);
         }
+        if (operation == "overlap") {
+            const geometry::Overlap o =
+                geometry::overlap(inputs.at(0).toMultiPolygon(), inputs.at(1).toMultiPolygon(), unitsOf(params));
+            if (!near(o.iou, num(expect, "iou", o.iou)) || !near(o.dice, num(expect, "dice", o.dice)) ||
+                !near(o.intersection, num(expect, "intersection", o.intersection)))
+                return report("FAIL", name, operation, "iou " + std::to_string(o.iou));
+            return report("PASS", name, operation);
+        }
+        if (operation == "hausdorff-distance") {
+            const double h = geometry::hausdorffDistance(inputs.at(0).toShape(), inputs.at(1).toShape(),
+                                                         num(params, "densify", 0), unitsOf(params));
+            if (!near(h, num(expect, "distance", 0))) return report("FAIL", name, operation, "distance " + std::to_string(h));
+            return report("PASS", name, operation);
+        }
         if (operation == "maximum-inscribed-circle") {
             const double r = geometry::maximumInscribedCircle(inputs.at(0).toMultiPolygon()).radius;
             if (!near(r, num(expect, "radius", 0))) return report("FAIL", name, operation, "radius " + std::to_string(r));

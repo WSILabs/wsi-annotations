@@ -72,6 +72,11 @@ export interface Geometry {
   minimumRotatedRectangle(g: AnyGeometry, options?: MeasureOptions): { polygon: Polygon; length: number; width: number };
   minimumWidth(g: AnyGeometry, options?: MeasureOptions): number;
   minimumBoundingCircle(g: AnyGeometry, options?: MeasureOptions): { center: Position; radius: number };
+  overlap(a: Area | Feature<Area>, b: Area | Feature<Area>, options?: MeasureOptions): {
+    intersection: number; union: number; areaA: number; areaB: number; iou: number; dice: number };
+  iou(a: Area | Feature<Area>, b: Area | Feature<Area>): number;
+  dice(a: Area | Feature<Area>, b: Area | Feature<Area>): number;
+  hausdorffDistance(a: AnyGeometry, b: AnyGeometry, options?: MeasureOptions & { densify?: number }): number;
   /** The WebAssembly module's flat-coordinate functions. */
   readonly flat: {
     union(multipolygons: Flat[][][]): Float64Array[][];

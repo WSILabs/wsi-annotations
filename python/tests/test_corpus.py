@@ -139,6 +139,15 @@ def test_geometry_fixture(path):
     if op == "minimum-bounding-circle":
         assert near(wa.minimum_bounding_circle(inp[0], units=units)[1], want["radius"])
         return
+    if op == "overlap":
+        o = wa.overlap(inp[0], inp[1], units=units)
+        for key in ("iou", "dice", "intersection"):
+            if key in want:
+                assert near(getattr(o, key), want[key]), key
+        return
+    if op == "hausdorff-distance":
+        assert near(wa.hausdorff_distance(inp[0], inp[1], params.get("densify", 0), units=units), want["distance"])
+        return
     if op == "maximum-inscribed-circle":
         assert near(wa.maximum_inscribed_circle(inp[0])[1], want["radius"])
         return

@@ -213,6 +213,26 @@ double minimumWidth(const Shape& s, const Units& units = {});
 // The smallest circle around the shape: its centre in pixels, its radius in units.
 Circle minimumBoundingCircle(const Shape& s, const Units& units = {});
 
+// ---- agreement (operations.md, P6): comparing two annotators, or a model and ground truth ----
+
+// How much two sets of areas overlap. Each side is merged first, so overlapping parts of one
+// annotation aren't counted twice. Areas are in units² (µm² with Units::microns). iou and
+// dice are NaN when both are empty.
+struct Overlap {
+    double intersection = 0;  // area of a ∩ b
+    double unionArea = 0;     // area of a ∪ b
+    double areaA = 0, areaB = 0;
+    double iou = 0;   // intersection over union (Jaccard)
+    double dice = 0;  // 2 |a ∩ b| / (|a| + |b|)
+};
+Overlap overlap(const MultiPolygon& a, const MultiPolygon& b, const Units& units = {});
+
+// The discrete Hausdorff distance, as GEOS (and shapely) compute it: the farthest any vertex
+// of one lies from the other's edges (a polygon counts as its rings), both ways. With
+// densify in (0, 1], each segment is first split into 1 / densify equal parts, which brings
+// it closer to the true Hausdorff distance.
+double hausdorffDistance(const Shape& a, const Shape& b, double densify = 0, const Units& units = {});
+
 // ---- measures ----
 
 // Area: outer rings minus holes, whatever their orientation. In µm² with Units::microns.

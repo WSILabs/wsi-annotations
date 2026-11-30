@@ -1,0 +1,65 @@
+{
+  "description": "A small square inside a large one: the large one's corners are far.",
+  "operation": "hausdorff-distance",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            6.0,
+            4.0
+          ],
+          [
+            6.0,
+            6.0
+          ],
+          [
+            4.0,
+            6.0
+          ],
+          [
+            4.0,
+            4.0
+          ],
+          [
+            6.0,
+            4.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "distance": 5.656854249492381,
+    "tolerance": 1e-09
+  }
+}

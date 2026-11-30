@@ -141,6 +141,15 @@ function api(m) {
       return { center: [r[0], r[1]], radius: r[2] };
     },
 
+    // ---- agreement: two annotators, or a model and ground truth ----
+    /** How much two areas overlap, each merged first: { intersection, union, areaA, areaB,
+     * iou, dice } (areas in pixels², or µm² with options.units). */
+    overlap: (a, b, options = {}) => m.overlap(toFlatAreas(a), toFlatAreas(b), options),
+    iou: (a, b) => m.overlap(toFlatAreas(a), toFlatAreas(b), {}).iou,
+    dice: (a, b) => m.overlap(toFlatAreas(a), toFlatAreas(b), {}).dice,
+    /** As shapely: the farthest any vertex of one lies from the other's edges, both ways. */
+    hausdorffDistance: (a, b, options = {}) => m.hausdorffDistance(toShape(a), toShape(b), options.densify ?? 0, options),
+
     /** The same operations on flat coordinates, without GeoJSON conversion: a
      * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line
      * a Float64Array [x0, y0, x1, y1, ...]. */

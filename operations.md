@@ -32,7 +32,7 @@ pixels or µm like the operations already there.
 | **P3** ✓ | `bounds`, `envelope`, and **clip to a rectangle** | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
 | **P4** ✓ | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
 | **P5** ✓ | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
-| **P6** | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
+| **P6** ✓ | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
 | **P7** | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
 | **P8** | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
 | **P9** | Affine transforms: `translate`, `rotate`, `scale`, `skew`, `affine_transform` | Moving annotations between registered serial sections (H&E to IHC), and between scans. |
@@ -126,8 +126,8 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `length` | **Have** | Lines; perimeter for polygons. |
 | `distance` | **Have** | The minimum over points and segments; 0 when they intersect. Matches shapely. |
 | `bounds`, `total_bounds` | **Have** | `bounds`. |
-| `hausdorff_distance` | P6 | Discrete, on the vertices (optionally densified), as GEOS. |
-| IoU, Dice | P6 | Not in shapely: intersection and union areas. |
+| `hausdorff_distance` | **Have** | Discrete, as GEOS: each vertex (optionally densified) to the other's edges, a polygon counting as its rings. Matches shapely. |
+| IoU, Dice | **Have** | Not in shapely: `overlap` gives both, with the intersection, union and each side's area (each side merged first), in px² or µm². |
 | `frechet_distance` | Skip | Order-dependent curve similarity; Hausdorff covers boundary agreement. |
 
 ### Linear referencing

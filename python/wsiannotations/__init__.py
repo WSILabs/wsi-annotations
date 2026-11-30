@@ -36,7 +36,7 @@ __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsE
            "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
            "bounds", "envelope", "clip_by_rect", "centroid", "point_on_surface", "maximum_inscribed_circle",
            "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
-           "minimum_width", "minimum_bounding_circle",
+           "minimum_width", "minimum_bounding_circle", "Overlap", "overlap", "iou", "dice", "hausdorff_distance",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
@@ -451,6 +451,45 @@ def minimum_bounding_circle(geometry: GeometryLike, units: Optional[Units] = Non
     g, out = _geom(geometry), (ctypes.c_double * 3)()
     _check(lib.wsiannotations_minimum_bounding_circle(g._h, _units(units), out))
     return (out[0], out[1]), out[2]
+
+
+# ---- agreement: two annotators, or a model and ground truth ----
+
+
+class Overlap(NamedTuple):
+    """How much two areas overlap (each merged first), in pixels² or µm²."""
+
+    intersection: float
+    union: float
+    area_a: float
+    area_b: float
+    iou: float   # intersection over union (Jaccard); NaN when both are empty
+    dice: float  # 2 |a ∩ b| / (|a| + |b|); NaN when both are empty
+
+
+def overlap(a: GeometryLike, b: GeometryLike, units: Optional[Units] = None) -> Overlap:
+    ga, gb, out = _geom(a), _geom(b), (ctypes.c_double * 6)()
+    _check(lib.wsiannotations_overlap(ga._h, gb._h, _units(units), out))
+    return Overlap(*out)
+
+
+def iou(a: GeometryLike, b: GeometryLike) -> float:
+    """Intersection over union (Jaccard index) of two areas."""
+    return overlap(a, b).iou
+
+
+def dice(a: GeometryLike, b: GeometryLike) -> float:
+    """Dice coefficient (F1) of two areas."""
+    return overlap(a, b).dice
+
+
+def hausdorff_distance(a: GeometryLike, b: GeometryLike, densify: float = 0,
+                       units: Optional[Units] = None) -> float:
+    """As shapely: the farthest any vertex of one lies from the other's edges, both ways.
+    densify in (0, 1] splits each segment into 1 / densify parts first."""
+    ga, gb, out = _geom(a), _geom(b), ctypes.c_double()
+    _check(lib.wsiannotations_hausdorff_distance(ga._h, gb._h, densify, _units(units), ctypes.byref(out)))
+    return out.value
 
 
 def union(geometries: Iterable[Any]) -> Geometry:

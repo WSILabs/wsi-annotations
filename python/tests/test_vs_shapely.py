@@ -144,3 +144,19 @@ def test_size_matches_shapely(seed):
         length, width = wa.rectangle_sides(g)
         assert length * width == pytest.approx(shapely.minimum_rotated_rectangle(a).area, abs=1e-9)
         assert wa.minimum_bounding_circle(g)[1] == pytest.approx(shapely.minimum_bounding_radius(a), abs=1e-9)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_agreement_matches_shapely(seed):
+    for a, b in cases(150, 1300 + seed):
+        ga, gb = geojson(a), geojson(b)
+        assert wa.hausdorff_distance(ga, gb) == pytest.approx(shapely.hausdorff_distance(a, b), abs=1e-9)
+        assert wa.hausdorff_distance(ga, gb, 0.25) == pytest.approx(shapely.hausdorff_distance(a, b, densify=0.25), abs=1e-9)
+        if a.geom_type in ("Polygon", "MultiPolygon") and b.geom_type in ("Polygon", "MultiPolygon"):
+            # Where slanted edges cross, the intersection points land on the 1/256 px grid:
+            # the areas may differ by up to the outlines' length times a grid unit.
+            grid = (a.length + b.length) / 256
+            o = wa.overlap(ga, gb)
+            inter, union = a.intersection(b).area, a.union(b).area
+            assert o.intersection == pytest.approx(inter, abs=grid)
+            assert o.iou == pytest.approx(inter / union, abs=2 * grid / union)

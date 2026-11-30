@@ -85,7 +85,7 @@ function run(op, input, params) {
 const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify',
   'split', 'predicates', 'distance', 'select', 'bounds', 'clip-by-rect', 'centroid', 'point-on-surface',
   'maximum-inscribed-circle', 'convex-hull', 'feret-diameter', 'minimum-width', 'minimum-rotated-rectangle',
-  'minimum-bounding-circle']);
+  'minimum-bounding-circle', 'overlap', 'hausdorff-distance']);
 const fixtures = join(root, 'corpus', 'geometry');
 for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {
@@ -123,6 +123,14 @@ for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
         return assert.ok(near(r.length * r.width, want.area), 'area');
       }
       if (fx.operation === 'minimum-bounding-circle') return assert.ok(near(geo.minimumBoundingCircle(g, fx.params).radius, want.radius), 'radius');
+      if (fx.operation === 'overlap') {
+        const o = geo.overlap(fx.input[0], fx.input[1], fx.params);
+        for (const k of ['iou', 'dice', 'intersection']) if (k in want) assert.ok(near(o[k], want[k]), k);
+        return;
+      }
+      if (fx.operation === 'hausdorff-distance') {
+        return assert.ok(near(geo.hausdorffDistance(fx.input[0], fx.input[1], fx.params), want.distance), 'distance');
+      }
       if (fx.operation === 'maximum-inscribed-circle') {
         assert.ok(near(geo.maximumInscribedCircle(fx.input[0]).radius, want.radius), 'radius');
         return;

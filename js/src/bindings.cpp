@@ -377,9 +377,29 @@ val minimumBoundingCircle(const val& s, const val& options) {
     });
 }
 
+val overlap(const val& a, const val& b, const val& options) {
+    return guarded("overlap", [&] {
+        const g::Overlap o = g::overlap(toMultiPolygon(a), toMultiPolygon(b), units(options));
+        val out = val::object();
+        out.set("intersection", o.intersection);
+        out.set("union", o.unionArea);
+        out.set("areaA", o.areaA);
+        out.set("areaB", o.areaB);
+        out.set("iou", o.iou);
+        out.set("dice", o.dice);
+        return out;
+    });
+}
+
+double hausdorffDistance(const val& a, const val& b, double densify, const val& options) {
+    return guarded("hausdorffDistance", [&] { return g::hausdorffDistance(toShape(a), toShape(b), densify, units(options)); });
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
+    emscripten::function("overlap", &overlap);
+    emscripten::function("hausdorffDistance", &hausdorffDistance);
     emscripten::function("convexHull", &convexHull);
     emscripten::function("feretDiameter", &feretDiameter);
     emscripten::function("minimumRotatedRectangle", &minimumRotatedRectangle);
