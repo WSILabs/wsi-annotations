@@ -228,13 +228,17 @@ Steps:
       more as needed:
       - predicates: `intersects`, `contains`, `within` between polygons, lines and points
         (the prior art classified split pieces by which one an arrow touches);
-      - measures: distance from a point to a geometry; linear referencing along a line
-        (`project`, `interpolate`), which snapped line ends onto a boundary;
-      - split along a line: what `createRegionsFromLine.py` did with `polygonize` (buffer a
-        drawn line with flat ends, split the band along it, classify each side by an
-        arrow). That workflow becomes a corpus fixture.
+      - measures: distance from a point to a geometry;
+      - split along a line, including a line that ends exactly on the boundary.
+      No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
+      front, split along the drawn front, each side classified by an arrow) was one study's
+      workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side
+      is which is the caller's logic, with a predicate. The corpus has the band split as a
+      fixture (`split/band-along-its-line`).
       `polygonize` itself isn't needed: the prior art used it to repair self-intersecting
-      outlines (make valid, a Clipper2 union) and to split (above).
+      outlines (make valid, a Clipper2 union) and to split (above). Linear referencing
+      (`project`, `interpolate`) only snapped that workflow's line ends onto the band, which
+      split now handles, so it waits until something needs it.
 - [ ] Go bindings, when a Go service needs them.
 - [ ] Passes the whole corpus in CI on every platform and target.
 

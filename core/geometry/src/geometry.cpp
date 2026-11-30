@@ -210,7 +210,10 @@ MultiPolygon splitByLines(const MultiPolygon& a, const std::vector<Line>& lines)
     std::vector<MultiPolygon> cuts;
     BufferOptions cut;
     cut.join = Join::Square;
-    cut.end = End::Flat;
+    // Square ends reach a hair past the line's ends, so a line drawn exactly to a boundary
+    // (a band split along the line it was buffered from) still cuts through it; with flat
+    // ends rounding can leave a hairline bridge.
+    cut.end = End::Square;
     for (const Line& l : lines) cuts.push_back(buffer(l, kCutWidth / 2, cut));
     return difference(a, unite(cuts));
 }

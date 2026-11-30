@@ -185,7 +185,8 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_simplify(
     wsiannotations_geometry** out);
 
 /* Cuts areas along lines (each a LineString or MultiLineString), as openscope-qt does: the
- * lines are buffered by a hair (0.05 px, flat ends) and subtracted. */
+ * lines are buffered by a hair (0.05 px) and subtracted. The cut reaches a hair past the
+ * lines' ends, so a line drawn exactly to a boundary still cuts through it. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_split(
     const wsiannotations_geometry* areas, const wsiannotations_geometry* const* lines, size_t count,
     wsiannotations_geometry** out);

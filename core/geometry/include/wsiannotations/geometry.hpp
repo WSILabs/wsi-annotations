@@ -91,9 +91,10 @@ Line simplify(const Line& line, double tolerance, const Units& units = {});
 
 // ---- split ----
 
-// Cuts the polygons along the lines: each line is buffered by a hair (kCutWidth px,
-// flat ends) and subtracted, as openscope-qt does. Lines that don't cross an area leave
-// it whole.
+// Cuts the polygons along the lines: each line is buffered by a hair (kCutWidth px) and
+// subtracted, as openscope-qt does, but with square ends, so the cut reaches a hair past
+// the line's ends and a line drawn exactly to a boundary still cuts (a band split along
+// the line it was buffered from). Lines that don't cross an area leave it whole.
 inline constexpr double kCutWidth = 0.05;
 MultiPolygon splitByLines(const MultiPolygon& a, const std::vector<Line>& lines);
 
