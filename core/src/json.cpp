@@ -1,5 +1,6 @@
 #include "wsiannotations/json.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -353,6 +354,66 @@ Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now)
     }
     }
     return Verdict::Invalid;
+}
+
+// ---- shape hints (model.md, "Shape hints") ------------------------------------------------
+
+// openscope-qt draws circles and ellipses as 128 segments with the true shape's area, so
+// the ring's points lie this factor outside the radius.
+constexpr int kEllipseSegments = 128;
+double ellipseScale() {
+    constexpr double pi = 3.14159265358979323846;
+    const double n = kEllipseSegments;
+    return std::sqrt(2 * pi / (n * std::sin(2 * pi / n)));
+}
+
+struct Box {
+    double x0, y0, x1, y1;
+    double cx() const { return (x0 + x1) / 2; }
+    double cy() const { return (y0 + y1) / 2; }
+    double side() const { return std::max(x1 - x0, y1 - y0); }
+};
+
+// The single closed ring a hint needs, or null.
+const std::vector<geometry::Point>* hintRing(const Geometry& g, Box* box) {
+    if (g.type != GeometryType::Polygon || g.parts.size() != 1 || g.parts[0].size() != 1) return nullptr;
+    const auto& ring = g.parts[0][0];
+    if (ring.size() < 4 || !(ring.front() == ring.back())) return nullptr;
+    *box = {ring[0].x, ring[0].y, ring[0].x, ring[0].y};
+    for (const auto& p : ring) {
+        box->x0 = std::min(box->x0, p.x);
+        box->y0 = std::min(box->y0, p.y);
+        box->x1 = std::max(box->x1, p.x);
+        box->y1 = std::max(box->y1, p.y);
+    }
+    return box->side() > 0 ? &ring : nullptr;
+}
+
+// radius holds: n = 129 (or 33, older circles), every position the same distance from the
+// bounding box's center. Returns that distance (the circumradius), or 0.
+double roundRing(const Geometry& g, size_t* n) {
+    Box b;
+    const auto* ring = hintRing(g, &b);
+    if (!ring || (ring->size() != 129 && ring->size() != 33)) return 0;
+    const double tol = 1e-6 * b.side();
+    const double r = std::hypot((*ring)[0].x - b.cx(), (*ring)[0].y - b.cy());
+    for (const auto& p : *ring)
+        if (std::abs(std::hypot(p.x - b.cx(), p.y - b.cy()) - r) > tol) return 0;
+    *n = ring->size();
+    return r;
+}
+
+// shape "ellipse" holds: n = 129, and positions 0 and 32 are the east and south points of
+// the bounding box (still axis-aligned).
+bool ellipseRing(const Geometry& g) {
+    Box b;
+    const auto* ring = hintRing(g, &b);
+    if (!ring || ring->size() != 129) return false;
+    const double tol = 1e-6 * b.side();
+    const auto& e = (*ring)[0];
+    const auto& s = (*ring)[32];
+    return std::abs(e.x - b.x1) <= tol && std::abs(e.y - b.cy()) <= tol && std::abs(s.y - b.y1) <= tol &&
+           std::abs(s.x - b.cx()) <= tol;
 }
 
 // ---- geometry ----------------------------------------------------------------------------
@@ -788,7 +849,7 @@ private:
             ids_.use(want);
         }
         yyjson_val* props = yyjson_obj_get(f, "properties");
-        if (yyjson_is_obj(props)) feat.properties = readProperties(props, path + "/properties");
+        if (yyjson_is_obj(props)) feat.properties = readProperties(props, feat.geometry, path + "/properties");
         else if (props && !yyjson_is_null(props)) warn("bad-properties", "properties isn't an object; dropped", path + "/properties");
         feat.extra = extras(f, {"type", "id", "geometry", "properties"});
         layer->features.push_back(std::move(feat));
@@ -804,7 +865,7 @@ private:
     // model.md, "Values out of range": unknown properties are kept as they are; a defined
     // property whose value doesn't fit its type or range is repaired where it can be and
     // dropped where it can't, and either way reported. Colors always become [r, g, b].
-    std::string readProperties(yyjson_val* props, const std::string& path) {
+    std::string readProperties(yyjson_val* props, const Geometry& geom, const std::string& path) {
         std::vector<Change> changes;
         auto repaired = [&](bool inCls, const char* key, yyjson_val* was, std::string now) {
             warn("property-repaired", std::string(key) + " " + toText(was) + " repaired to " + now,
@@ -820,7 +881,30 @@ private:
             changes.push_back({inCls, key, std::nullopt});
         };
 
+        // shape "circle" isn't a hint the model has: a circle is the radius hint. Repaired
+        // to radius when the ring is a model circle, to shape "ellipse" when it's a model
+        // ellipse; otherwise dropped (a reader would ignore it anyway).
+        yyjson_val* shape = yyjson_obj_get(props, "shape");
+        const bool circle = yyjson_is_str(shape) && equalsIgnoringCase(str(shape), "circle");
+        if (circle) {
+            size_t n = 0;
+            const double r = roundRing(geom, &n);
+            if (yyjson_obj_get(props, "radius")) {
+                dropped(false, "shape", shape, "the radius hint already says it's a circle");
+            } else if (r > 0 && n == 129) {
+                const std::string radius = jsonNumber(r / ellipseScale());
+                warn("property-repaired", "shape \"circle\" repaired to radius " + radius, path + "/shape");
+                changes.push_back({false, "shape", std::nullopt});
+                changes.push_back({false, "radius", radius});
+            } else if (ellipseRing(geom)) {
+                repaired(false, "shape", shape, "\"ellipse\"");
+            } else {
+                dropped(false, "shape", shape, "not square or ellipse, and the ring isn't a model circle");
+            }
+        }
+
         for (const PropertyRule& rule : kPropertyRules) {
+            if (circle && std::strcmp(rule.key, "shape") == 0) continue;
             yyjson_val* v = yyjson_obj_get(props, rule.key);
             if (!v) continue;
             std::string now;
@@ -870,7 +954,7 @@ private:
                 continue;
             }
             DocPtr value = parse(*c.json);
-            yyjson_mut_obj_replace(owner, yyjson_mut_str(m.get(), c.key),
+            yyjson_mut_obj_put(owner, yyjson_mut_str(m.get(), c.key),
                                    yyjson_val_mut_copy(m.get(), yyjson_doc_get_root(value.get())));
         }
         size_t len = 0;

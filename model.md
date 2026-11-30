@@ -161,7 +161,9 @@ either way the reader reports it. Repairs: a `created` time to UTC with millisec
 offset is converted, a missing zone is taken as UTC, extra fraction digits are cut), a
 number clamped to its range or read from a string, an enum value in the wrong case, a
 number or boolean `name`, `"true"`/`"false"` or 0/1 for `isLocked`, and a bare string
-`classification` as its name. So what writers write is always a valid document. Unknown
+`classification` as its name, and `shape: "circle"` as the hint the ring fits: `radius` when it's
+a circle by the rules below, `shape: "ellipse"` when it's an ellipse. So what writers write
+is always a valid document. Unknown
 properties are never changed.
 
 **Format properties.** A reader keeps whatever a vendor format has that the model doesn't

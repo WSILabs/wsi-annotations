@@ -1,4 +1,5 @@
 // The reader's leniency and the writer's form, rule by rule from model.md.
+#include <cmath>
 #include <string>
 
 #include "doctest.h"
@@ -141,6 +142,47 @@ TEST_CASE("defined properties out of type or range are repaired or dropped, and 
     check(R"({"color":[300,0,0]})", "{}", "property-dropped");
     // unknown properties are never touched
     check(R"({"created2":"whenever","shape_":"circle"})", R"({"created2":"whenever","shape_":"circle"})", nullptr);
+}
+
+namespace {
+
+// A ring as openscope-qt draws circles and ellipses: 128 segments, with the true shape's area.
+std::string ellipseGeometry(double cx, double cy, double rx, double ry) {
+    const double pi = 3.14159265358979323846;
+    const double k = std::sqrt(2 * pi / (128 * std::sin(2 * pi / 128)));
+    std::string s = R"({"type":"Polygon","coordinates":[[)";
+    for (int i = 0; i <= 128; ++i) {
+        const double t = 2 * pi * (i % 128) / 128;
+        if (i) s += ",";
+        s += "[" + std::to_string(cx + std::cos(t) * rx * k) + "," + std::to_string(cy + std::sin(t) * ry * k) + "]";
+    }
+    return s + "]]}";
+}
+
+}  // namespace
+
+TEST_CASE("shape \"circle\" becomes the radius hint, or an ellipse, when the ring fits") {
+    auto props = [](const std::string& geom, const std::string& p) {
+        auto r = read(doc(feature(R"("a")", p, geom)));
+        REQUIRE(r.issues.size() == 1);
+        return std::make_pair(onlyFeature(r).properties, r.issues[0].code);
+    };
+    auto [circle, code1] = props(ellipseGeometry(500, 500, 50, 50), R"({"shape":"circle"})");
+    CHECK(code1 == "property-repaired");
+    REQUIRE(circle.rfind(R"({"radius":)", 0) == 0);
+    CHECK(std::stod(circle.substr(10)) == doctest::Approx(50).epsilon(1e-6));
+
+    auto [ellipse, code2] = props(ellipseGeometry(500, 500, 80, 40), R"({"shape":"Circle"})");
+    CHECK(code2 == "property-repaired");
+    CHECK(ellipse == R"({"shape":"ellipse"})");
+
+    auto [notRound, code3] = props(square, R"({"shape":"circle"})");
+    CHECK(code3 == "property-dropped");
+    CHECK(notRound == "{}");
+
+    auto [both, code4] = props(ellipseGeometry(0, 0, 10, 10), R"({"shape":"circle","radius":10})");
+    CHECK(code4 == "property-dropped");
+    CHECK(both == R"({"radius":10})");
 }
 
 TEST_CASE("a class named by a feature but not listed is added to the end of the list") {
