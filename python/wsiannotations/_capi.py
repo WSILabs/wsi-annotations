@@ -46,6 +46,9 @@ _SIGNATURES = {
     "wsiannotations_document_read_json": (
         ctypes.c_int, [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int, c_void_pp]),
     "wsiannotations_document_write_json": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_int, c_void_pp, c_size_p]),
+    "wsiannotations_document_read": (
+        ctypes.c_int,
+        [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_char_pp]),
     "wsiannotations_document_free": (None, [ctypes.c_void_p]),
     "wsiannotations_document_issue_count": (ctypes.c_size_t, [ctypes.c_void_p]),
     "wsiannotations_document_issue": (
@@ -108,6 +111,11 @@ _SIGNATURES = {
         [c_double_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_size_p,
          c_size_p]),
 }
+
+
+class slide_t(ctypes.Structure):
+    _fields_ = [("width", ctypes.c_double), ("height", ctypes.c_double), ("mpp_x", ctypes.c_double),
+                ("mpp_y", ctypes.c_double), ("offset_x_nm", ctypes.c_double), ("offset_y_nm", ctypes.c_double)]
 
 
 class units_t(ctypes.Structure):

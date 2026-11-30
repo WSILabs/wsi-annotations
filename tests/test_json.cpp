@@ -3,6 +3,7 @@
 #include <string>
 
 #include "doctest.h"
+#include "wsiannotations/formats.hpp"
 #include "wsiannotations/json.hpp"
 
 using namespace wsiannotations;
@@ -272,4 +273,13 @@ TEST_CASE("geometry text round trip, every type") {
              R"({"type":"MultiPolygon","coordinates":[[[[0,0],[1,0],[1,1],[0,0]]],[[[5,5],[6,5],[6,6],[5,5]]]]})",
          })
         CHECK(writeGeometry(readGeometry(g)) == g);
+}
+
+TEST_CASE("Aperio: a LineColor out of range is reported, not undefined (found by fuzzing)") {
+    const std::string xml = R"(<Annotations><Annotation Id="1" LineColor="677777777777777777777777777777777777777777777777777"><Regions/></Annotation></Annotations>)";
+    const ReadResult r = readAperio(xml);
+    REQUIRE(r.document.layers.size() == 1);
+    CHECK(r.document.layers[0].color == Rgb{255, 0, 0});
+    CHECK(r.issues.size() == 1);
+    CHECK(r.issues[0].code == "bad-color");
 }

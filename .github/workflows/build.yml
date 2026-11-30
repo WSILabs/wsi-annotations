@@ -59,6 +59,27 @@ jobs:
       - name: Tests and the corpus
         run: ctest --test-dir build --output-on-failure
 
+  fuzz:
+    name: Fuzz the readers (libFuzzer, ASan, UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++             -DWSIANNOTATIONS_FUZZ=ON -DWSIANNOTATIONS_SANITIZE=ON -DWSIANNOTATIONS_TESTS=OFF
+          cmake --build build-fuzz --target fuzz_read --parallel
+      - name: Fuzz for two minutes, seeded with the corpus
+        run: |
+          mkdir -p fuzz-corpus
+          cp corpus/formats/*/*.xml corpus/formats/*/*.ndpa corpus/formats/*/*.expected.json schema/tests/*/*.json fuzz-corpus/
+          if [ -d fuzz/regressions ]; then cp fuzz/regressions/* fuzz-corpus/; fi
+          build-fuzz/fuzz/fuzz_read fuzz-corpus -max_total_time=120 -timeout=10 -rss_limit_mb=2048
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crash
+          path: crash-*
+
   browser:
     name: Browser build (Emscripten, tested in Node)
     runs-on: ubuntu-latest

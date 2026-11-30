@@ -35,6 +35,59 @@ INVALID = _cases("schema/tests/invalid/*.json")
 FIXTURES = _cases("corpus/geometry/*/*.json")
 
 
+SLIDES = {
+    Path(s["name"]).stem: wa.Slide(*[s.get("geometry", {}).get(k) for k in ("width", "height", "mppX", "mppY", "offsetXnm",
+                                                                   "offsetYnm")])
+    for s in json.loads((ROOT / "corpus" / "slides.json").read_text(encoding="utf-8"))["slides"]}
+
+
+def _format_samples():
+    """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
+    out = []
+    for ext in (".xml", ".ndpa"):
+        for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
+            for stem in SLIDES:
+                case = p.name[len(stem) + 1:-len(ext)] if p.name.startswith(stem + ".") else ""
+                if case and "." not in case and case not in ("svs", "ndpi", "bif"):
+                    if (p.parent / f"{stem}.{case}.expected.json").exists():
+                        out.append((p, stem, case))
+    return out
+
+
+def _same(a, b, tol, path=""):
+    """corpus/README.md's comparison: key order ignored, numbers within tol."""
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        assert abs(a - b) <= tol, f"{path}: {a} != {b}"
+    elif isinstance(a, dict):
+        assert isinstance(b, dict) and set(a) == set(b), f"{path}: keys {sorted(set(a) ^ set(b))}"
+        for k in a:
+            _same(a[k], b[k], tol, f"{path}/{k}")
+    elif isinstance(a, list):
+        assert isinstance(b, list) and len(a) == len(b), f"{path}: lengths differ"
+        for i, (x, y) in enumerate(zip(a, b)):
+            _same(x, y, tol, f"{path}/{i}")
+    else:
+        assert a == b, f"{path}: {a!r} != {b!r}"
+
+
+@pytest.mark.parametrize("sample", _format_samples(), ids=lambda s: s[0].relative_to(ROOT).as_posix())
+def test_format_sample_reads_as_expected(sample):
+    path, stem, case = sample
+    doc = wa.Document.read(path, slide=SLIDES[stem])
+    assert doc.format == path.parent.name
+    ours = json.loads(doc.to_json())
+    expected = json.loads((path.parent / f"{stem}.{case}.expected.json").read_text(encoding="utf-8"))
+    ours.pop("wsiAnnotations"), expected.pop("wsiAnnotations")  # the writer is ours
+    _same(expected, ours, 1e-3 if doc.format == "ndpa" else 1e-6)
+
+
+def test_ndpa_needs_the_slide():
+    path = next(p for p, _, _ in _format_samples() if p.suffix == ".ndpa")
+    with pytest.raises(wa.WsiAnnotationsError) as e:
+        wa.Document.read(path)
+    assert e.value.kind == "needs slide geometry"
+
+
 @pytest.fixture(scope="module")
 def validate():
     pytest.importorskip("jsonschema")

@@ -18,6 +18,13 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 option(WSIANNOTATIONS_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(WSIANNOTATIONS_SHARED "Build libwsiannotations as a shared library" ON)
 option(WSIANNOTATIONS_SANITIZE "Build with ASan and UBSan (GCC and Clang)" OFF)
+option(WSIANNOTATIONS_FUZZ "Build the readers' fuzz target (clang)" OFF)
+
+# Fuzz builds instrument every target for coverage, so libFuzzer sees which branches of the
+# readers each input reaches (the fuzz target itself links the fuzzer: fuzz/CMakeLists.txt).
+if(WSIANNOTATIONS_FUZZ)
+  add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
 
 if(WSIANNOTATIONS_SANITIZE AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
@@ -72,11 +79,14 @@ endif()
 add_library(yyjson STATIC third_party/yyjson/yyjson.c)
 target_include_directories(yyjson SYSTEM PUBLIC third_party/yyjson)
 
+add_library(pugixml STATIC third_party/pugixml/pugixml.cpp)
+target_include_directories(pugixml SYSTEM PUBLIC third_party/pugixml)
+
 # ---- core ----
-add_library(wsiannotations_core STATIC core/src/json.cpp)
+add_library(wsiannotations_core STATIC core/src/json.cpp core/src/formats.cpp)
 wsiannotations_warnings(wsiannotations_core)
 target_include_directories(wsiannotations_core PUBLIC core/include)
-target_link_libraries(wsiannotations_core PUBLIC wsiannotations_geometry PRIVATE yyjson)
+target_link_libraries(wsiannotations_core PUBLIC wsiannotations_geometry PRIVATE yyjson pugixml)
 target_compile_definitions(wsiannotations_core PRIVATE WSIANNOTATIONS_VERSION="${PROJECT_VERSION}")
 
 # ---- C API: libwsiannotations ----
@@ -109,4 +119,8 @@ endif()
 if(WSIANNOTATIONS_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(WSIANNOTATIONS_FUZZ)
+  add_subdirectory(fuzz)
 endif()

@@ -16,12 +16,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "wsiannotations/formats.hpp"
 #include "wsiannotations/geometry.hpp"
 #include "wsiannotations/json.hpp"
 #include "yyjson.h"
@@ -32,6 +34,7 @@ using namespace wsiannotations;
 namespace {
 
 int failures = 0;
+double coordinateTolerance = 1e-6;  // corpus/README.md: 1e-3 px for formats in physical units (NDPA)
 
 void report(const char* verdict, const std::string& name, const std::string& what, const std::string& why = "") {
     std::printf("%s %s %s%s%s\n", verdict, name.c_str(), what.c_str(), why.empty() ? "" : ": ", why.c_str());
@@ -112,7 +115,7 @@ bool equalObjects(yyjson_val* a, yyjson_val* b, const std::string& path, std::st
 
 bool equalValues(yyjson_val* a, yyjson_val* b, const std::string& path, std::string* why) {
     if (yyjson_is_num(a) && yyjson_is_num(b)) {
-        if (std::abs(yyjson_get_num(a) - yyjson_get_num(b)) <= 1e-6) return true;
+        if (std::abs(yyjson_get_num(a) - yyjson_get_num(b)) <= coordinateTolerance) return true;
         *why = "number differs at " + path;
         return false;
     }
@@ -477,6 +480,62 @@ void fixture(const fs::path& file, const fs::path& root) {
     }
 }
 
+// corpus/slides.json: each slide's geometry (the model's slide block), by the slide's name
+// without its extension.
+std::map<std::string, Slide> slideGeometry(const fs::path& root) {
+    std::map<std::string, Slide> out;
+    Doc d(slurp(root / "corpus/slides.json"));
+    size_t i, n;
+    yyjson_val* s;
+    yyjson_arr_foreach(yyjson_obj_get(d.root(), "slides"), i, n, s) {
+        const std::string name = sv(yyjson_obj_get(s, "name"));
+        yyjson_val* g = yyjson_obj_get(s, "geometry");
+        Slide sl;
+        auto get = [&](const char* k, std::optional<double>* v) {
+            if (yyjson_val* x = yyjson_obj_get(g, k); yyjson_is_num(x)) *v = yyjson_get_num(x);
+        };
+        get("width", &sl.width);
+        get("height", &sl.height);
+        get("mppX", &sl.mppX);
+        get("mppY", &sl.mppY);
+        get("offsetXnm", &sl.offsetXnm);
+        get("offsetYnm", &sl.offsetYnm);
+        out[name.substr(0, name.rfind('.'))] = sl;
+    }
+    return out;
+}
+
+// A vendor sample, formats/<format>/<slide>.<case>.<ext>, must read as its expected.json.
+// Viewers' working sidecars (<slide>.xml, <slide>.ndpi.ndpa) aren't samples.
+void formatSample(const fs::path& file, const fs::path& root, const std::map<std::string, Slide>& slides) {
+    const std::string fname = file.filename().string(), ext = file.extension().string();
+    for (const auto& [stem, slide] : slides) {
+        if (fname.rfind(stem + ".", 0) != 0) continue;
+        if (fname.size() <= stem.size() + 1 + ext.size()) return;  // <slide><ext>: a working sidecar
+        const std::string kase = fname.substr(stem.size() + 1, fname.size() - stem.size() - 1 - ext.size());
+        if (kase.empty() || kase.find('.') != std::string::npos || kase == "svs" || kase == "ndpi" || kase == "bif") return;
+        const std::string name = rel(file, root);
+        const fs::path expected = file.parent_path() / (stem + "." + kase + ".expected.json");
+        if (!fs::exists(expected)) return report("SKIP", name, "read", "no expected.json");
+        try {
+            ReadOptions o;
+            o.slide = slide;
+            o.name = fname;
+            const std::string out = writeJson(readAnnotations(slurp(file), o).document);
+            Doc a(slurp(expected)), b(out);
+            std::string why;
+            coordinateTolerance = file.parent_path().filename() == "ndpa" ? 1e-3 : 1e-6;
+            const bool same = equalValues(a.root(), b.root(), "", &why);
+            coordinateTolerance = 1e-6;
+            if (!same) return report("FAIL", name, "read", why);
+            report("PASS", name, "read");
+        } catch (const std::exception& e) {
+            report("FAIL", name, "read", e.what());
+        }
+        return;
+    }
+}
+
 std::vector<fs::path> files(const fs::path& dir, const std::string& suffix) {
     std::vector<fs::path> out;
     if (!fs::exists(dir)) return out;
@@ -497,6 +556,9 @@ int main(int argc, char** argv) {
     for (const auto& p : files(root / "corpus/canonical", ".json")) canonical(p, root);
     for (const auto& p : files(root / "corpus/formats", ".expected.json")) canonical(p, root);
     for (const auto& p : files(root / "schema/tests/invalid", ".json")) invalid(p, root);
+    const auto slides = slideGeometry(root);
+    for (const char* ext : {".xml", ".ndpa"})
+        for (const auto& p : files(root / "corpus/formats", ext)) formatSample(p, root, slides);
     for (const auto& p : files(root / "corpus/geometry", ".json")) fixture(p, root);
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;

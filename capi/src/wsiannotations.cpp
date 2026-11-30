@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "wsiannotations/formats.hpp"
 #include "wsiannotations/geometry.hpp"
 #include "wsiannotations/json.hpp"
 
@@ -40,7 +41,8 @@ wsiannotations_status guarded(F&& f) {
         return f();
     } catch (const ReadError& e) {
         return fail(e.code() == "unsupported-version" ? WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION
-                                                     : WSIANNOTATIONS_ERROR_PARSE,
+                    : e.code() == "needs-slide"       ? WSIANNOTATIONS_ERROR_NEEDS_SLIDE
+                                                      : WSIANNOTATIONS_ERROR_PARSE,
                     e.what());
     } catch (const std::invalid_argument& e) {
         return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, e.what());
@@ -123,6 +125,36 @@ wsiannotations_status wsiannotations_document_read_json(const char* data, size_t
         if (name) o.name = name;
         o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
         ReadResult r = readJson(std::string_view(data ? data : "", size), o);
+        *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_document_read(const char* data, size_t size, const char* name,
+                                                   const wsiannotations_slide* slide, int flags,
+                                                   wsiannotations_document** out, const char** format) {
+    if (!out || (!data && size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        ReadOptions o;
+        if (name) o.name = name;
+        o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
+        if (slide) {
+            Slide s;
+            auto set = [](double v, std::optional<double>* f) {
+                if (!std::isnan(v)) *f = v;
+            };
+            set(slide->width, &s.width);
+            set(slide->height, &s.height);
+            set(slide->mpp_x, &s.mppX);
+            set(slide->mpp_y, &s.mppY);
+            set(slide->offset_x_nm, &s.offsetXnm);
+            set(slide->offset_y_nm, &s.offsetYnm);
+            o.slide = s;
+        }
+        const std::string_view text(data ? data : "", size);
+        if (format) *format = formatName(detectFormat(text));
+        ReadResult r = readAnnotations(text, o);
         *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
         return WSIANNOTATIONS_OK;
     });
