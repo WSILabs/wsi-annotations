@@ -15,6 +15,8 @@ history came with it.
   Go-or-Rust spike, library v1, vendor formats, adoption).
 - [model.md](model.md): the canonical model. Features with GeoJSON geometry in level-0
   pixels, an open property bag, layers and a class list.
+- [schema/](schema/README.md): the model as a JSON Schema, and `validate.py`, which checks
+  documents against it and against the rules a schema can't express.
 - [formats.md](formats.md): what each format can and can't represent, how it reads into
   the model, and what writers drop.
 - [corpus/](corpus/README.md): the conformance corpus. Samples made in each vendor's

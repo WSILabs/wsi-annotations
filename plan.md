@@ -43,7 +43,8 @@ Expected in the next few months:
 
 - [x] First draft from what openscope-qt reads and writes today.
 - [x] Settle the open questions in model.md (draft 1, 2026-11-29).
-- [ ] A JSON Schema for the document (`schema/`), checked against the corpus.
+- [x] A JSON Schema for the document ([schema/](schema/README.md)), checked against the corpus
+      by `schema/validate.py`, with the rules the schema can't express (2026-11-29).
 - [ ] Per-format gap tables: [formats.md](formats.md).
 - [ ] Tag v1 of the spec.
 

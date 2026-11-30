@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/WSILabs/wsi-annotations/master/schema/wsi-annotations-1.0.schema.json",
+  "title": "wsi-annotations document, spec 1.0",
+  "description": "A canonical annotation document as writers write it (model.md). Readers accept more (open rings, numeric ids, other color forms, files without the wsiAnnotations block); this schema is for what comes out. Rules JSON Schema can't express (unique ids, closed rings, unique class names, shape hints that fit) are checked by schema/validate.py.",
+  "type": "object",
+  "required": ["wsiAnnotations", "layers"],
+  "properties": {
+    "wsiAnnotations": { "$ref": "#/$defs/versionBlock" },
+    "slide": { "$ref": "#/$defs/slide" },
+    "classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/class" }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layer" }
+    }
+  },
+
+  "$defs": {
+    "versionBlock": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "version": { "const": "1.0" },
+        "writer": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "slide": {
+      "description": "The slide's geometry. Writers fill in what they know and leave out what they don't.",
+      "type": "object",
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "mppX": { "type": "number", "exclusiveMinimum": 0 },
+        "mppY": { "type": "number", "exclusiveMinimum": 0 },
+        "offsetXnm": { "type": "number" },
+        "offsetYnm": { "type": "number" }
+      }
+    },
+
+    "hexColor": {
+      "description": "Layer and class colors: wsi-viewer's form.",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "rgbColor": {
+      "description": "Feature colors: QuPath's form.",
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+
+    "class": {
+      "type": "object",
+      "required": ["name", "color"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "color": { "$ref": "#/$defs/hexColor" },
+        "visible": { "type": "boolean" }
+      }
+    },
+
+    "layer": {
+      "type": "object",
+      "required": ["id", "features"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "color": { "$ref": "#/$defs/hexColor" },
+        "fillOpacity": { "$ref": "#/$defs/unit" },
+        "strokeWidth": { "type": "number", "minimum": 0 },
+        "opacity": { "$ref": "#/$defs/unit" },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "type": { "type": "string" },
+        "features": { "$ref": "#/$defs/featureCollection" }
+      }
+    },
+
+    "featureCollection": {
+      "type": "object",
+      "required": ["type", "features"],
+      "properties": {
+        "type": { "const": "FeatureCollection" },
+        "features": { "type": "array", "items": { "$ref": "#/$defs/feature" } }
+      }
+    },
+
+    "feature": {
+      "type": "object",
+      "required": ["type", "id", "geometry", "properties"],
+      "properties": {
+        "type": { "const": "Feature" },
+        "id": { "type": "string", "minLength": 1 },
+        "geometry": { "$ref": "#/$defs/geometry" },
+        "properties": { "$ref": "#/$defs/properties" }
+      }
+    },
+
+    "position": {
+      "description": "Level-0 pixels, x right, y down. 2D only.",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "lineCoordinates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/position" },
+      "minItems": 2
+    },
+    "ring": {
+      "description": "Closed: at least 3 positions plus the first repeated (closure itself is checked by schema/validate.py).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/position" },
+      "minItems": 4
+    },
+    "polygonCoordinates": {
+      "description": "The outer boundary, then any holes.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/ring" },
+      "minItems": 1
+    },
+
+    "geometry": {
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "oneOf": [
+        {
+          "properties": { "type": { "const": "Point" }, "coordinates": { "$ref": "#/$defs/position" } }
+        },
+        {
+          "properties": { "type": { "const": "LineString" }, "coordinates": { "$ref": "#/$defs/lineCoordinates" } }
+        },
+        {
+          "properties": { "type": { "const": "Polygon" }, "coordinates": { "$ref": "#/$defs/polygonCoordinates" } }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiPoint" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/position" }, "minItems": 1 }
+          }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiLineString" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/lineCoordinates" }, "minItems": 1 }
+          }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiPolygon" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/polygonCoordinates" }, "minItems": 1 }
+          }
+        }
+      ]
+    },
+
+    "properties": {
+      "description": "An open bag: unknown properties are allowed and kept. These have a defined meaning.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "classification": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "color": { "$ref": "#/$defs/rgbColor" }
+          }
+        },
+        "color": { "$ref": "#/$defs/rgbColor" },
+        "fillOpacity": { "$ref": "#/$defs/unit" },
+        "strokeWidth": { "type": "number", "minimum": 0 },
+        "isLocked": { "type": "boolean" },
+        "objectType": { "enum": ["annotation", "detection"] },
+        "created": {
+          "description": "ISO 8601, UTC, milliseconds.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "type": { "enum": ["arrow", "measure"] },
+        "arrowSize": { "type": "number", "minimum": 4, "maximum": 30 },
+        "markerShape": { "enum": ["circle", "square", "diamond", "cross"] },
+        "markerSize": { "type": "number", "minimum": 4, "maximum": 24 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "shape": { "enum": ["square", "ellipse"] }
+      }
+    }
+  }
+}
