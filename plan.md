@@ -22,8 +22,8 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
-| Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiann` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
-| Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. A C build, if there is one, is released as `libwsiann`, the way opentile-go releases libopentile. |
+| Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
+| Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
 
 ## Consumers
 
@@ -137,7 +137,7 @@ libjxl, libwebp, libavif, openjph) and lcms2 through cgo, builds on Windows with
 `x64-mingw-static` triplet and MinGW-w64, and keeps a `nocgo` build in which
 codec-dependent paths return an error. wsitools is cgo-only and ships static binaries
 through vcpkg. libjxl and openjph are C++, so static C++ in Go binaries on all three
-OSes is already routine. A Rust or C++ `libwsiann` is one more native dependency of the
+OSes is already routine. A Rust or C++ `libwsiannotations` is one more native dependency of the
 same kind, not a new burden:
 
 1. **cgo over the C API, statically linked: the default.** C++: a vcpkg port built with
@@ -154,34 +154,65 @@ same kind, not a new burden:
 
 This weakens the Go option's main argument: "one toolchain shared with opentile-go" is
 already Go plus cgo plus vcpkg, and a Rust or C++ library fits it about as well. It also
-adds a point against a Go core: if `libwsiann` were a Go `c-shared` library like
+adds a point against a Go core: if `libwsiannotations` were a Go `c-shared` library like
 `libopentile`, openscope-qt and Python processes using both bindings would load two Go
 runtimes into one process, which is known to be fragile (not tested here). A Rust or C++
 library sits beside `libopentile` without that problem.
 
 ### 4. Library v1
 
+Three targets from the first commit, not added later: the **C library** (`libwsiannotations`, a
+C API over the C++ core), the **Python package**, and the **browser build** of the geometry
+(WASM). Go bindings follow when a Go service needs them.
+
+```
+core/          C++17 core (CMake, vcpkg): model, canonical JSON, readers and writers
+core/geometry/ Clipper2 2.0.1 (vendored) and our operations: no I/O, threads or platform code
+capi/          wsiannotations.h (hand-written) and its extern "C" implementation: libwsiannotations
+python/        the wsiannotations package: ctypes over libwsiannotations, like opentile_go
+js/            Emscripten build of core/geometry with a small TypeScript wrapper (npm)
+go/            cgo bindings behind a build tag (later)
+```
+
+- **C library.** Opaque handles, error codes and messages, buffers owned by the library;
+  no C++ exceptions cross the boundary. Static and shared builds for Linux, macOS and
+  Windows (MSVC, and MinGW for cgo), released per platform; consumers pin releases.
+- **Python.** ctypes over `libwsiannotations`, the pattern `opentile_go` already uses: one wheel
+  per platform for every Python version, and Python is the C API's first full client, so
+  the C API can't fall behind. Geometry crosses as WKB or numpy arrays, which is what
+  shapely interop needs. (nanobind over the C++ is the fallback if ctypes turns out too
+  slow or awkward.)
+- **Browser.** Geometry only: no readers, so the browser never parses files, and the
+  bundle stays small. Coordinates cross as flat `Float64Array` rings in level-0 pixels.
+  Same Clipper2 code as the server and openscope-qt.
+- **One integer scale everywhere.** Clipper2 works on integers; the scale from level-0
+  pixels to Clipper64 units (openscope-qt uses 256 per pixel) is a library constant, the
+  same in every target, so the browser and the server give identical results.
+- **No feature lands in the core alone.** Each one comes with its C API, its Python
+  binding, its JS binding if it's geometry, and corpus tests, in the same change.
+
+Steps:
+
 - [x] Repo created (this one).
-- [ ] Laid out like WSILabs/opentile-go#120: C++ core (CMake, vcpkg, Clipper2 2.0.1
-      vendored), C API `libwsiann` with a hand-written header, Python bindings, Go bindings
-      through cgo behind a build tag, release binaries per platform. Consumers use pinned
-      releases.
-- [ ] Geometry (Clipper2 plus our operations) is a module of its own, separate from the
-      readers and writers, with no threads, file access or platform code, so it builds
-      with Emscripten for the browser. An Emscripten build of it in CI from the start,
-      so nothing breaks the browser build before Slidebox needs it.
+- [ ] **Skeleton:** the layout above with one format (canonical JSON, read and write) and
+      one operation (union) going through all three targets, and CI building and testing
+      each: Linux, macOS and Windows for the C library and Python wheels, Emscripten and
+      Node for the browser build. The corpus runner (step 2) runs in each target's CI.
 - [ ] Every reader fuzzed (libFuzzer) and the tests run under ASan/UBSan in CI, from the
       first reader on.
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
-      in and out of the C API and Go.
+      in and out of the C API.
 - [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
       freehand outlines), fill holes, remove small holes and pieces, split (including
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
       hull, area/perimeter/length, affine transforms. Later: raster masks to polygons and
       back (ML output, SAM). Several of these come from earlier studies
       ([prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)).
-- [ ] Passes the whole corpus in CI on every platform.
+      The ones interactive editing needs (booleans, buffer, split along a line, simplify)
+      come first, since the browser build exists from the start.
+- [ ] Go bindings, when a Go service needs them.
+- [ ] Passes the whole corpus in CI on every platform and target.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
 apps.
