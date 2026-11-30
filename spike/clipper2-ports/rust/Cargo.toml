@@ -1,0 +1,15 @@
+[package]
+name = "harness_rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+port_lars = { package = "clipper2-rust", version = "=1.3.0" }
+port_serdar = { package = "clipper2-rs", version = "=0.3.0" }
+wrap_cpp = { package = "clipper2", version = "=0.6.1" }
+i_overlay = { version = "=9.2.1" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"

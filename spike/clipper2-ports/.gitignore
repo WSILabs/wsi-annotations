@@ -1,0 +1,6 @@
+# Fetched Clipper2 source and tests, built harnesses, generated cases and results.
+data/
+bin/
+out/
+rust/target/
+__pycache__/
