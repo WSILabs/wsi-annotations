@@ -10,7 +10,7 @@ settled ([model.md](model.md)). The corpus has ImageScope and NDP.view samples w
 expected JSON and a reference reader ([corpus/](corpus/README.md)). The earlier attempts are
 summarized in [prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md).
 This repo was split out of wsi-knowledge on 2026-11-29, before the spike, so the schema,
-writers and spike land where the library will live. The spike hasn't run.
+writers and spike land where the library will live. The spike is under way (step 3).
 
 ## Decisions so far
 
@@ -22,7 +22,7 @@ writers and spike land where the library will live. The spike hasn't run.
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | The browser speaks canonical GeoJSON only. Import, export and occasional operations run server side through the library. A WASM build of the same core comes only if in-browser geometry editing ever needs it, never a separate JavaScript geometry library. |
-| Core language | Go or Rust, decided by the spike (step 3). |
+| Core language | Go, Rust or C++, decided after the spike (step 3). Not decided yet; the options are compared under step 3. |
 | Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. A C build, if there is one, is released as `libwsiann`, the way opentile-go releases libopentile. |
 
 ## Consumers
@@ -67,18 +67,93 @@ own implementation.
 pure-Go port of Clipper2, the engine openscope-qt uses. Go's other options buffer only
 through GEOS via cgo.
 
-- [ ] Correctness: Clipper2's own test cases and our geometry fixtures, compared with C++
-      Clipper2 on the same input. Union, difference, intersection, XOR; offset with round,
-      square and miter joins; simplify; input with holes, multipolygons and
-      self-intersections.
-- [ ] Speed: 10k+ vertex polygons and 100k-shape documents, against C++ Clipper2.
-- [ ] Maintenance: activity, open issues, test coverage, license.
-- [ ] Find out what epit3d/goclipper2 is (cgo bindings or a port).
+- [x] Correctness: Clipper2's own test cases and generated cases (random, openscope-style,
+      large coordinates), compared with C++ Clipper2 2.0.1 on the same input. Booleans,
+      offsets with every join and end type, simplify, PolyTree output.
+- [x] Speed: 10k-vertex polygons and 100k shapes, against C++ Clipper2.
+- [x] Maintenance: activity, open issues, test coverage, license.
+- [x] Find out what epit3d/goclipper2 is: cgo bindings with prebuilt DLLs, not a port.
 
 **Decision rule:** if go-clipper2 matches C++ Clipper2 on the corpus, with no crashes and
 acceptable speed, the core is **Go** (one toolchain and C API build, shared with
-opentile-go). Otherwise it's **Rust** (PyO3 wheels, a cbindgen header, clean WASM).
-Record the results and the decision here.
+opentile-go). Otherwise it's **Rust** (PyO3 wheels, a cbindgen header, clean WASM). Added 2026-11-30: a
+third option, a **C++** core over Clipper2 2.0.1 itself, compared below with the other two.
+
+**Findings so far (2026-11-29), no decision yet:** go-clipper2 fails 32 of Clipper2's own
+195 polygon tests (C++ passes all), gets every open-path buffer and nearly every
+large-coordinate case wrong, and its PolyTree fix is untagged. It doesn't crash, and its
+speed is close to C++'s. Details and the harness: [spike/clipper2-ports/](spike/clipper2-ports/README.md).
+
+- [x] The Rust options through the same harness: `clipper2-rust`, `clipper2-rs`,
+      `clipper2` (over the C++), `i_overlay`.
+- [ ] Trace one of the Rust ports' "close" cases: a shared numeric choice or a bug?
+- [ ] Revisit go-clipper2's deficiencies: what fixing them would take.
+- [ ] Decide (the user's call).
+
+**Rust results (2026-11-30, full run of 16,217 cases):** the two pure-Rust ports are
+faithful. Against the C++ version each says it follows, neither has a single result that
+differs by more than 1% in area; most are identical. Every openscope-style case (1,650) matches 2.0.1
+exactly in both. The rest are "close" (usually within 0.01%), mostly random
+self-intersecting booleans, in the same places in both ports, which points to one shared
+numeric detail rather than porting bugs (not traced yet).
+
+| | Follows | Exact with 2.0.1 | Clipper2's own tests | Large coordinates (400) |
+|---|---|---:|---|---|
+| `clipper2-rust` 1.3.0 | 1.5.4 (same output as 2.0.1) | 91.9% | fails 1 (168) | 324 exact, 76 same area |
+| `clipper2-rs` 0.3.0 | b496b45 | 89.8% (92.5% with b496b45) | fails 1 (168) | all exact |
+| go-clipper2 | — | 5.3% | fails 32 | 394 wrong |
+
+`clipper2` (bindings over an older C++) lacks booleans to a tree and open-path clipping;
+`i_overlay` is a different algorithm, with no Clipper-style offsets, and fails 77 of
+Clipper2's tests by their tolerances, though it's very fast at big unions. Both are out.
+Speed: on 10k-vertex smooth outlines everything takes milliseconds (`clipper2-rs` about
+1.5× C++ 2.0.1, Go about 3×); on 100k shapes the Rust ports beat C++ (union 77 s and
+113 s against 193 s). Upstream's unreleased `main` is a different engine (7% exact with
+2.0.1). Details: [spike/clipper2-ports/](spike/clipper2-ports/README.md).
+
+#### Options for the core
+
+| | Go | Rust | C++ |
+|---|---|---|---|
+| Geometry | go-clipper2, fixed in a fork of ours | `clipper2-rs` or `clipper2-rust` | Clipper2 2.0.1, vendored |
+| Parity with openscope-qt | Only after the fork's fixes | Every openscope-style case exact; ~10% of random self-intersecting cases close, not exact | Always |
+| Safety on untrusted files | Memory safe | Memory safe | Fuzzing and sanitizers in CI |
+| C API | cgo `c-shared`, like libopentile | cbindgen header | Hand-written header |
+| Python | Over the C API | PyO3, maturin wheels | nanobind, cibuildwheel |
+| Go consumers | Native | cgo, statically linked, like opentile-go's codecs (below) | The same; could be a vcpkg port |
+| Beside libopentile in one process (openscope-qt, Python) | Two Go runtimes in one process | No conflict | No conflict |
+| openscope-qt, openscope-native | C API | C API; native for openscope-native | C++ or C API |
+| WASM | Possible, large | Native target | Emscripten |
+| Build and release | Go plus cgo and vcpkg, as opentile-go already is | cargo, plus the existing cgo/vcpkg setup for Go consumers | CMake and vcpkg, the same setup as the codecs |
+
+#### Using a Rust (or C++) core from Go
+
+Our Go repos already depend on cgo. opentile-go links its codecs (libjpeg-turbo, OpenJPEG,
+libjxl, libwebp, libavif, openjph) and lcms2 through cgo, builds on Windows with vcpkg's
+`x64-mingw-static` triplet and MinGW-w64, and keeps a `nocgo` build in which
+codec-dependent paths return an error. wsitools is cgo-only and ships static binaries
+through vcpkg. libjxl and openjph are C++, so static C++ in Go binaries on all three
+OSes is already routine. A Rust or C++ `libwsiann` is one more native dependency of the
+same kind, not a new burden:
+
+1. **cgo over the C API, statically linked: the default.** C++: a vcpkg port built with
+   the same triplets as the codecs. Rust: cargo builds a `staticlib` per platform
+   (`x86_64-pc-windows-gnu` on Windows, which MinGW links with no C++ runtime to carry),
+   shipped with the cbindgen header. Behind a build tag, like opentile-go's codecs:
+   without cgo, annotation calls return an "unavailable" error.
+2. **WASM in wazero, if annotation I/O must work without cgo.** Build the core for
+   `wasm32-wasip1`, embed the `.wasm`, run it with [wazero](https://wazero.io), a pure-Go
+   runtime (precedent: ncruces/go-sqlite3). Documents cross as bytes (JSON, WKB). Slower
+   and a second build of the core, so only if a `nocgo` consumer needs it.
+3. **purego** (load a shared library at run time without cgo): possible, but shipping and
+   finding the `.so`/`.dll`/`.dylib` is worse than either of the above.
+
+This weakens the Go option's main argument: "one toolchain shared with opentile-go" is
+already Go plus cgo plus vcpkg, and a Rust or C++ library fits it about as well. It also
+adds a point against a Go core: if `libwsiann` were a Go `c-shared` library like
+`libopentile`, openscope-qt and Python processes using both bindings would load two Go
+runtimes into one process, which is known to be fragile (not tested here). A Rust or C++
+library sits beside `libopentile` without that problem.
 
 ### 4. Library v1
 
