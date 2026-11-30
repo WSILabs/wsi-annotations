@@ -234,6 +234,9 @@ Steps:
       reaches all of GEOS through shapely meanwhile.
       **P1 and P2 done** (2026-11-30): predicates, `dwithin`, `select` (many items against one
       region, fast), distance and nearest points, matching shapely on random shapes.
+      **P3 and P4 done** (2026-11-30): bounds, envelope, clipping to a rectangle (tiles),
+      centroid and a point inside (the pole of inaccessibility); with it, P5's maximum
+      inscribed circle.
       No workflow functions on top: `createRegionsFromLine.py` (the band at an invasive
       front, split along the drawn front, each side classified by an arrow) was one study's
       workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side

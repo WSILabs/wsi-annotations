@@ -249,6 +249,39 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_select_points(
     const double* xy, size_t count, wsiannotations_predicate predicate, const wsiannotations_geometry* region,
     double distance, const wsiannotations_units* units, size_t* indices, size_t* selected);
 
+
+/* ---- bounds, clipping to a rectangle, representative points ---- */
+
+/* The bounding box: out[4] = {x0, y0, x1, y1}. An error for an empty geometry. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_bounds(const wsiannotations_geometry* g, double out[4]);
+
+/* The bounding box as a Polygon (a LineString or Point when it has no width or height). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_envelope(
+    const wsiannotations_geometry* g, wsiannotations_geometry** out);
+
+/* The part of g inside the rectangle (its edges included), with Clipper2's fast rectangle
+ * clipping: for cutting annotations into tiles. Areas keep their holes, lines are cut into
+ * the pieces inside, points outside are dropped. The result has g's kind (an empty Multi
+ * type when nothing is inside). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_clip_by_rect(
+    const wsiannotations_geometry* g, double x0, double y0, double x1, double y1, wsiannotations_geometry** out);
+
+/* The centre of mass, as a Point: of the areas (holes subtracted), else the lines (by
+ * length), else the points. It may lie outside a concave shape. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_centroid(
+    const wsiannotations_geometry* g, wsiannotations_geometry** out);
+
+/* A Point on g, for a label: for areas, inside and as far from the edges as possible (the
+ * pole of inaccessibility); for lines, the interior vertex nearest the centroid; for points,
+ * the one nearest the centroid. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_point_on_surface(
+    const wsiannotations_geometry* g, wsiannotations_geometry** out);
+
+/* The largest circle inside areas: out[3] = {cx, cy, radius} in pixels, to within
+ * `precision` px (0 picks one from the shape's size). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_maximum_inscribed_circle(
+    const wsiannotations_geometry* areas, double precision, double out[3]);
+
 #ifdef __cplusplus
 }
 #endif

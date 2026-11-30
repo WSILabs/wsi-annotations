@@ -91,6 +91,30 @@ function api(m) {
     selectPoints: (xy, predicate, region, options = {}) =>
       m.selectPoints(xy, predicate, toShape(region), options.distance ?? 0, options),
 
+    // ---- bounds, clipping to a rectangle, representative points ----
+    /** [x0, y0, x1, y1]: the bounding box. */
+    bounds: (g) => Array.from(m.bounds(toShape(g))),
+    /** The bounding box as a Polygon. */
+    envelope(g) {
+      const [x0, y0, x1, y1] = m.bounds(toShape(g));
+      return { type: 'Polygon', coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] };
+    },
+    /** The part inside the rectangle (edges included), fast: for cutting annotations into
+     * tiles. The result has the input's kind. */
+    clipByRect(g, x0, y0, x1, y1) {
+      const geom = unwrap(g);
+      return fromShape(m.clipByRect(toShape(geom), x0, y0, x1, y1), geom.type);
+    },
+    /** The centre of mass, as a Point; it may lie outside a concave shape. */
+    centroid: (g) => ({ type: 'Point', coordinates: Array.from(m.centroid(toShape(g))) }),
+    /** A Point on the geometry, for a label: inside areas, as far from their edges as possible. */
+    pointOnSurface: (g) => ({ type: 'Point', coordinates: Array.from(m.pointOnSurface(toShape(g))) }),
+    /** The largest circle inside areas: { center: [x, y], radius }. */
+    maximumInscribedCircle(g, precision = 0) {
+      const r = m.maximumInscribedCircle(toFlatAreas(g), precision);
+      return { center: [r[0], r[1]], radius: r[2] };
+    },
+
     /** The same operations on flat coordinates, without GeoJSON conversion: a
      * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line
      * a Float64Array [x0, y0, x1, y1, ...]. */
@@ -115,6 +139,21 @@ function fromFlat(flat) {
   const pts = [];
   for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
   return pts;
+}
+
+// Back from { points, lines, areas } to GeoJSON of the kind `type` names.
+function fromShape(s, type) {
+  if (type === 'Point' || type === 'MultiPoint') {
+    const pts = fromFlat(s.points);
+    return pts.length === 1 && type === 'Point' ? { type: 'Point', coordinates: pts[0] } : { type: 'MultiPoint', coordinates: pts };
+  }
+  if (type === 'LineString' || type === 'MultiLineString') {
+    const lines = s.lines.map(fromFlat);
+    return lines.length === 1 && type === 'LineString'
+      ? { type: 'LineString', coordinates: lines[0] }
+      : { type: 'MultiLineString', coordinates: lines };
+  }
+  return toGeoJSON(s.areas);
 }
 
 // Any geometry as { points, lines, areas } of flat coordinates, for the predicates.

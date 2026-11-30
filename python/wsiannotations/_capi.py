@@ -84,6 +84,13 @@ _SIGNATURES = {
         ctypes.c_int,
         [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double,
          ctypes.c_void_p, c_size_p, c_size_p]),
+    "wsiannotations_geometry_bounds": (ctypes.c_int, [ctypes.c_void_p, c_double_p]),
+    "wsiannotations_envelope": (ctypes.c_int, [ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_clip_by_rect": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, c_void_pp]),
+    "wsiannotations_centroid": (ctypes.c_int, [ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_point_on_surface": (ctypes.c_int, [ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_maximum_inscribed_circle": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, c_double_p]),
     "wsiannotations_select_points": (
         ctypes.c_int,
         [c_double_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_size_p,

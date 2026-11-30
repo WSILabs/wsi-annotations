@@ -1,0 +1,46 @@
+{
+  "description": "An L shape.",
+  "operation": "maximum-inscribed-circle",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            10.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            10.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "radius": 5.857864022254944,
+    "tolerance": 0.001
+  }
+}

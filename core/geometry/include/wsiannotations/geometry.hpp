@@ -146,6 +146,43 @@ enum class Predicate { Intersects, Disjoint, Touches, Within, CoveredBy, Contain
 std::vector<size_t> select(const std::vector<Shape>& items, Predicate predicate, const Shape& region,
                            double distance = 0, const Units& units = {});
 
+// ---- bounds and clipping to a rectangle (operations.md, P3) ----
+
+struct Bounds {
+    double x0 = 1, y0 = 1, x1 = 0, y1 = 0;  // empty until something is added
+    bool empty() const { return !(x0 <= x1 && y0 <= y1); }
+};
+
+// The smallest axis-aligned box around the shape; empty for an empty shape.
+Bounds bounds(const Shape& s);
+
+// The part of the shape inside the rectangle (its edges included), as Clipper2's RectClip
+// does it: much faster than a general intersection, for cutting annotations into tiles.
+// Areas stay areas (holes kept), lines are cut into the pieces inside, and points outside
+// are dropped.
+Shape clipToRect(const Shape& s, const Bounds& rect);
+
+// ---- representative points (operations.md, P4) ----
+
+// The centre of mass: of the areas if there are any (holes subtracted), else of the
+// lines (by length), else of the points. It may lie outside a concave shape. Throws
+// std::invalid_argument for an empty shape.
+Point centroid(const Shape& s);
+
+// A point on the shape, for a label: for areas, the pole of inaccessibility (inside, and
+// as far from the edges as possible, found to within `precision` px; 0 picks one from the
+// shape's size); for lines, the interior vertex nearest the centroid; for points, the one
+// nearest the centroid. Throws std::invalid_argument for an empty shape.
+Point pointOnSurface(const Shape& s, double precision = 0);
+
+// The largest circle inside the areas: its centre (the pole of inaccessibility) and radius,
+// to within `precision` px.
+struct Circle {
+    Point center;
+    double radius = 0;
+};
+Circle maximumInscribedCircle(const MultiPolygon& areas, double precision = 0);
+
 // ---- measures ----
 
 // Area: outer rings minus holes, whatever their orientation. In µm² with Units::microns.

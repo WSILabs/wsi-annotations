@@ -83,7 +83,8 @@ function run(op, input, params) {
 }
 
 const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify',
-  'split', 'predicates', 'distance', 'select']);
+  'split', 'predicates', 'distance', 'select', 'bounds', 'clip-by-rect', 'centroid', 'point-on-surface',
+  'maximum-inscribed-circle']);
 const fixtures = join(root, 'corpus', 'geometry');
 for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {
@@ -98,6 +99,31 @@ for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
       if (fx.operation === 'distance') {
         const d = geo.distance(fx.input[0], fx.input[1], fx.params);
         assert.ok(Math.abs(d - want.distance) <= (want.tolerance ?? 1e-9) * Math.max(want.distance, 1), `distance ${d}`);
+        return;
+      }
+      const exactTol = want.tolerance ?? 1e-9;
+      const near = (got, w) => Math.abs(got - w) <= exactTol * Math.max(Math.abs(w), 1);
+      if (fx.operation === 'bounds') {
+        geo.bounds(fx.input[0]).forEach((v, i) => assert.ok(near(v, want.bounds[i]), `bounds ${i}`));
+        return;
+      }
+      if (fx.operation === 'centroid' || fx.operation === 'point-on-surface') {
+        const p = (fx.operation === 'centroid' ? geo.centroid : geo.pointOnSurface)(fx.input[0]);
+        if (want.point) assert.ok(near(p.coordinates[0], want.point[0]) && near(p.coordinates[1], want.point[1]), 'point');
+        if ('within' in want) assert.equal(geo.within(p, fx.input[0]), want.within);
+        return;
+      }
+      if (fx.operation === 'maximum-inscribed-circle') {
+        assert.ok(near(geo.maximumInscribedCircle(fx.input[0]).radius, want.radius), 'radius');
+        return;
+      }
+      if (fx.operation === 'clip-by-rect') {
+        const c = geo.clipByRect(fx.input[0], ...fx.params.rect);
+        if ('length' in want) return assert.ok(near(geo.length(c), want.length), 'length');
+        const polys = c.type === 'Polygon' ? [c.coordinates] : c.coordinates;
+        assert.ok(near(polys.length ? geo.area(c) : 0, want.area), 'area');
+        assert.equal(polys.length, want.polygons);
+        assert.equal(polys.reduce((n, p) => n + p.length - 1, 0), want.holes);
         return;
       }
       if (fx.operation === 'select') {

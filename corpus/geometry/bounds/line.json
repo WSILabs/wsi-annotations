@@ -1,0 +1,36 @@
+{
+  "description": "A line's box.",
+  "operation": "bounds",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          12.0,
+          3.0
+        ],
+        [
+          25.0,
+          17.0
+        ],
+        [
+          40.0,
+          10.0
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "bounds": [
+      0.0,
+      3.0,
+      40.0,
+      17.0
+    ]
+  }
+}

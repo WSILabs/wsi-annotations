@@ -1,0 +1,69 @@
+{
+  "description": "A tile over the donut's corner.",
+  "operation": "clip-by-rect",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            20.0,
+            10.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            10.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "rect": [
+      -5,
+      -5,
+      2,
+      2
+    ]
+  },
+  "expect": {
+    "area": 4.0,
+    "polygons": 1,
+    "holes": 0,
+    "tolerance": 1e-09
+  }
+}

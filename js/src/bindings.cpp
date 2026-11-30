@@ -280,9 +280,68 @@ val selectPoints(const val& xy, const std::string& predicate, const val& region,
     });
 }
 
+val fromShape(const g::Shape& s) {
+    val out = val::object();
+    std::vector<g::Point> pts = s.points;
+    out.set("points", fromPoints(pts));
+    val lines = val::array();
+    for (const g::Line& l : s.lines) lines.call<void>("push", fromPoints(l));
+    out.set("lines", lines);
+    out.set("areas", fromMultiPolygon(s.areas));
+    return out;
+}
+
+val bounds(const val& s) {
+    return guarded("bounds", [&] {
+        const g::Bounds b = g::bounds(toShape(s));
+        if (b.empty()) throwJs("an empty geometry has no bounds");
+        val out = val::global("Float64Array").new_(4);
+        out.set(0, b.x0);
+        out.set(1, b.y0);
+        out.set(2, b.x1);
+        out.set(3, b.y1);
+        return out;
+    });
+}
+
+val clipByRect(const val& s, double x0, double y0, double x1, double y1) {
+    return guarded("clipByRect", [&] { return fromShape(g::clipToRect(toShape(s), g::Bounds{x0, y0, x1, y1})); });
+}
+
+val pointVal(const g::Point& p) {
+    val out = val::global("Float64Array").new_(2);
+    out.set(0, p.x);
+    out.set(1, p.y);
+    return out;
+}
+
+val centroid(const val& s) {
+    return guarded("centroid", [&] { return pointVal(g::centroid(toShape(s))); });
+}
+
+val pointOnSurface(const val& s) {
+    return guarded("pointOnSurface", [&] { return pointVal(g::pointOnSurface(toShape(s))); });
+}
+
+val maximumInscribedCircle(const val& areas, double precision) {
+    return guarded("maximumInscribedCircle", [&] {
+        const g::Circle c = g::maximumInscribedCircle(toMultiPolygon(areas), precision);
+        val out = val::global("Float64Array").new_(3);
+        out.set(0, c.center.x);
+        out.set(1, c.center.y);
+        out.set(2, c.radius);
+        return out;
+    });
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
+    emscripten::function("bounds", &bounds);
+    emscripten::function("clipByRect", &clipByRect);
+    emscripten::function("centroid", &centroid);
+    emscripten::function("pointOnSurface", &pointOnSurface);
+    emscripten::function("maximumInscribedCircle", &maximumInscribedCircle);
     emscripten::function("holds", &holds);
     emscripten::function("distance", &shapeDistance);
     emscripten::function("nearestPoints", &nearestPoints);

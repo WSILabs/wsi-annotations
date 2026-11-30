@@ -43,6 +43,9 @@ struct Geometry {
     static Geometry fromMultiPolygon(const geometry::MultiPolygon& mp);
     // Any type as the geometry module's Shape (points, lines, areas), for predicates.
     geometry::Shape toShape() const;
+    // Back from a Shape, as `like`'s kind: one part as the single type, else the Multi type
+    // (an empty Multi when nothing is left).
+    static Geometry fromShape(const geometry::Shape& s, GeometryType like);
 };
 
 struct Feature {

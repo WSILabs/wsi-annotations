@@ -1,0 +1,59 @@
+{
+  "description": "A donut: a point in the ring, not the hole.",
+  "operation": "point-on-surface",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            20.0,
+            10.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            10.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "within": true
+  }
+}

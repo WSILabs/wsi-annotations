@@ -34,6 +34,7 @@ __all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsE
            "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
            "split", "area", "length", "intersects", "disjoint", "touches", "within", "covered_by", "contains",
            "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
+           "bounds", "envelope", "clip_by_rect", "centroid", "point_on_surface", "maximum_inscribed_circle",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
@@ -351,6 +352,48 @@ def select_points(xy: Any, predicate: str, region: GeometryLike, distance: float
     _check(lib.wsiannotations_select_points(buf, n, _predicate(predicate), reg._h, distance, _units(units), out,
                                             ctypes.byref(count)))
     return list(out[: count.value])
+
+
+# ---- bounds, clipping to a rectangle, representative points ----
+
+
+def bounds(geometry: GeometryLike) -> tuple:
+    """(x0, y0, x1, y1): the bounding box in pixels."""
+    g, out = _geom(geometry), (ctypes.c_double * 4)()
+    _check(lib.wsiannotations_geometry_bounds(g._h, out))
+    return tuple(out)
+
+
+def envelope(geometry: GeometryLike) -> Geometry:
+    """The bounding box as a Polygon."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_envelope, g._h)
+
+
+def clip_by_rect(geometry: GeometryLike, x0: float, y0: float, x1: float, y1: float) -> Geometry:
+    """The part inside the rectangle (edges included), fast: for cutting annotations into
+    tiles. Areas keep their holes, lines are cut, points outside are dropped."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_clip_by_rect, g._h, x0, y0, x1, y1)
+
+
+def centroid(geometry: GeometryLike) -> Geometry:
+    """The centre of mass, as a Point; it may lie outside a concave shape."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_centroid, g._h)
+
+
+def point_on_surface(geometry: GeometryLike) -> Geometry:
+    """A Point on the geometry, for a label: inside areas, as far from their edges as possible."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_point_on_surface, g._h)
+
+
+def maximum_inscribed_circle(areas: GeometryLike, precision: float = 0) -> tuple:
+    """((cx, cy), radius): the largest circle inside the areas, in pixels."""
+    g, out = _geom(areas), (ctypes.c_double * 3)()
+    _check(lib.wsiannotations_maximum_inscribed_circle(g._h, precision, out))
+    return (out[0], out[1]), out[2]
 
 
 def union(geometries: Iterable[Any]) -> Geometry:
