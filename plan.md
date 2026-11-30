@@ -249,6 +249,9 @@ Steps:
       is which is the caller's logic, with a predicate. The corpus has the band split as a
       fixture (`split/band-along-its-line`).
 - [ ] Go bindings, when a Go service needs them.
+- [ ] Before the first release: macOS back in pull-request CI (since 2026-11-30 it runs on
+      master and on demand only, as its runners kept queueing until cancelled), and wheels
+      built for every platform (cibuildwheel).
 - [ ] Passes the whole corpus in CI on every platform and target.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
