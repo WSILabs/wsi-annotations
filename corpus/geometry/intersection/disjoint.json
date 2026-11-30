@@ -1,0 +1,66 @@
+{
+  "description": "Squares apart share nothing.",
+  "operation": "intersection",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            20,
+            20
+          ],
+          [
+            30,
+            20
+          ],
+          [
+            30,
+            30
+          ],
+          [
+            20,
+            30
+          ],
+          [
+            20,
+            20
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 0,
+    "polygons": 0,
+    "tolerance": 1e-09
+  }
+}

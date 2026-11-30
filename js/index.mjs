@@ -3,10 +3,12 @@
 //
 //   import { load } from '@wsilabs/wsiannotations-geometry';
 //   const geo = await load();
-//   const merged = geo.union([polygonA, polygonB]);   // GeoJSON in, GeoJSON out
-//   geo.area(merged);
+//   const merged = geo.union([polygonA, polygonB]);              // GeoJSON in, GeoJSON out
+//   const band = geo.buffer(line, 200, { end: 'flat', units: { mppX: 0.25, mppY: 0.25 } });
+//   geo.area(band, { units: { mppX: 0.25, mppY: 0.25 } });       // µm²
 //
-// No readers: the browser speaks canonical GeoJSON and never parses vendor files.
+// Distances and measurements are in pixels unless options.units gives µm per pixel. No
+// readers: the browser speaks canonical GeoJSON and never parses vendor files.
 import createGeometryModule from './dist/wsiannotations-geometry.mjs';
 
 let loading = null;
@@ -18,57 +20,94 @@ export function load(options = {}) {
 }
 
 function api(m) {
+  const areas = (g) => toFlatAreas(g);
   return {
     /** Clipper64 units per level-0 pixel (1/256 px), the same in every target. */
     scale: m.scale,
 
-    /** The union of Polygon and MultiPolygon geometries. A Polygon, or a MultiPolygon when
-     * there are several pieces or none. Ring orientation doesn't matter. */
-    union(geometries) {
-      return toGeoJSON(m.union(geometries.map(toFlat)));
+    /** The union of Polygon and MultiPolygon geometries. */
+    union: (geometries) => toGeoJSON(m.union(geometries.map(areas))),
+    /** a minus b. */
+    difference: (a, b) => toGeoJSON(m.difference(areas(a), areas(b))),
+    /** What a and b share. */
+    intersection: (a, b) => toGeoJSON(m.intersection(areas(a), areas(b))),
+    /** What's in exactly one of a and b. */
+    symmetricDifference: (a, b) => toGeoJSON(m.symmetricDifference(areas(a), areas(b))),
+
+    /** Grows (distance > 0) or shrinks (< 0) polygons, merged first. options: join, miterLimit, units. */
+    offset: (g, distance, options = {}) => toGeoJSON(m.offset(areas(g), distance, options)),
+    /** The area within distance of a LineString or MultiLineString, both sides.
+     * options: join, end ('round' | 'flat' | 'square'), miterLimit, units. */
+    buffer: (g, distance, options = {}) => toGeoJSON(m.buffer(toFlatLines(g), distance, options)),
+    /** Fewer vertices, each within tolerance; areas stay valid. options: units. The input's type comes back. */
+    simplify(g, tolerance, options = {}) {
+      const geom = unwrap(g);
+      if (geom && (geom.type === 'LineString' || geom.type === 'MultiLineString')) {
+        const lines = m.simplifyLines(toFlatLines(geom), tolerance, options).map(fromFlat);
+        return geom.type === 'LineString'
+          ? { type: 'LineString', coordinates: lines[0] }
+          : { type: 'MultiLineString', coordinates: lines };
+      }
+      return toGeoJSON(m.simplifyAreas(areas(geom), tolerance, options));
+    },
+    /** Cuts polygons along lines (as openscope-qt does); the pieces as a MultiPolygon. */
+    split: (g, lines) => toGeoJSON(m.split(areas(g), lines.flatMap(toFlatLines)), true),
+
+    /** Outer rings minus holes: square pixels, or µm² with options.units. */
+    area: (g, options = {}) => m.area(areas(g), options),
+    /** A line's length, or polygons' perimeter: pixels, or µm with options.units. */
+    length(g, options = {}) {
+      const geom = unwrap(g);
+      return geom && (geom.type === 'LineString' || geom.type === 'MultiLineString')
+        ? m.length(toFlatLines(geom), options)
+        : m.perimeter(areas(geom), options);
     },
 
-    /** Area in square level-0 pixels: outer rings minus holes. */
-    area(geometry) {
-      return m.area(toFlat(geometry));
-    },
-
-    /** The same operations on flat rings, without GeoJSON conversion: a multipolygon is
-     * an array of polygons, a polygon an array of rings, a ring a Float64Array
-     * [x0, y0, x1, y1, ...]. */
-    flat: {
-      union: (multipolygons) => m.union(multipolygons),
-      area: (multipolygon) => m.area(multipolygon),
-    },
+    /** The same operations on flat coordinates, without GeoJSON conversion: a
+     * multipolygon is an array of polygons, a polygon an array of rings, and a ring or line
+     * a Float64Array [x0, y0, x1, y1, ...]. */
+    flat: m,
   };
 }
 
-function flatRing(ring) {
-  const out = new Float64Array(ring.length * 2);
-  for (let i = 0; i < ring.length; i++) {
-    out[2 * i] = ring[i][0];
-    out[2 * i + 1] = ring[i][1];
+function unwrap(g) {
+  return g && g.type === 'Feature' ? g.geometry : g;
+}
+
+function flatRing(points) {
+  const out = new Float64Array(points.length * 2);
+  for (let i = 0; i < points.length; i++) {
+    out[2 * i] = points[i][0];
+    out[2 * i + 1] = points[i][1];
   }
   return out;
 }
 
-function toFlat(geometry) {
-  const g = geometry && geometry.type === 'Feature' ? geometry.geometry : geometry;
+function fromFlat(flat) {
+  const pts = [];
+  for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+  return pts;
+}
+
+function toFlatAreas(geometry) {
+  const g = unwrap(geometry);
   if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon'))
     throw new TypeError('expected a Polygon or MultiPolygon geometry');
   const polygons = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
   return polygons.map((rings) => rings.map(flatRing));
 }
 
-function toGeoJSON(multipolygon) {
-  const coords = multipolygon.map((rings) =>
-    rings.map((flat) => {
-      const ring = [];
-      for (let i = 0; i < flat.length; i += 2) ring.push([flat[i], flat[i + 1]]);
-      return ring;
-    }),
-  );
-  return coords.length === 1
+function toFlatLines(geometry) {
+  const g = unwrap(geometry);
+  if (!g || (g.type !== 'LineString' && g.type !== 'MultiLineString'))
+    throw new TypeError('expected a LineString or MultiLineString geometry');
+  return (g.type === 'LineString' ? [g.coordinates] : g.coordinates).map(flatRing);
+}
+
+// A Polygon, or a MultiPolygon for several pieces or none (always a MultiPolygon if multi).
+function toGeoJSON(multipolygon, multi = false) {
+  const coords = multipolygon.map((rings) => rings.map(fromFlat));
+  return coords.length === 1 && !multi
     ? { type: 'Polygon', coordinates: coords[0] }
     : { type: 'MultiPolygon', coordinates: coords };
 }

@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -169,38 +170,147 @@ void invalid(const fs::path& file, const fs::path& root) {
     }
 }
 
+// A geometry fixture's result: areas, or lines (simplify on a line).
+struct Result {
+    geometry::MultiPolygon areas;
+    std::vector<geometry::Line> lines;
+    bool isLines = false;
+};
+
+double num(yyjson_val* obj, const char* key, double fallback) {
+    yyjson_val* v = yyjson_obj_get(obj, key);
+    return yyjson_is_num(v) ? yyjson_get_num(v) : fallback;
+}
+
+std::string text(yyjson_val* obj, const char* key, const char* fallback) {
+    yyjson_val* v = yyjson_obj_get(obj, key);
+    return yyjson_is_str(v) ? sv(v) : fallback;
+}
+
+geometry::Join joinOf(yyjson_val* params) {
+    const std::string j = text(params, "join", "round");
+    if (j == "miter") return geometry::Join::Miter;
+    if (j == "square") return geometry::Join::Square;
+    if (j == "bevel") return geometry::Join::Bevel;
+    if (j != "round") throw std::invalid_argument("unknown join " + j);
+    return geometry::Join::Round;
+}
+
+geometry::End endOf(yyjson_val* params) {
+    const std::string e = text(params, "end", "round");
+    if (e == "flat") return geometry::End::Flat;
+    if (e == "square") return geometry::End::Square;
+    if (e != "round") throw std::invalid_argument("unknown end " + e);
+    return geometry::End::Round;
+}
+
+geometry::Units unitsOf(yyjson_val* params) {
+    yyjson_val* u = yyjson_obj_get(params, "units");
+    if (!yyjson_is_obj(u)) return geometry::Units::pixels();
+    return geometry::Units::microns(num(u, "mppX", 0), num(u, "mppY", 0));
+}
+
+std::vector<geometry::Line> linesOf(const Geometry& g) {
+    if (g.type != GeometryType::LineString && g.type != GeometryType::MultiLineString)
+        throw std::invalid_argument("expected a LineString or MultiLineString");
+    std::vector<geometry::Line> out;
+    for (const auto& part : g.parts) out.push_back(part.at(0));
+    return out;
+}
+
+Result run(const std::string& op, const std::vector<Geometry>& in, yyjson_val* params) {
+    Result r;
+    auto area = [&](size_t i) {
+        if (i >= in.size() || !in[i].isArea()) throw std::invalid_argument("input " + std::to_string(i) + " isn't an area");
+        return in[i].toMultiPolygon();
+    };
+    if (op == "union") {
+        std::vector<geometry::MultiPolygon> all;
+        for (size_t i = 0; i < in.size(); ++i) all.push_back(area(i));
+        r.areas = geometry::unite(all);
+    } else if (op == "difference") {
+        r.areas = geometry::difference(area(0), area(1));
+    } else if (op == "intersection") {
+        r.areas = geometry::intersection(area(0), area(1));
+    } else if (op == "symmetric-difference") {
+        r.areas = geometry::symmetricDifference(area(0), area(1));
+    } else if (op == "offset") {
+        geometry::OffsetOptions o;
+        o.join = joinOf(params);
+        o.miterLimit = num(params, "miterLimit", 2);
+        o.units = unitsOf(params);
+        r.areas = geometry::offset(area(0), num(params, "distance", 0), o);
+    } else if (op == "buffer") {
+        geometry::BufferOptions o;
+        o.join = joinOf(params);
+        o.end = endOf(params);
+        o.miterLimit = num(params, "miterLimit", 2);
+        o.units = unitsOf(params);
+        std::vector<geometry::MultiPolygon> parts;
+        for (const auto& l : linesOf(in.at(0))) parts.push_back(geometry::buffer(l, num(params, "distance", 0), o));
+        r.areas = geometry::unite(parts);
+    } else if (op == "simplify") {
+        const double tol = num(params, "tolerance", 0);
+        if (in.at(0).isArea()) {
+            r.areas = geometry::simplify(area(0), tol, unitsOf(params));
+        } else {
+            r.isLines = true;
+            for (const auto& l : linesOf(in.at(0))) r.lines.push_back(geometry::simplify(l, tol, unitsOf(params)));
+        }
+    } else if (op == "split") {
+        std::vector<geometry::Line> cuts;
+        for (size_t i = 1; i < in.size(); ++i)
+            for (auto& l : linesOf(in[i])) cuts.push_back(std::move(l));
+        r.areas = geometry::splitByLines(area(0), cuts);
+    } else {
+        throw std::logic_error("unsupported");
+    }
+    return r;
+}
+
 void fixture(const fs::path& file, const fs::path& root) {
     const std::string name = rel(file, root);
     Doc f(slurp(file));
     yyjson_val* op = yyjson_obj_get(f.root(), "operation");
     const std::string operation = yyjson_is_str(op) ? sv(op) : "?";
-    if (operation != "union") return report("SKIP", name, operation, "operation not supported yet");
     try {
-        std::vector<geometry::MultiPolygon> inputs;
+        std::vector<Geometry> inputs;
         size_t idx, max;
         yyjson_val* g;
         yyjson_arr_foreach(yyjson_obj_get(f.root(), "input"), idx, max, g) {
             size_t len = 0;
-            char* text = yyjson_val_write(g, 0, &len);
-            inputs.push_back(readGeometry(std::string(text, len)).toMultiPolygon());
-            std::free(text);
+            char* t = yyjson_val_write(g, 0, &len);
+            inputs.push_back(readGeometry(std::string(t, len)));
+            std::free(t);
         }
-        const geometry::MultiPolygon result = geometry::unite(inputs);
+        Result r;
+        try {
+            r = run(operation, inputs, yyjson_obj_get(f.root(), "params"));
+        } catch (const std::logic_error& e) {
+            if (std::string(e.what()) == "unsupported") return report("SKIP", name, operation, "operation not supported");
+            throw;
+        }
         yyjson_val* expect = yyjson_obj_get(f.root(), "expect");
-        const double area = geometry::area(result);
-        const double want = yyjson_get_num(yyjson_obj_get(expect, "area"));
-        yyjson_val* tol = yyjson_obj_get(expect, "tolerance");
-        const double tolerance = yyjson_is_num(tol) ? yyjson_get_num(tol) : 1e-6;
-        if (std::abs(area - want) > tolerance * std::max(std::abs(want), 1.0))
-            return report("FAIL", name, operation, "area " + std::to_string(area) + ", want " + std::to_string(want));
-        size_t holes = 0;
-        for (const auto& p : result) holes += p.size() - 1;
-        if (yyjson_val* n = yyjson_obj_get(expect, "polygons"); n && size_t(yyjson_get_num(n)) != result.size())
-            return report("FAIL", name, operation, std::to_string(result.size()) + " polygons, want " +
-                                                       std::to_string(size_t(yyjson_get_num(n))));
-        if (yyjson_val* n = yyjson_obj_get(expect, "holes"); n && size_t(yyjson_get_num(n)) != holes)
-            return report("FAIL", name, operation,
-                          std::to_string(holes) + " holes, want " + std::to_string(size_t(yyjson_get_num(n))));
+        const double tolerance = num(expect, "tolerance", 1e-6);
+        if (yyjson_val* a = yyjson_obj_get(expect, "area")) {
+            const double area = geometry::area(r.areas), want = yyjson_get_num(a);
+            if (std::abs(area - want) > tolerance * std::max(std::abs(want), 1.0))
+                return report("FAIL", name, operation, "area " + std::to_string(area) + ", want " + std::to_string(want));
+        }
+        size_t holes = 0, vertices = 0;
+        for (const auto& p : r.areas) {
+            holes += p.size() - 1;
+            for (const auto& ring : p) vertices += ring.size() - 1;
+        }
+        for (const auto& l : r.lines) vertices += l.size();
+        auto count = [&](const char* key, size_t got) {
+            yyjson_val* n = yyjson_obj_get(expect, key);
+            if (!n || size_t(yyjson_get_num(n)) == got) return true;
+            report("FAIL", name, operation,
+                   std::to_string(got) + " " + key + ", want " + std::to_string(size_t(yyjson_get_num(n))));
+            return false;
+        };
+        if (!count("polygons", r.areas.size()) || !count("holes", holes) || !count("vertices", vertices)) return;
         report("PASS", name, operation);
     } catch (const std::exception& e) {
         report("FAIL", name, operation, e.what());

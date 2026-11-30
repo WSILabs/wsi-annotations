@@ -1,0 +1,28 @@
+{
+  "description": "Square ends extend past the ends by the distance.",
+  "operation": "buffer",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1,
+    "end": "square"
+  },
+  "expect": {
+    "area": 24,
+    "polygons": 1,
+    "tolerance": 1e-09
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "description": "Shrinking by 2 leaves a 6 by 6 square.",
+  "operation": "offset",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": -2
+  },
+  "expect": {
+    "area": 36,
+    "polygons": 1,
+    "tolerance": 1e-09
+  }
+}

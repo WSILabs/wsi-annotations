@@ -199,7 +199,7 @@ the Emscripten and wheel builds then need nothing but a compiler.
 Steps:
 
 - [x] Repo created (this one).
-- [ ] **Skeleton:** the layout above with one format (canonical JSON, read and write) and
+- [x] **Skeleton** (#3, 2026-11-30): the layout above with one format (canonical JSON, read and write) and
       one operation (union) going through all three targets, and CI building and testing
       each: Linux, macOS and Windows for the C library and Python wheels, Emscripten and
       Node for the browser build. The corpus runner (step 2) runs in each target's CI.
@@ -216,6 +216,13 @@ Steps:
       ([prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)).
       The ones interactive editing needs (booleans, buffer, split along a line, simplify)
       come first, since the browser build exists from the start.
+      Distances and measurements in pixels or µm: the slide's µm per pixel comes from the
+      caller or the document's `slide` block, and with non-square pixels µm operations
+      work in µm space (a µm buffer is round in µm). Line buffers take round, flat or square
+      ends, and offsets and buffers round, miter, square or bevel corners.
+      **Done** (2026-11-30), in all three targets with corpus fixtures: union, difference,
+      intersection, symmetric difference, offset, buffer, simplify, split along lines,
+      area, perimeter and length.
 - [ ] On top of Clipper2, what the prior-art Python code needed from GEOS
       ([prior-art code](https://github.com/WSILabs/wsi-knowledge/tree/master/annotations/prior-art/code)),
       more as needed:

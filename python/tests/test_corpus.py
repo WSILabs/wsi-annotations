@@ -65,18 +65,49 @@ def test_any_input_writes_a_valid_document(path, validate):
     assert not errors
 
 
+def _run(op, inp, params):
+    units = wa.Units(params["units"]["mppX"], params["units"]["mppY"]) if "units" in params else None
+    opts = {k: params[k] for k in ("join", "miter_limit") if k in params}
+    if "miterLimit" in params:
+        opts["miter_limit"] = params["miterLimit"]
+    if op == "union":
+        return wa.union(inp)
+    if op == "difference":
+        return wa.difference(*inp)
+    if op == "intersection":
+        return wa.intersection(*inp)
+    if op == "symmetric-difference":
+        return wa.symmetric_difference(*inp)
+    if op == "offset":
+        return wa.offset(inp[0], params["distance"], units=units, **opts)
+    if op == "buffer":
+        return wa.buffer(inp[0], params["distance"], end=params.get("end", "round"), units=units, **opts)
+    if op == "simplify":
+        return wa.simplify(inp[0], params["tolerance"], units=units)
+    if op == "split":
+        return wa.split(inp[0], inp[1:])
+    pytest.skip(f"{op} not supported")
+
+
 @pytest.mark.parametrize("path", FIXTURES, ids=_id)
 def test_geometry_fixture(path):
     fx = json.loads(path.read_text(encoding="utf-8"))
-    if fx["operation"] != "union":
-        pytest.skip(f"{fx['operation']} not supported yet")
-    result = wa.union(fx["input"])
+    result = _run(fx["operation"], fx["input"], fx["params"])
     want = fx["expect"]
     tol = want.get("tolerance", 1e-6)
-    assert abs(result.area - want["area"]) <= tol * max(abs(want["area"]), 1)
+    if "area" in want:
+        assert abs(result.area - want["area"]) <= tol * max(abs(want["area"]), 1)
     gi = result.__geo_interface__
-    polys = [gi["coordinates"]] if gi["type"] == "Polygon" else gi["coordinates"]
+    t = gi["type"]
+    if t in ("LineString", "MultiLineString"):
+        lines = [gi["coordinates"]] if t == "LineString" else gi["coordinates"]
+        polys, vertices = [], sum(len(l) for l in lines)
+    else:
+        polys = [gi["coordinates"]] if t == "Polygon" else gi["coordinates"]
+        vertices = sum(len(r) - 1 for p in polys for r in p)
     if "polygons" in want:
         assert len(polys) == want["polygons"]
     if "holes" in want:
         assert sum(len(p) - 1 for p in polys) == want["holes"]
+    if "vertices" in want:
+        assert vertices == want["vertices"]

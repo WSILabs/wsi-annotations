@@ -1,0 +1,66 @@
+{
+  "description": "Subtracting a covering square leaves nothing.",
+  "operation": "difference",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -1,
+            -1
+          ],
+          [
+            11,
+            -1
+          ],
+          [
+            11,
+            11
+          ],
+          [
+            -1,
+            11
+          ],
+          [
+            -1,
+            -1
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 0,
+    "polygons": 0,
+    "tolerance": 1e-09
+  }
+}

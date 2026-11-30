@@ -34,28 +34,77 @@ test('features are accepted; points are not', () => {
 test('flat rings', () => {
   const r = geo.flat.union([[[new Float64Array([0, 0, 10, 0, 10, 10, 0, 10])]]]);
   assert.ok(r[0][0] instanceof Float64Array);
-  assert.equal(geo.flat.area(r), 100);
-  assert.throws(() => geo.flat.area([[[0, 0, 1]]]), /pairs/);
+  assert.equal(geo.flat.area(r, {}), 100);
+  assert.throws(() => geo.flat.area([[[0, 0, 1]]], {}), /pairs/);
+});
+
+const line = { type: 'LineString', coordinates: [[0, 0], [10, 0]] };
+
+test('operations', () => {
+  assert.equal(geo.area(geo.difference(square, shifted)), 75);
+  assert.equal(geo.area(geo.intersection(square, shifted)), 25);
+  assert.equal(geo.area(geo.symmetricDifference(square, shifted)), 150);
+  assert.equal(geo.area(geo.offset(square, 1, { join: 'miter' })), 144);
+  assert.equal(geo.area(geo.buffer(line, 1, { end: 'flat' })), 20);
+  assert.equal(geo.area(geo.buffer(line, 1, { end: 'square' })), 24);
+  assert.deepEqual(geo.simplify(line, 1), line);
+  assert.equal(geo.split(square, [{ type: 'LineString', coordinates: [[5, -1], [5, 11]] }]).coordinates.length, 2);
+  assert.throws(() => geo.offset(square, 1, { join: 'pointy' }), /join must be/);
+  assert.throws(() => geo.buffer(square, 1), TypeError);
+});
+
+test('µm units', () => {
+  const units = { mppX: 0.5, mppY: 0.25 };
+  const band = geo.buffer(line, 1, { end: 'flat', units });
+  assert.equal(geo.area(band), 80);
+  assert.equal(geo.area(band, { units }), 10);
+  assert.equal(geo.length(line, { units }), 5);
+  assert.equal(geo.length(square), 40);
+  assert.throws(() => geo.offset(square, 1, { units: { mppX: 0, mppY: 1 } }), /positive/);
 });
 
 test('the scale is 256 per pixel, as in every target', () => {
   assert.equal(geo.scale, 256);
 });
 
+function run(op, input, params) {
+  const opts = { ...params };
+  switch (op) {
+    case 'union': return geo.union(input);
+    case 'difference': return geo.difference(input[0], input[1]);
+    case 'intersection': return geo.intersection(input[0], input[1]);
+    case 'symmetric-difference': return geo.symmetricDifference(input[0], input[1]);
+    case 'offset': return geo.offset(input[0], params.distance, opts);
+    case 'buffer': return geo.buffer(input[0], params.distance, opts);
+    case 'simplify': return geo.simplify(input[0], params.tolerance, opts);
+    case 'split': return geo.split(input[0], input.slice(1));
+    default: return undefined;
+  }
+}
+
+const supported = new Set(['union', 'difference', 'intersection', 'symmetric-difference', 'offset', 'buffer', 'simplify', 'split']);
 const fixtures = join(root, 'corpus', 'geometry');
-for (const op of existsSync(fixtures) ? readdirSync(fixtures) : []) {
+for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {
     const name = `corpus/geometry/${op}/${file}`;
     const fx = JSON.parse(readFileSync(join(fixtures, op, file), 'utf8'));
-    test(name, { skip: fx.operation !== 'union' && `${fx.operation} not supported yet` }, () => {
-      const result = geo.union(fx.input);
+    test(name, { skip: !supported.has(fx.operation) && `${fx.operation} not supported` }, () => {
+      const result = run(fx.operation, fx.input, fx.params);
       const want = fx.expect;
       const tol = want.tolerance ?? 1e-6;
-      const area = geo.area(result);
-      assert.ok(Math.abs(area - want.area) <= tol * Math.max(Math.abs(want.area), 1), `area ${area}, want ${want.area}`);
-      const polys = result.type === 'Polygon' ? [result.coordinates] : result.coordinates;
+      const isLines = result.type === 'LineString' || result.type === 'MultiLineString';
+      if ('area' in want) {
+        const area = isLines ? 0 : geo.area(result);
+        assert.ok(Math.abs(area - want.area) <= tol * Math.max(Math.abs(want.area), 1), `area ${area}, want ${want.area}`);
+      }
+      const polys = isLines ? [] : result.type === 'Polygon' ? [result.coordinates] : result.coordinates;
+      const lines = !isLines ? [] : result.type === 'LineString' ? [result.coordinates] : result.coordinates;
       if ('polygons' in want) assert.equal(polys.length, want.polygons);
       if ('holes' in want) assert.equal(polys.reduce((n, p) => n + p.length - 1, 0), want.holes);
+      if ('vertices' in want) {
+        const v = polys.reduce((n, p) => n + p.reduce((k, r) => k + r.length - 1, 0), 0) + lines.reduce((n, l) => n + l.length, 0);
+        assert.equal(v, want.vertices);
+      }
     });
   }
 }

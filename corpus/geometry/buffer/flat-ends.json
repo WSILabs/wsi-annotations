@@ -1,0 +1,28 @@
+{
+  "description": "Flat ends: a 10 px line, 1 px each side.",
+  "operation": "buffer",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "distance": 1,
+    "end": "flat"
+  },
+  "expect": {
+    "area": 20,
+    "polygons": 1,
+    "tolerance": 1e-09
+  }
+}

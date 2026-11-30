@@ -47,6 +47,30 @@ typedef enum wsiannotations_severity {
 typedef struct wsiannotations_document wsiannotations_document;
 typedef struct wsiannotations_geometry wsiannotations_geometry;
 
+/* What distances and measurements are in. Operations take a pointer: NULL means level-0
+ * pixels; otherwise µm, with the slide's µm per pixel (both positive). With non-square
+ * pixels µm operations work in µm space: a 200 µm buffer is round in µm. */
+typedef struct wsiannotations_units {
+    double mpp_x;
+    double mpp_y;
+} wsiannotations_units;
+
+/* How offset outlines turn corners. */
+typedef enum wsiannotations_join {
+    WSIANNOTATIONS_JOIN_ROUND = 0,
+    WSIANNOTATIONS_JOIN_MITER = 1,
+    WSIANNOTATIONS_JOIN_SQUARE = 2,
+    WSIANNOTATIONS_JOIN_BEVEL = 3
+} wsiannotations_join;
+
+/* How a buffered line ends: round caps, flat at its ends, or flat but extended past them
+ * by the distance. */
+typedef enum wsiannotations_end {
+    WSIANNOTATIONS_END_ROUND = 0,
+    WSIANNOTATIONS_END_FLAT = 1,
+    WSIANNOTATIONS_END_SQUARE = 2
+} wsiannotations_end;
+
 /* ---- library ---- */
 
 /* The library's version, e.g. "0.1.0". */
@@ -85,6 +109,12 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_issue(
     const wsiannotations_document* doc, size_t index, wsiannotations_severity* severity,
     const char** code, const char** message, const char** path);
 
+/* The µm per pixel in the document's slide block, for the operations' units. An error when
+ * the block or either value is missing (the slide itself, when at hand, is better: it wins
+ * over the block). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_units(
+    const wsiannotations_document* doc, wsiannotations_units* out);
+
 WSIANNOTATIONS_API size_t wsiannotations_document_layer_count(const wsiannotations_document* doc);
 /* The layer's features; 0 when the index is out of range. */
 WSIANNOTATIONS_API size_t wsiannotations_layer_feature_count(const wsiannotations_document* doc, size_t layer);
@@ -108,16 +138,57 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_geojson(
     const wsiannotations_geometry* g, char** out, size_t* size);
 WSIANNOTATIONS_API void wsiannotations_geometry_free(wsiannotations_geometry* g);
 
-/* Area in square level-0 pixels: outer rings minus holes; 0 for points and lines. */
-WSIANNOTATIONS_API double wsiannotations_geometry_area(const wsiannotations_geometry* g);
+/* Area: outer rings minus holes; 0 for points and lines. In square pixels, or µm² with
+ * units. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_area(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, double* out);
+/* Length of lines, or the perimeter (every ring) of polygons; 0 for points. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_length(
+    const wsiannotations_geometry* g, const wsiannotations_units* units, double* out);
 
-/* ---- operations ---- */
+/* ---- operations ----
+ * Booleans, offset and split take polygons and multipolygons ("areas"); buffer takes lines
+ * and multilines; simplify takes either. The wrong kind is WSIANNOTATIONS_ERROR_GEOMETRY.
+ * Area results are a Polygon, or a MultiPolygon when there are several pieces or none.
+ * Each polygon is read even-odd on its own, so ring orientation doesn't matter. */
 
 /* The union of polygons and multipolygons (NonZero; each polygon read even-odd on its
  * own, so ring orientation doesn't matter). The result is a Polygon, or a MultiPolygon
  * when there are several pieces or none. Points and lines are an error. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_union(
     const wsiannotations_geometry* const* inputs, size_t count, wsiannotations_geometry** out);
+
+
+/* a minus b; what a and b share; what's in exactly one of them. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_difference(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, wsiannotations_geometry** out);
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_intersection(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, wsiannotations_geometry** out);
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_symmetric_difference(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, wsiannotations_geometry** out);
+
+/* Grows (distance > 0) or shrinks (< 0) areas, merged first. miter_limit (Miter joins:
+ * how far a spike may reach, in distances) is usually 2. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_offset(
+    const wsiannotations_geometry* areas, double distance, wsiannotations_join join, double miter_limit,
+    const wsiannotations_units* units, wsiannotations_geometry** out);
+
+/* The area within `distance` of lines, on both sides. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_buffer(
+    const wsiannotations_geometry* lines, double distance, wsiannotations_join join, wsiannotations_end end,
+    double miter_limit, const wsiannotations_units* units, wsiannotations_geometry** out);
+
+/* Fewer vertices, each within `tolerance` of the original; areas stay valid. Paths of fewer
+ * than 4 points are left as they are (as Clipper2). The result has the input's type. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_simplify(
+    const wsiannotations_geometry* g, double tolerance, const wsiannotations_units* units,
+    wsiannotations_geometry** out);
+
+/* Cuts areas along lines (each a LineString or MultiLineString), as openscope-qt does: the
+ * lines are buffered by a hair (0.05 px, flat ends) and subtracted. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_split(
+    const wsiannotations_geometry* areas, const wsiannotations_geometry* const* lines, size_t count,
+    wsiannotations_geometry** out);
 
 #ifdef __cplusplus
 }

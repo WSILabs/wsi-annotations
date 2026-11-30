@@ -1,0 +1,58 @@
+{
+  "description": "Bumps of 0.1 px go at a tolerance of 0.5: four corners are left.",
+  "operation": "simplify",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            0.1
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            9.9,
+            5
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            5,
+            9.9
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0.1,
+            5
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "tolerance": 0.5
+  },
+  "expect": {
+    "area": 100,
+    "polygons": 1,
+    "vertices": 4,
+    "tolerance": 1e-09
+  }
+}
