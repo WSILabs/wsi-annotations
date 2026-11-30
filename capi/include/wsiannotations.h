@@ -63,6 +63,20 @@ typedef enum wsiannotations_join {
     WSIANNOTATIONS_JOIN_BEVEL = 3
 } wsiannotations_join;
 
+/* Spatial predicates, with shapely's (OGC) meanings: "a <predicate> b". A point on an
+ * area's boundary intersects and touches it, and is covered by it, but isn't within it. */
+typedef enum wsiannotations_predicate {
+    WSIANNOTATIONS_INTERSECTS = 0,
+    WSIANNOTATIONS_DISJOINT = 1,
+    WSIANNOTATIONS_TOUCHES = 2,    /* they meet only on their boundaries */
+    WSIANNOTATIONS_WITHIN = 3,     /* a is inside b (not just on its boundary) */
+    WSIANNOTATIONS_COVERED_BY = 4, /* no part of a is outside b */
+    WSIANNOTATIONS_CONTAINS = 5,
+    WSIANNOTATIONS_COVERS = 6,
+    WSIANNOTATIONS_EQUALS = 7,     /* the same point set */
+    WSIANNOTATIONS_DWITHIN = 8     /* within a distance of each other */
+} wsiannotations_predicate;
+
 /* How a buffered line ends: round caps, flat at its ends, or flat but extended past them
  * by the distance. */
 typedef enum wsiannotations_end {
@@ -190,6 +204,43 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_simplify(
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_split(
     const wsiannotations_geometry* areas, const wsiannotations_geometry* const* lines, size_t count,
     wsiannotations_geometry** out);
+
+
+/* ---- predicates and distance ----
+ * Any geometry types. Decided on the same 1/256 px grid as the operations. */
+
+/* Whether "a <predicate> b" holds: *out is 1 or 0. distance and units are for
+ * WSIANNOTATIONS_DWITHIN, and ignored otherwise. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_holds(
+    const wsiannotations_geometry* a, wsiannotations_predicate predicate, const wsiannotations_geometry* b,
+    double distance, const wsiannotations_units* units, int* out);
+
+/* The shortest distance between a and b; 0 when they intersect. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_distance(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, const wsiannotations_units* units,
+    double* out);
+
+/* The closest pair of points, one on a and one on b, as out[4] = {ax, ay, bx, by} in pixels
+ * (shapely's nearest_points; the segment between them is shortest_line). *distance (if not
+ * null) is their distance, in units. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_nearest_points(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, const wsiannotations_units* units,
+    double out[4], double* distance);
+
+/* The indices of the items for which "item <predicate> region" holds (the items within the
+ * region, the items within a distance of it, ...), in order. indices must have room for
+ * count; *selected is how many were written. The region is prepared once, so many items
+ * are fast. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_select(
+    const wsiannotations_geometry* const* items, size_t count, wsiannotations_predicate predicate,
+    const wsiannotations_geometry* region, double distance, const wsiannotations_units* units, size_t* indices,
+    size_t* selected);
+
+/* The same for points given as xy[2 * count] = {x0, y0, x1, y1, ...}: detections and cells,
+ * without making a geometry for each. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_select_points(
+    const double* xy, size_t count, wsiannotations_predicate predicate, const wsiannotations_geometry* region,
+    double distance, const wsiannotations_units* units, size_t* indices, size_t* selected);
 
 #ifdef __cplusplus
 }

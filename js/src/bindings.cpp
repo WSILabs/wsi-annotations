@@ -203,9 +203,91 @@ double length(const val& lines, const val& options) {
     });
 }
 
+// ---- predicates and distance: shapes as { points: Float64Array, lines: [Float64Array],
+// areas: [[Float64Array]] } (any of them may be missing) ----
+
+g::Shape toShape(const val& s) {
+    g::Shape out;
+    if (!s["points"].isUndefined()) out.points = toPoints(s["points"]);
+    if (!s["lines"].isUndefined()) {
+        const unsigned n = s["lines"]["length"].as<unsigned>();
+        for (unsigned i = 0; i < n; ++i) out.lines.push_back(toPoints(s["lines"][i]));
+    }
+    if (!s["areas"].isUndefined()) out.areas = toMultiPolygon(s["areas"]);
+    return out;
+}
+
+g::Predicate predicateOf(const std::string& p) {
+    static const std::pair<const char*, g::Predicate> names[] = {
+        {"intersects", g::Predicate::Intersects}, {"disjoint", g::Predicate::Disjoint},
+        {"touches", g::Predicate::Touches},       {"within", g::Predicate::Within},
+        {"coveredBy", g::Predicate::CoveredBy},   {"contains", g::Predicate::Contains},
+        {"covers", g::Predicate::Covers},         {"equals", g::Predicate::Equals},
+        {"dwithin", g::Predicate::DWithin}};
+    for (const auto& [name, pred] : names)
+        if (p == name) return pred;
+    throwJs("unknown predicate " + p);
+}
+
+val indices(const std::vector<size_t>& hits) {
+    val out = val::global("Uint32Array").new_(hits.size());
+    for (size_t i = 0; i < hits.size(); ++i) out.set(i, unsigned(hits[i]));
+    return out;
+}
+
+bool holds(const val& a, const std::string& predicate, const val& b, double distance, const val& options) {
+    return guarded("predicate", [&] {
+        const g::Predicate p = predicateOf(predicate);
+        if (p == g::Predicate::DWithin) return g::dwithin(toShape(a), toShape(b), distance, units(options));
+        return !g::select({toShape(a)}, p, toShape(b)).empty();
+    });
+}
+
+double shapeDistance(const val& a, const val& b, const val& options) {
+    return guarded("distance", [&] { return g::distance(toShape(a), toShape(b), units(options)); });
+}
+
+val nearestPoints(const val& a, const val& b, const val& options) {
+    return guarded("nearestPoints", [&] {
+        const g::NearestPoints n = g::nearestPoints(toShape(a), toShape(b), units(options));
+        val out = val::global("Float64Array").new_(5);
+        out.set(0, n.a.x);
+        out.set(1, n.a.y);
+        out.set(2, n.b.x);
+        out.set(3, n.b.y);
+        out.set(4, n.distance);
+        return out;
+    });
+}
+
+val selectShapes(const val& items, const std::string& predicate, const val& region, double distance,
+                 const val& options) {
+    return guarded("select", [&] {
+        std::vector<g::Shape> shapes;
+        const unsigned n = items["length"].as<unsigned>();
+        shapes.reserve(n);
+        for (unsigned i = 0; i < n; ++i) shapes.push_back(toShape(items[i]));
+        return indices(g::select(shapes, predicateOf(predicate), toShape(region), distance, units(options)));
+    });
+}
+
+val selectPoints(const val& xy, const std::string& predicate, const val& region, double distance, const val& options) {
+    return guarded("selectPoints", [&] {
+        const std::vector<g::Point> pts = toPoints(xy);
+        std::vector<g::Shape> shapes(pts.size());
+        for (size_t i = 0; i < pts.size(); ++i) shapes[i].points = {pts[i]};
+        return indices(g::select(shapes, predicateOf(predicate), toShape(region), distance, units(options)));
+    });
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
+    emscripten::function("holds", &holds);
+    emscripten::function("distance", &shapeDistance);
+    emscripten::function("nearestPoints", &nearestPoints);
+    emscripten::function("select", &selectShapes);
+    emscripten::function("selectPoints", &selectPoints);
     emscripten::function("union", &unite);
     emscripten::function("difference", &difference);
     emscripten::function("intersection", &intersection);

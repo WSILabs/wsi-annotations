@@ -1,0 +1,43 @@
+{
+  "description": "Two lines crossing.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          5.0,
+          -5.0
+        ],
+        [
+          5.0,
+          5.0
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": false,
+    "within": false,
+    "coveredBy": false,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

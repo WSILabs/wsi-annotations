@@ -1,6 +1,7 @@
 // The C API over the C++ core. No exception crosses this boundary.
 #include "wsiannotations.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -340,5 +341,95 @@ wsiannotations_status wsiannotations_split(const wsiannotations_geometry* areas,
     return guarded([&] { return give(geometry::splitByLines(areas->g.toMultiPolygon(), cuts), out); });
 }
 
-}  // extern "C"
+namespace {
 
+wsiannotations_status checkPredicate(wsiannotations_predicate p) {
+    if (p < WSIANNOTATIONS_INTERSECTS || p > WSIANNOTATIONS_DWITHIN)
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown predicate");
+    return WSIANNOTATIONS_OK;
+}
+
+wsiannotations_status selected(const std::vector<size_t>& hits, size_t* indices, size_t* count) {
+    std::copy(hits.begin(), hits.end(), indices);
+    *count = hits.size();
+    return WSIANNOTATIONS_OK;
+}
+
+}  // namespace
+
+wsiannotations_status wsiannotations_holds(const wsiannotations_geometry* a, wsiannotations_predicate predicate,
+                                           const wsiannotations_geometry* b, double distance,
+                                           const wsiannotations_units* units, int* out) {
+    if (!a || !b || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (auto st = checkPredicate(predicate)) return st;
+    return guarded([&] {
+        const geometry::Shape sa = a->g.toShape(), sb = b->g.toShape();
+        if (predicate == WSIANNOTATIONS_DWITHIN) {
+            *out = geometry::dwithin(sa, sb, distance, unitsOf(units)) ? 1 : 0;
+        } else {
+            *out = geometry::select({sa}, static_cast<geometry::Predicate>(predicate), sb).empty() ? 0 : 1;
+        }
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_distance(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                                              const wsiannotations_units* units, double* out) {
+    if (!a || !b || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        *out = geometry::distance(a->g.toShape(), b->g.toShape(), unitsOf(units));
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_nearest_points(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                                                    const wsiannotations_units* units, double out[4], double* distance) {
+    if (!a || !b || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        const geometry::NearestPoints n = geometry::nearestPoints(a->g.toShape(), b->g.toShape(), unitsOf(units));
+        out[0] = n.a.x;
+        out[1] = n.a.y;
+        out[2] = n.b.x;
+        out[3] = n.b.y;
+        if (distance) *distance = n.distance;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_select(const wsiannotations_geometry* const* items, size_t count,
+                                            wsiannotations_predicate predicate, const wsiannotations_geometry* region,
+                                            double distance, const wsiannotations_units* units, size_t* indices,
+                                            size_t* selected_count) {
+    if (!region || !selected_count || (count && (!items || !indices)))
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (auto st = checkPredicate(predicate)) return st;
+    std::vector<geometry::Shape> shapes;
+    shapes.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        if (!items[i]) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null geometry");
+        shapes.push_back(items[i]->g.toShape());
+    }
+    return guarded([&] {
+        return selected(geometry::select(shapes, static_cast<geometry::Predicate>(predicate), region->g.toShape(),
+                                         distance, unitsOf(units)),
+                        indices, selected_count);
+    });
+}
+
+wsiannotations_status wsiannotations_select_points(const double* xy, size_t count, wsiannotations_predicate predicate,
+                                                   const wsiannotations_geometry* region, double distance,
+                                                   const wsiannotations_units* units, size_t* indices,
+                                                   size_t* selected_count) {
+    if (!region || !selected_count || (count && (!xy || !indices)))
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (auto st = checkPredicate(predicate)) return st;
+    return guarded([&] {
+        std::vector<geometry::Shape> shapes(count);
+        for (size_t i = 0; i < count; ++i) shapes[i].points = {{xy[2 * i], xy[2 * i + 1]}};
+        return selected(geometry::select(shapes, static_cast<geometry::Predicate>(predicate), region->g.toShape(),
+                                         distance, unitsOf(units)),
+                        indices, selected_count);
+    });
+}
+
+}  // extern "C"

@@ -1,0 +1,73 @@
+{
+  "description": "A point in a hole is outside the area.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        15.0,
+        15.0
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            20.0,
+            10.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            10.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": false,
+    "disjoint": true,
+    "touches": false,
+    "within": false,
+    "coveredBy": false,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

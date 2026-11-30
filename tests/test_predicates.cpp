@@ -1,0 +1,160 @@
+// Predicates and distance, with shapely's (OGC) meanings, case by case.
+#include <cmath>
+
+#include "doctest.h"
+#include "wsiannotations/geometry.hpp"
+
+using namespace wsiannotations::geometry;
+
+namespace {
+
+Shape area(double x0, double y0, double x1, double y1) {
+    Shape s;
+    s.areas = {{{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}}};
+    return s;
+}
+Shape donut() {
+    Shape s = area(0, 0, 30, 30);
+    s.areas[0].push_back({{10, 10}, {20, 10}, {20, 20}, {10, 20}, {10, 10}});
+    return s;
+}
+Shape point(double x, double y) {
+    Shape s;
+    s.points = {{x, y}};
+    return s;
+}
+Shape line(std::initializer_list<Point> pts) {
+    Shape s;
+    s.lines = {Line(pts)};
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("point and area") {
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(intersects(point(5, 5), sq));
+    CHECK(within(point(5, 5), sq));
+    CHECK(contains(sq, point(5, 5)));
+    CHECK(!touches(point(5, 5), sq));
+    // on the boundary: intersects and touches, covered by but not within
+    CHECK(intersects(point(10, 5), sq));
+    CHECK(touches(point(10, 5), sq));
+    CHECK(!within(point(10, 5), sq));
+    CHECK(coveredBy(point(10, 5), sq));
+    CHECK(touches(point(0, 0), sq));  // a corner
+    CHECK(disjoint(point(11, 5), sq));
+    // a hole is outside
+    CHECK(disjoint(point(15, 15), donut()));
+    CHECK(within(point(5, 5), donut()));
+    CHECK(touches(point(10, 15), donut()));  // on the hole's edge
+}
+
+TEST_CASE("area and area") {
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(intersects(sq, area(5, 5, 15, 15)));
+    CHECK(!touches(sq, area(5, 5, 15, 15)));
+    CHECK(!within(sq, area(5, 5, 15, 15)));
+    CHECK(touches(sq, area(10, 0, 20, 10)));   // sharing an edge
+    CHECK(touches(sq, area(10, 10, 20, 20)));  // sharing a corner
+    CHECK(disjoint(sq, area(11, 0, 20, 10)));
+    CHECK(within(area(2, 2, 8, 8), sq));
+    CHECK(within(area(0, 0, 5, 5), sq));  // inside, touching the boundary from within
+    CHECK(contains(sq, area(0, 0, 5, 5)));
+    CHECK(covers(sq, sq));
+    CHECK(equals(sq, area(0, 0, 10, 10)));
+    CHECK(!equals(sq, area(0, 0, 10, 11)));
+    // in the hole: disjoint from the donut, though inside its outer ring
+    CHECK(disjoint(area(12, 12, 18, 18), donut()));
+    CHECK(touches(area(10, 10, 20, 20), donut()));  // filling the hole exactly
+    // an island in the hole is a part of its own
+    Shape island = donut();
+    island.areas.push_back({{{12, 12}, {18, 12}, {18, 18}, {12, 18}, {12, 12}}});
+    CHECK(within(area(13, 13, 14, 14), island));
+}
+
+TEST_CASE("line and area") {
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(within(line({{2, 2}, {8, 8}}), sq));
+    CHECK(intersects(line({{-5, 5}, {15, 5}}), sq));  // crosses, no vertex inside
+    CHECK(!within(line({{-5, 5}, {15, 5}}), sq));
+    CHECK(touches(line({{0, -5}, {0, 15}}), sq));  // along the left edge
+    CHECK(coveredBy(line({{0, 2}, {0, 8}}), sq));  // on the edge: covered, not within
+    CHECK(!within(line({{0, 2}, {0, 8}}), sq));
+    CHECK(touches(line({{10, 5}, {20, 5}}), sq));  // starts on the boundary, goes out
+    CHECK(disjoint(line({{11, 0}, {11, 10}}), sq));
+    CHECK(intersects(line({{-5, -5}, {15, 15}}), sq));  // through two corners
+    CHECK(!within(line({{5, 5}, {15, 15}}), sq));
+}
+
+TEST_CASE("line and line, point and line") {
+    const Shape h = line({{0, 0}, {10, 0}});
+    CHECK(intersects(h, line({{5, -5}, {5, 5}})));
+    CHECK(!touches(h, line({{5, -5}, {5, 5}})));  // a crossing meets their interiors
+    CHECK(touches(h, line({{10, 0}, {10, 5}})));  // end to end
+    CHECK(touches(h, line({{5, 0}, {5, 5}})));    // one's end on the other's middle
+    CHECK(!touches(h, line({{2, 0}, {8, 0}})));   // overlapping
+    CHECK(within(line({{2, 0}, {8, 0}}), h));
+    CHECK(disjoint(h, line({{0, 1}, {10, 1}})));
+    CHECK(within(point(5, 0), h));
+    CHECK(touches(point(0, 0), h));  // a line's end is its boundary
+    CHECK(disjoint(point(5, 1), h));
+    CHECK(equals(point(1, 2), point(1, 2)));
+    CHECK(disjoint(point(1, 2), point(1, 3)));
+}
+
+TEST_CASE("distance and nearest points") {
+    const Shape sq = area(0, 0, 10, 10);
+    CHECK(distance(point(15, 5), sq) == 5);
+    CHECK(distance(point(13, 14), sq) == 5);  // to the corner (10, 10)
+    CHECK(distance(point(5, 5), sq) == 0);
+    CHECK(distance(point(15, 15), donut()) == 5);  // the hole is outside: 5 px to its edge
+    CHECK(distance(area(20, 0, 30, 10), sq) == 10);
+    CHECK(distance(line({{12, -5}, {12, 15}}), sq) == 2);
+    NearestPoints n = nearestPoints(point(15, 5), sq);
+    CHECK(n.a == Point{15, 5});
+    CHECK(n.b == Point{10, 5});
+    CHECK(n.distance == 5);
+    n = nearestPoints(point(5, 5), sq);
+    CHECK(n.distance == 0);
+    CHECK(n.a == n.b);
+}
+
+TEST_CASE("distance in µm, with non-square pixels") {
+    const Units u = Units::microns(0.5, 0.25);
+    CHECK(distance(point(20, 0), point(0, 0), u) == 10);  // 20 px wide = 10 µm
+    CHECK(distance(point(0, 20), point(0, 0), u) == 5);   // 20 px tall = 5 µm
+    CHECK(dwithin(point(0, 20), point(0, 0), 5, u));
+    CHECK(!dwithin(point(20, 0), point(0, 0), 5, u));
+}
+
+TEST_CASE("select: many items against one region") {
+    const Shape sq = area(0, 0, 10, 10);
+    const std::vector<Shape> items{point(5, 5),  point(10, 5), point(15, 5), line({{-5, 5}, {15, 5}}),
+                                   area(2, 2, 3, 3), area(20, 20, 30, 30)};
+    CHECK(select(items, Predicate::Within, sq) == std::vector<size_t>{0, 4});
+    CHECK(select(items, Predicate::CoveredBy, sq) == std::vector<size_t>{0, 1, 4});
+    CHECK(select(items, Predicate::Intersects, sq) == std::vector<size_t>{0, 1, 3, 4});
+    CHECK(select(items, Predicate::Disjoint, sq) == std::vector<size_t>{2, 5});
+    CHECK(select(items, Predicate::Touches, sq) == std::vector<size_t>{1});
+    CHECK(select(items, Predicate::DWithin, sq, 5) == std::vector<size_t>{0, 1, 2, 3, 4});
+    CHECK(select(items, Predicate::DWithin, sq, 4.9) == std::vector<size_t>{0, 1, 3, 4});
+    CHECK(select(items, Predicate::DWithin, sq, 14.2) == std::vector<size_t>{0, 1, 2, 3, 4, 5});  // 10√2 = 14.14
+    CHECK(select(items, Predicate::DWithin, sq, 14.1) == std::vector<size_t>{0, 1, 2, 3, 4});
+}
+
+TEST_CASE("select: many points against a detailed region") {
+    // A 4096-vertex circle of radius 1000, and 99,856 points on a 7 px grid around it.
+    const double pi = 3.14159265358979323846;
+    Shape circle;
+    Ring r;
+    for (int i = 0; i <= 4096; ++i)
+        r.push_back({1000 * std::cos(2 * pi * (i % 4096) / 4096), 1000 * std::sin(2 * pi * (i % 4096) / 4096)});
+    circle.areas = {{r}};
+    std::vector<Shape> pts;
+    for (int i = 0; i < 316 * 316; ++i) pts.push_back(point(-1100 + (i % 316) * 7, -1100 + (i / 316) * 7));
+    const auto inside = select(pts, Predicate::Within, circle);
+    CHECK(double(inside.size()) == doctest::Approx(pi * 1000 * 1000 / 49).epsilon(0.01));
+    const auto near = select(pts, Predicate::DWithin, circle, 50);
+    CHECK(double(near.size()) == doctest::Approx(pi * 1050 * 1050 / 49).epsilon(0.01));
+}

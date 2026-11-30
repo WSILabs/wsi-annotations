@@ -27,8 +27,8 @@ pixels or µm like the operations already there.
 
 | | What | Why, for annotations on whole-slide images |
 |---|---|---|
-| **P1** | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
-| **P2** | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
+| **P1** ✓ | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
+| **P2** ✓ | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
 | **P3** | `bounds`, `envelope`, and **clip to a rectangle** (Clipper2's `RectClip`) | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
 | **P4** | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
 | **P5** | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
@@ -102,9 +102,9 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 
 | shapely | Disposition | Notes |
 |---|---|---|
-| `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals` | P1 | Clipper2's `PointInPolygon`, an intersection test, and clipping lines against areas. |
-| `dwithin` | P1 | Distance (P2) against a threshold, with an early out. |
-| `contains_xy`, `intersects_xy` | P1 | The point forms; the common case for detections. |
+| `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals` | **Have** | Exact orientation tests on the grid, a point-in-area index (edges in horizontal stripes), and Clipper2 for lines against areas. Matches shapely on 3,200 random pairs of every geometry type (`python/tests/test_vs_shapely.py`). |
+| `dwithin` | **Have** | For many items, the region grown by just under and just over the distance decides all but a thin shell, which gets an exact distance. |
+| `contains_xy`, `intersects_xy` | **Have** | As `select_points`: any predicate, for points given as coordinates. |
 | `contains_properly` | Later | |
 | `crosses`, `overlaps` | Skip | GIS distinctions that `intersects`, `contains` and `touches` cover for annotations. |
 | `relate`, `relate_pattern` | Skip | The DE-9IM matrix; GIS detail. |
@@ -120,7 +120,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 |---|---|---|
 | `area` | **Have** | Pixels² or µm². |
 | `length` | **Have** | Lines; perimeter for polygons. |
-| `distance` | P2 | Point to segment, the minimum over segments (with the spatial index for many features); 0 when they intersect. |
+| `distance` | **Have** | The minimum over points and segments; 0 when they intersect. Matches shapely. |
 | `bounds`, `total_bounds` | P3 | |
 | `hausdorff_distance` | P6 | Discrete, on the vertices (optionally densified), as GEOS. |
 | IoU, Dice | P6 | Not in shapely: intersection and union areas. |
@@ -130,7 +130,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 
 | shapely | Disposition | Notes |
 |---|---|---|
-| `nearest_points`, `shortest_line` | P2 | Come with distance. |
+| `nearest_points`, `shortest_line` | **Have** | |
 | `line_interpolate_point`, `line_locate_point` (`interpolate`, `project`), `substring` | Later | The prior art used them only to snap a line's ends onto a band, which split now handles. |
 | `line_merge`, `linemerge` | Later | Joining touching line pieces, e.g. a line drawn in strokes. |
 | `shared_paths` | Skip | |
@@ -163,13 +163,13 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `from_wkb`, `to_wkb` | Model | Planned interop (plan.md, step 4). |
 | `from_wkt`, `to_wkt` | Later | |
 | `from_ragged_array`, `to_ragged_array` | Later | Fast numpy exchange for many features in Python. |
-| `prepare`, `destroy_prepared` | Internal | Preparing a region for many predicates is what P1's bulk queries do inside. |
+| `prepare`, `destroy_prepared` | Internal | `select` prepares the region once. |
 
 ### Spatial index (`STRtree`)
 
 | shapely | Disposition | Notes |
 |---|---|---|
-| `STRtree.query`, `query_nearest`, `nearest` | Internal | Behind P1's bulk predicates and P2's nearest feature: "which of 200,000 detections are in this region" needs one. Not offered on its own (plan.md: spatial indexes are out of scope as a feature). |
+| `STRtree.query`, `query_nearest`, `nearest` | Internal | Behind `select` (a bounding-box filter, and the region's edges indexed for point location) and P2's nearest feature: "which of 200,000 detections are in this region" needs one. Not offered on its own (plan.md: spatial indexes are out of scope as a feature). |
 
 ### Other `shapely.ops`
 

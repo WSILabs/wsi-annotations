@@ -1,0 +1,67 @@
+{
+  "description": "A hole is outside: 5 px to its edge.",
+  "operation": "distance",
+  "input": [
+    {
+      "type": "Point",
+      "coordinates": [
+        15.0,
+        15.0
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            0.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            0.0,
+            30.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            20.0,
+            10.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            10.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "distance": 5.0,
+    "tolerance": 1e-09
+  }
+}

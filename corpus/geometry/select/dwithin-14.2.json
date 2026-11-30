@@ -1,0 +1,135 @@
+{
+  "description": "Items within 14.2 px: the far square's corner is 10\u221a2 = 14.14 px away.",
+  "operation": "select",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        5.0,
+        5.0
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        10.0,
+        5.0
+      ]
+    },
+    {
+      "type": "Point",
+      "coordinates": [
+        15.0,
+        5.0
+      ]
+    },
+    {
+      "type": "LineString",
+      "coordinates": [
+        [
+          -5.0,
+          5.0
+        ],
+        [
+          15.0,
+          5.0
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3.0,
+            2.0
+          ],
+          [
+            3.0,
+            3.0
+          ],
+          [
+            2.0,
+            3.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            30.0,
+            20.0
+          ],
+          [
+            30.0,
+            30.0
+          ],
+          [
+            20.0,
+            30.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            30.0,
+            20.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "predicate": "dwithin",
+    "distance": 14.2
+  },
+  "expect": {
+    "indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  }
+}

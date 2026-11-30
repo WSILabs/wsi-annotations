@@ -1153,6 +1153,22 @@ geometry::MultiPolygon Geometry::toMultiPolygon() const {
     return mp;
 }
 
+geometry::Shape Geometry::toShape() const {
+    geometry::Shape s;
+    switch (type) {
+    case GeometryType::Point:
+    case GeometryType::MultiPoint:
+        for (const auto& part : parts) s.points.push_back(part.at(0).at(0));
+        break;
+    case GeometryType::LineString:
+    case GeometryType::MultiLineString:
+        for (const auto& part : parts) s.lines.push_back(part.at(0));
+        break;
+    default: s.areas = toMultiPolygon();
+    }
+    return s;
+}
+
 Geometry Geometry::fromMultiPolygon(const geometry::MultiPolygon& mp) {
     Geometry g;
     g.type = mp.size() == 1 ? GeometryType::Polygon : GeometryType::MultiPolygon;

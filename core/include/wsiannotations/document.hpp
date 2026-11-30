@@ -41,6 +41,8 @@ struct Geometry {
     geometry::MultiPolygon toMultiPolygon() const;
     // A Polygon when there's one part, else a MultiPolygon.
     static Geometry fromMultiPolygon(const geometry::MultiPolygon& mp);
+    // Any type as the geometry module's Shape (points, lines, areas), for predicates.
+    geometry::Shape toShape() const;
 };
 
 struct Feature {

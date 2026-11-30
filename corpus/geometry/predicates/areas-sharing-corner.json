@@ -1,0 +1,71 @@
+{
+  "description": "Two squares sharing a corner touch.",
+  "operation": "predicates",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            20.0,
+            10.0
+          ],
+          [
+            20.0,
+            20.0
+          ],
+          [
+            10.0,
+            20.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            10.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "intersects": true,
+    "disjoint": false,
+    "touches": true,
+    "within": false,
+    "coveredBy": false,
+    "contains": false,
+    "covers": false,
+    "equals": false
+  }
+}

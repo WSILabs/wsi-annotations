@@ -89,11 +89,29 @@ def _run(op, inp, params):
     pytest.skip(f"{op} not supported")
 
 
+PREDICATE_NAMES = {"intersects": "intersects", "disjoint": "disjoint", "touches": "touches", "within": "within",
+                   "coveredBy": "covered_by", "contains": "contains", "covers": "covers", "equals": "equals",
+                   "dwithin": "dwithin"}
+
+
 @pytest.mark.parametrize("path", FIXTURES, ids=_id)
 def test_geometry_fixture(path):
     fx = json.loads(path.read_text(encoding="utf-8"))
-    result = _run(fx["operation"], fx["input"], fx["params"])
-    want = fx["expect"]
+    op, inp, params, want = fx["operation"], fx["input"], fx["params"], fx["expect"]
+    units = wa.Units(params["units"]["mppX"], params["units"]["mppY"]) if "units" in params else None
+    if op == "predicates":
+        for key, value in want.items():
+            assert getattr(wa, PREDICATE_NAMES[key])(inp[0], inp[1]) == value, key
+        return
+    if op == "distance":
+        assert abs(wa.distance(inp[0], inp[1], units=units) - want["distance"]) <= want.get("tolerance", 1e-9) * max(
+            want["distance"], 1)
+        return
+    if op == "select":
+        got = wa.select(inp[1:], PREDICATE_NAMES[params["predicate"]], inp[0], params.get("distance", 0), units)
+        assert got == want["indices"]
+        return
+    result = _run(op, inp, params)
     tol = want.get("tolerance", 1e-6)
     if "area" in want:
         assert abs(result.area - want["area"]) <= tol * max(abs(want["area"]), 1)

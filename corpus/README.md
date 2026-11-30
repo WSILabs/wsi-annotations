@@ -91,6 +91,9 @@ tolerances, set per fixture.
 | `buffer` | one LineString or MultiLineString | `distance` (each side), `join`, `end` |
 | `simplify` | one area or line | `tolerance` |
 | `split` | one area, then the lines that cut it | |
+| `predicates` | two geometries, a then b | |
+| `distance` | two geometries | `units` |
+| `select` | the region, then the items | `predicate`, `distance` (for `dwithin`), `units` |
 
 - `join` is `round` (the default), `miter`, `square` or `bevel`; `miterLimit` defaults to 2.
 - `end` is `round` (the default), `flat` or `square` (flat, extended past the ends by the
@@ -98,7 +101,11 @@ tolerances, set per fixture.
 - `units: {"mppX", "mppY"}` makes distances µm, with that many µm per pixel; without it
   they're pixels.
 - `expect` measures the result in pixels: `area` (px²), `polygons`, `holes`, and
-  `vertices` (every ring's distinct vertices, or a line's positions). Each is optional. openscope-qt's operation tests (`tests/test_annotations.cpp`)
+  `vertices` (every ring's distinct vertices, or a line's positions). Each is optional.
+- `predicates` expects whether "a <predicate> b" holds for each of `intersects`,
+  `disjoint`, `touches`, `within`, `coveredBy`, `contains`, `covers` and `equals`, with
+  shapely's (OGC) meanings: shapely made these answers. `distance` expects `distance`;
+  `select` expects the `indices` of the items for which "item <predicate> region" holds. openscope-qt's operation tests (`tests/test_annotations.cpp`)
 are the first source of cases: holes, multipolygons, touching edges, self-intersecting
 input.
 
