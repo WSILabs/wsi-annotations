@@ -289,3 +289,34 @@ TEST_CASE("size of a circle and of a tilted rectangle") {
     CHECK(m.width == doctest::Approx(4));
     CHECK(feretDiameter(t).length == doctest::Approx(std::sqrt(144.0 + 16)));
 }
+
+// ---- agreement ----
+
+TEST_CASE("overlap: IoU and Dice") {
+    const Overlap o = overlap(area(0, 0, 10, 10).areas, area(5, 0, 15, 10).areas);
+    CHECK(o.intersection == 50);
+    CHECK(o.unionArea == 150);
+    CHECK(o.iou == doctest::Approx(1.0 / 3));
+    CHECK(o.dice == doctest::Approx(0.5));
+    CHECK(overlap(area(0, 0, 10, 10).areas, area(0, 0, 10, 10).areas).iou == 1);
+    CHECK(overlap(area(0, 0, 10, 10).areas, area(20, 0, 30, 10).areas).dice == 0);
+    // An annotation drawn as two overlapping parts isn't counted twice.
+    Shape twice = area(0, 0, 10, 10);
+    twice.areas.push_back(area(0, 0, 10, 10).areas[0]);
+    CHECK(overlap(twice.areas, area(0, 0, 10, 10).areas).iou == 1);
+    CHECK(std::isnan(overlap({}, {}).iou));
+    // µm²: a 10 x 10 px square at 0.5 µm per pixel is 25 µm².
+    CHECK(overlap(area(0, 0, 10, 10).areas, area(0, 0, 10, 10).areas, Units::microns(0.5, 0.5)).areaA == 25);
+}
+
+TEST_CASE("Hausdorff distance, as GEOS: vertices to the other's edges") {
+    CHECK(hausdorffDistance(area(0, 0, 10, 10), area(1, 0, 11, 10)) == 1);
+    CHECK(hausdorffDistance(area(4, 4, 6, 6), area(0, 0, 10, 10)) == doctest::Approx(std::sqrt(32.0)));
+    // A polygon counts as its rings: the centre point is 5 from the square's edges.
+    Shape pts;
+    pts.points = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {5, 5}};
+    CHECK(hausdorffDistance(pts, area(0, 0, 10, 10)) == 5);
+    CHECK(hausdorffDistance(line({{0, 0}, {10, 0}}), line({{0, 1}, {5, 3}, {10, 1}})) == 3);
+    CHECK(hausdorffDistance(line({{0, 0}, {10, 0}}), line({{0, 1}, {5, 3}, {10, 1}}), 0.25) == 3);
+    CHECK(hausdorffDistance(area(0, 0, 10, 10), area(1, 0, 11, 10), 0, Units::microns(0.5, 0.5)) == 0.5);
+}

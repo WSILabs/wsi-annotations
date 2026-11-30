@@ -312,6 +312,23 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_width(
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_bounding_circle(
     const wsiannotations_geometry* g, const wsiannotations_units* units, double out[3]);
 
+
+/* ---- agreement: two annotators, or a model and ground truth ---- */
+
+/* How much two area geometries overlap, each merged first: out[6] = {intersection, union,
+ * area_a, area_b, iou, dice}, areas in units² (µm² with units). iou and dice are NaN when
+ * both are empty. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_overlap(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, const wsiannotations_units* units,
+    double out[6]);
+
+/* The discrete Hausdorff distance, as GEOS and shapely compute it: the farthest any vertex
+ * of one lies from the other's edges (a polygon counts as its rings), both ways. densify
+ * in (0, 1] first splits each segment into 1 / densify parts; 0 doesn't. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_hausdorff_distance(
+    const wsiannotations_geometry* a, const wsiannotations_geometry* b, double densify,
+    const wsiannotations_units* units, double* out);
+
 #ifdef __cplusplus
 }
 #endif

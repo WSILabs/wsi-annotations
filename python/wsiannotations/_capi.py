@@ -96,6 +96,9 @@ _SIGNATURES = {
     "wsiannotations_minimum_rotated_rectangle": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_void_pp, c_double_p]),
     "wsiannotations_minimum_width": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
     "wsiannotations_minimum_bounding_circle": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_overlap": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, c_double_p]),
+    "wsiannotations_hausdorff_distance": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_double_p]),
     "wsiannotations_select_points": (
         ctypes.c_int,
         [c_double_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_size_p,

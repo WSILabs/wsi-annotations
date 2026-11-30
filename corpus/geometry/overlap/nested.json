@@ -1,0 +1,67 @@
+{
+  "description": "A small square inside a large one.",
+  "operation": "overlap",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            4.0,
+            2.0
+          ],
+          [
+            4.0,
+            4.0
+          ],
+          [
+            2.0,
+            4.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "iou": 0.04,
+    "dice": 0.07692307692307693,
+    "intersection": 4.0,
+    "tolerance": 1e-09
+  }
+}

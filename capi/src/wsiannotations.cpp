@@ -591,4 +591,30 @@ wsiannotations_status wsiannotations_minimum_bounding_circle(const wsiannotation
     });
 }
 
+wsiannotations_status wsiannotations_overlap(const wsiannotations_geometry* a, const wsiannotations_geometry* b,
+                                             const wsiannotations_units* units, double out[6]) {
+    if (!out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (auto st = needAreas({a, b})) return st;
+    return guarded([&] {
+        const geometry::Overlap o = geometry::overlap(a->g.toMultiPolygon(), b->g.toMultiPolygon(), unitsOf(units));
+        out[0] = o.intersection;
+        out[1] = o.unionArea;
+        out[2] = o.areaA;
+        out[3] = o.areaB;
+        out[4] = o.iou;
+        out[5] = o.dice;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_hausdorff_distance(const wsiannotations_geometry* a,
+                                                        const wsiannotations_geometry* b, double densify,
+                                                        const wsiannotations_units* units, double* out) {
+    if (!a || !b || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] {
+        *out = geometry::hausdorffDistance(a->g.toShape(), b->g.toShape(), densify, unitsOf(units));
+        return WSIANNOTATIONS_OK;
+    });
+}
+
 }  // extern "C"
