@@ -54,18 +54,7 @@ def test_document_round_trip(path, validate):
     assert not errors
 
 
-# Known properties with values the schema rejects are kept as read today, so the writer
-# writes them back. Waiting on a decision: repair, clamp or drop them on read (and report),
-# or keep them. strict: these start failing the run once the reader changes.
-PENDING = {"created-without-ms.json", "unknown-shape-hint.json"}
-
-
-def _invalid_cases():
-    return [pytest.param(p, marks=pytest.mark.xfail(strict=True, reason="pending: invalid property values"))
-            if p.name in PENDING else p for p in INVALID]
-
-
-@pytest.mark.parametrize("path", _invalid_cases(), ids=_id)
+@pytest.mark.parametrize("path", INVALID, ids=_id)
 def test_any_input_writes_a_valid_document(path, validate):
     text = path.read_text(encoding="utf-8")
     if json.loads(text).get("wsiAnnotations", {}).get("version", "1.0").startswith("2."):

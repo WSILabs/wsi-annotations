@@ -109,6 +109,252 @@ std::string hex(Rgb c) {
     return buf;
 }
 
+// ---- defined properties ------------------------------------------------------------------
+
+// Normalized: an accepted form rewritten in the written form (a color as [r, g, b]), not reported.
+enum class Verdict { Valid, Normalized, Repaired, Invalid };
+
+enum class Kind { String, Bool, Range, Positive, Enum, Timestamp, Color };
+
+// A property model.md defines, and what a valid value is (schema/wsi-annotations-1.0).
+struct PropertyRule {
+    const char* key;
+    Kind kind;
+    double lo, hi;            // Range
+    const char* values[5];    // Enum, null-terminated
+    const char* expect;       // for the report
+};
+
+constexpr double kNoLimit = 1e308;
+
+const PropertyRule kPropertyRules[] = {
+    {"name", Kind::String, 0, 0, {}, "not a string"},
+    {"description", Kind::String, 0, 0, {}, "not a string"},
+    {"color", Kind::Color, 0, 0, {}, "not a color"},
+    {"fillOpacity", Kind::Range, 0, 1, {}, "not a number"},
+    {"strokeWidth", Kind::Range, 0, kNoLimit, {}, "not a number"},
+    {"isLocked", Kind::Bool, 0, 0, {}, "not true or false"},
+    {"objectType", Kind::Enum, 0, 0, {"annotation", "detection"}, "not annotation or detection"},
+    {"created", Kind::Timestamp, 0, 0, {}, "not an ISO 8601 time"},
+    {"type", Kind::Enum, 0, 0, {"arrow", "measure"}, "not arrow or measure"},
+    {"arrowSize", Kind::Range, 4, 30, {}, "not a number"},
+    {"markerShape", Kind::Enum, 0, 0, {"circle", "square", "diamond", "cross"}, "not circle, square, diamond or cross"},
+    {"markerSize", Kind::Range, 4, 24, {}, "not a number"},
+    {"radius", Kind::Positive, 0, 0, {}, "not a positive number"},
+    {"shape", Kind::Enum, 0, 0, {"square", "ellipse"}, "not square or ellipse"},
+};
+
+std::string jsonString(const std::string& s) {
+    MutDocPtr m(yyjson_mut_doc_new(nullptr));
+    yyjson_mut_doc_set_root(m.get(), yyjson_mut_strncpy(m.get(), s.data(), s.size()));
+    size_t len = 0;
+    char* out = yyjson_mut_write(m.get(), 0, &len);
+    std::string r(out, len);
+    std::free(out);
+    return r;
+}
+
+std::string jsonNumber(double d) {
+    MutDocPtr m(yyjson_mut_doc_new(nullptr));
+    yyjson_mut_val* v = std::floor(d) == d && std::abs(d) < 9007199254740992.0 ? yyjson_mut_sint(m.get(), int64_t(d))
+                                                                               : yyjson_mut_real(m.get(), d);
+    yyjson_mut_doc_set_root(m.get(), v);
+    size_t len = 0;
+    char* out = yyjson_mut_write(m.get(), 0, &len);
+    std::string r(out, len);
+    std::free(out);
+    return r;
+}
+
+bool equalsIgnoringCase(const std::string& a, const char* b) {
+    if (a.size() != std::strlen(b)) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+            return false;
+    return true;
+}
+
+// Days since 1970-01-01 from a civil date, and back (H. Hinnant's algorithms).
+int64_t daysFromCivil(int64_t y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = unsigned(y - era * 400);
+    const unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + int64_t(doe) - 719468;
+}
+
+void civilFromDays(int64_t z, int64_t* y, unsigned* m, unsigned* d) {
+    z += 719468;
+    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = unsigned(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    *d = doy - (153 * mp + 2) / 5 + 1;
+    *m = mp < 10 ? mp + 3 : mp - 9;
+    *y = int64_t(yoe) + era * 400 + (*m <= 2);
+}
+
+// An ISO 8601 time as model.md writes it: UTC, milliseconds (2026-11-29T15:04:05.123Z).
+// Accepts a date alone, a space for the T, minutes without seconds, any number of
+// fraction digits (kept to milliseconds), and Z, an offset (converted to UTC) or no zone
+// (taken as UTC).
+bool repairTimestamp(const std::string& s, std::string* out) {
+    size_t i = 0;
+    auto digits = [&](size_t n, int* v) {
+        if (i + n > s.size()) return false;
+        int r = 0;
+        for (size_t k = 0; k < n; ++k) {
+            if (!std::isdigit(static_cast<unsigned char>(s[i + k]))) return false;
+            r = r * 10 + (s[i + k] - '0');
+        }
+        i += n;
+        *v = r;
+        return true;
+    };
+    auto expect = [&](char c) {
+        if (i < s.size() && s[i] == c) {
+            ++i;
+            return true;
+        }
+        return false;
+    };
+    int y, mo, d, h = 0, mi = 0, sec = 0, ms = 0, offset = 0;
+    if (!digits(4, &y) || !expect('-') || !digits(2, &mo) || !expect('-') || !digits(2, &d)) return false;
+    if (i < s.size()) {
+        if (!(expect('T') || expect('t') || expect(' '))) return false;
+        if (!digits(2, &h) || !expect(':') || !digits(2, &mi)) return false;
+        if (expect(':')) {
+            if (!digits(2, &sec)) return false;
+            if (expect('.') || expect(',')) {
+                int n = 0;
+                while (i < s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) {
+                    if (n < 3) ms = ms * 10 + (s[i] - '0');
+                    ++n;
+                    ++i;
+                }
+                if (n == 0) return false;
+                for (; n < 3; ++n) ms *= 10;
+            }
+        }
+        if (expect('Z') || expect('z')) {
+        } else if (i < s.size() && (s[i] == '+' || s[i] == '-')) {
+            const int sign = s[i++] == '-' ? -1 : 1;
+            int oh, om = 0;
+            if (!digits(2, &oh)) return false;
+            if (i < s.size()) {
+                expect(':');
+                if (!digits(2, &om)) return false;
+            }
+            if (oh > 23 || om > 59) return false;
+            offset = sign * (oh * 60 + om);
+        }
+        if (i != s.size()) return false;
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 59) return false;
+    const int64_t days = daysFromCivil(y, unsigned(mo), unsigned(d));
+    int64_t cy;
+    unsigned cm, cd;
+    civilFromDays(days, &cy, &cm, &cd);
+    if (cy != y || cm != unsigned(mo) || cd != unsigned(d)) return false;  // e.g. February 30
+    int64_t t = ((days * 24 + h) * 60 + mi - offset) * 60 + sec;
+    int64_t day = t >= 0 ? t / 86400 : (t - 86399) / 86400;
+    int64_t rest = t - day * 86400;
+    civilFromDays(day, &cy, &cm, &cd);
+    if (cy < 0 || cy > 9999) return false;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%04d-%02u-%02uT%02d:%02d:%02d.%03dZ", int(cy), cm, cd, int(rest / 3600),
+                  int(rest / 60 % 60), int(rest % 60), ms);
+    *out = buf;
+    return true;
+}
+
+// [r, g, b] with integers 0-255 is valid; the other forms model.md accepts (#rrggbb, extra
+// values, a packed integer) are normalized.
+Verdict checkColor(yyjson_val* v, std::string* now, Rgb* rgb) {
+    if (!parseColor(v, rgb)) return Verdict::Invalid;
+    bool exact = yyjson_is_arr(v) && yyjson_arr_size(v) == 3;
+    size_t idx, max;
+    yyjson_val* e;
+    if (exact) yyjson_arr_foreach(v, idx, max, e) exact = exact && yyjson_is_int(e);
+    if (exact) return Verdict::Valid;
+    *now = "[" + std::to_string(rgb->r) + "," + std::to_string(rgb->g) + "," + std::to_string(rgb->b) + "]";
+    return Verdict::Normalized;
+}
+
+Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now) {
+    switch (rule.kind) {
+    case Kind::String:
+        if (yyjson_is_str(v)) return Verdict::Valid;
+        if (yyjson_is_num(v) || yyjson_is_bool(v)) {
+            *now = jsonString(toText(v));
+            return Verdict::Repaired;
+        }
+        return Verdict::Invalid;
+    case Kind::Bool:
+        if (yyjson_is_bool(v)) return Verdict::Valid;
+        if (yyjson_is_str(v) && (equalsIgnoringCase(str(v), "true") || equalsIgnoringCase(str(v), "false"))) {
+            *now = equalsIgnoringCase(str(v), "true") ? "true" : "false";
+            return Verdict::Repaired;
+        }
+        if (yyjson_is_int(v) && (yyjson_get_num(v) == 0 || yyjson_get_num(v) == 1)) {
+            *now = yyjson_get_num(v) == 1 ? "true" : "false";
+            return Verdict::Repaired;
+        }
+        return Verdict::Invalid;
+    case Kind::Range:
+    case Kind::Positive: {
+        double d;
+        bool repaired = false;
+        if (yyjson_is_num(v)) {
+            d = yyjson_get_num(v);
+        } else if (yyjson_is_str(v)) {  // a number written as a string
+            const std::string s = str(v);
+            char* end = nullptr;
+            d = std::strtod(s.c_str(), &end);
+            if (s.empty() || end != s.c_str() + s.size() || !std::isfinite(d)) return Verdict::Invalid;
+            repaired = true;
+        } else {
+            return Verdict::Invalid;
+        }
+        if (rule.kind == Kind::Positive) {
+            if (!(d > 0)) return Verdict::Invalid;
+        } else if (d < rule.lo || d > rule.hi) {
+            d = d < rule.lo ? rule.lo : rule.hi;
+            repaired = true;
+        }
+        if (!repaired) return Verdict::Valid;
+        *now = jsonNumber(d);
+        return Verdict::Repaired;
+    }
+    case Kind::Enum:
+        if (!yyjson_is_str(v)) return Verdict::Invalid;
+        for (const char* allowed : rule.values) {
+            if (!allowed) break;
+            if (str(v) == allowed) return Verdict::Valid;
+            if (equalsIgnoringCase(str(v), allowed)) {
+                *now = jsonString(allowed);
+                return Verdict::Repaired;
+            }
+        }
+        return Verdict::Invalid;
+    case Kind::Timestamp: {
+        if (!yyjson_is_str(v)) return Verdict::Invalid;
+        std::string fixed;
+        if (!repairTimestamp(str(v), &fixed)) return Verdict::Invalid;
+        if (fixed == str(v)) return Verdict::Valid;
+        *now = jsonString(fixed);
+        return Verdict::Repaired;
+    }
+    case Kind::Color: {
+        Rgb rgb;
+        return checkColor(v, now, &rgb);
+    }
+    }
+    return Verdict::Invalid;
+}
+
 // ---- geometry ----------------------------------------------------------------------------
 
 bool readPosition(yyjson_val* v, geometry::Point* p) {
@@ -548,56 +794,90 @@ private:
         layer->features.push_back(std::move(feat));
     }
 
-    // Properties are kept as they are, except colors, which become [r, g, b]
-    // (model.md: writers write feature colors in QuPath's form).
-    std::string readProperties(yyjson_val* props, const std::string& path) {
-        yyjson_val* color = yyjson_obj_get(props, "color");
-        yyjson_val* cls = yyjson_obj_get(props, "classification");
-        yyjson_val* clsColor = yyjson_is_obj(cls) ? yyjson_obj_get(cls, "color") : nullptr;
-        if (yyjson_val* name = yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr; yyjson_is_str(name)) {
-            Rgb c{128, 128, 128};
-            if (clsColor) parseColor(clsColor, &c);
-            featureClasses_.push_back({str(name), c});
-        }
-        if (!needsNormalizing(color) && !needsNormalizing(clsColor)) return toText(props);
+    // A change to one defined property: its new value as JSON, or nothing to drop it.
+    struct Change {
+        bool inClassification;
+        const char* key;
+        std::optional<std::string> json;
+    };
 
+    // model.md, "Values out of range": unknown properties are kept as they are; a defined
+    // property whose value doesn't fit its type or range is repaired where it can be and
+    // dropped where it can't, and either way reported. Colors always become [r, g, b].
+    std::string readProperties(yyjson_val* props, const std::string& path) {
+        std::vector<Change> changes;
+        auto repaired = [&](bool inCls, const char* key, yyjson_val* was, std::string now) {
+            warn("property-repaired", std::string(key) + " " + toText(was) + " repaired to " + now,
+                 path + (inCls ? "/classification/" : "/") + key);
+            changes.push_back({inCls, key, std::move(now)});
+        };
+        auto normalized = [&](bool inCls, const char* key, std::string now) {
+            changes.push_back({inCls, key, std::move(now)});
+        };
+        auto dropped = [&](bool inCls, const char* key, yyjson_val* was, const char* why) {
+            warn("property-dropped", std::string(key) + " " + toText(was) + " dropped: " + why,
+                 path + (inCls ? "/classification/" : "/") + key);
+            changes.push_back({inCls, key, std::nullopt});
+        };
+
+        for (const PropertyRule& rule : kPropertyRules) {
+            yyjson_val* v = yyjson_obj_get(props, rule.key);
+            if (!v) continue;
+            std::string now;
+            switch (checkProperty(rule, v, &now)) {
+            case Verdict::Valid: break;
+            case Verdict::Normalized: normalized(false, rule.key, now); break;
+            case Verdict::Repaired: repaired(false, rule.key, v, now); break;
+            case Verdict::Invalid: dropped(false, rule.key, v, rule.expect); break;
+            }
+        }
+
+        // classification: {name, color}. A bare string is QuPath's older form of it.
+        yyjson_val* cls = yyjson_obj_get(props, "classification");
+        std::string className;
+        Rgb classColor{128, 128, 128};
+        if (yyjson_is_str(cls) && yyjson_get_len(cls) > 0) {
+            className = str(cls);
+            repaired(false, "classification", cls, toText(cls).insert(0, "{\"name\":") + "}");
+        } else if (cls) {
+            yyjson_val* name = yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr;
+            if (!yyjson_is_str(name) || yyjson_get_len(name) == 0) {
+                dropped(false, "classification", cls, "not {name, color} with a name");
+            } else {
+                className = str(name);
+                if (yyjson_val* c = yyjson_obj_get(cls, "color")) {
+                    std::string now;
+                    switch (checkColor(c, &now, &classColor)) {
+                    case Verdict::Valid: break;
+                    case Verdict::Normalized: normalized(true, "color", now); break;
+                    case Verdict::Repaired: repaired(true, "color", c, now); break;
+                    case Verdict::Invalid: dropped(true, "color", c, "not a color"); break;
+                    }
+                }
+            }
+        }
+        if (!className.empty()) featureClasses_.push_back({className, classColor});
+
+        if (changes.empty()) return toText(props);
         MutDocPtr m(yyjson_mut_doc_new(nullptr));
         yyjson_mut_val* obj = yyjson_val_mut_copy(m.get(), props);
         yyjson_mut_doc_set_root(m.get(), obj);
-        auto fix = [&](yyjson_mut_val* owner, yyjson_val* value, const char* key, const std::string& where) {
-            if (!needsNormalizing(value)) return;
-            Rgb c;
-            if (!parseColor(value, &c)) {
-                warn("bad-color", "a color that isn't #rrggbb, [r, g, b] or a packed integer; kept as is", where);
-                return;
+        for (const Change& c : changes) {
+            yyjson_mut_val* owner = c.inClassification ? yyjson_mut_obj_get(obj, "classification") : obj;
+            if (!owner) continue;
+            if (!c.json) {
+                yyjson_mut_obj_remove_key(owner, c.key);
+                continue;
             }
-            yyjson_mut_val* arr = yyjson_mut_arr(m.get());
-            yyjson_mut_arr_add_uint(m.get(), arr, c.r);
-            yyjson_mut_arr_add_uint(m.get(), arr, c.g);
-            yyjson_mut_arr_add_uint(m.get(), arr, c.b);
-            yyjson_mut_obj_replace(owner, yyjson_mut_str(m.get(), key), arr);
-        };
-        fix(obj, color, "color", path + "/color");
-        if (clsColor) fix(yyjson_mut_obj_get(obj, "classification"), clsColor, "color", path + "/classification/color");
+            DocPtr value = parse(*c.json);
+            yyjson_mut_obj_replace(owner, yyjson_mut_str(m.get(), c.key),
+                                   yyjson_val_mut_copy(m.get(), yyjson_doc_get_root(value.get())));
+        }
         size_t len = 0;
         char* s = yyjson_mut_write(m.get(), 0, &len);
         std::string out(s, len);
         std::free(s);
         return out;
-    }
-
-    // True unless the color is already [r, g, b] with integers 0-255.
-    static bool needsNormalizing(yyjson_val* c) {
-        if (!c) return false;
-        if (!yyjson_is_arr(c) || yyjson_arr_size(c) != 3) return true;
-        size_t idx, max;
-        yyjson_val* e;
-        yyjson_arr_foreach(c, idx, max, e) {
-            if (!yyjson_is_int(e)) return true;
-            const int64_t v = yyjson_is_sint(e) ? yyjson_get_sint(e) : int64_t(yyjson_get_uint(e));
-            if (v < 0 || v > 255) return true;
-        }
-        return false;
     }
 
     // model.md: a feature can name a class that isn't listed; readers add it to the end of

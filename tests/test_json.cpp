@@ -94,6 +94,55 @@ TEST_CASE("feature colors become [r, g, b]") {
     CHECK(props("[1,2,3]") == R"({"color":[1,2,3]})");
 }
 
+TEST_CASE("defined properties out of type or range are repaired or dropped, and reported") {
+    auto check = [](const std::string& in, const std::string& want, const char* code) {
+        auto r = read(doc(feature(R"("a")", in)));
+        CHECK_MESSAGE(onlyFeature(r).properties == want, in);
+        if (code) {
+            REQUIRE_MESSAGE(r.issues.size() == 1, in);
+            CHECK(r.issues[0].code == code);
+            CHECK(r.issues[0].path.find("/layers/0/features/0/properties/") == 0);
+        } else {
+            CHECK_MESSAGE(r.issues.empty(), in);
+        }
+    };
+    // timestamps: to UTC with milliseconds
+    check(R"({"created":"2026-11-29T15:04:05Z"})", R"({"created":"2026-11-29T15:04:05.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T15:04:05.123456Z"})", R"({"created":"2026-11-29T15:04:05.123Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T23:30:00+02:00"})", R"({"created":"2026-11-29T21:30:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-01-01T01:00:00.5+0300"})", R"({"created":"2025-12-31T22:00:00.500Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29"})", R"({"created":"2026-11-29T00:00:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29 15:04"})", R"({"created":"2026-11-29T15:04:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T15:04:05.123Z"})", R"({"created":"2026-11-29T15:04:05.123Z"})", nullptr);
+    check(R"({"created":"2026-02-30T00:00:00Z"})", "{}", "property-dropped");
+    check(R"({"created":"yesterday"})", "{}", "property-dropped");
+    // numbers: clamped to their range; a number written as a string is read
+    check(R"({"arrowSize":50})", R"({"arrowSize":30})", "property-repaired");
+    check(R"({"markerSize":1})", R"({"markerSize":4})", "property-repaired");
+    check(R"({"fillOpacity":"0.5"})", R"({"fillOpacity":0.5})", "property-repaired");
+    check(R"({"strokeWidth":-2})", R"({"strokeWidth":0})", "property-repaired");
+    check(R"({"radius":0})", "{}", "property-dropped");
+    check(R"({"arrowSize":"big"})", "{}", "property-dropped");
+    // enums: the right case, else dropped
+    check(R"({"shape":"Ellipse"})", R"({"shape":"ellipse"})", "property-repaired");
+    check(R"({"shape":"circle"})", "{}", "property-dropped");
+    check(R"({"objectType":"cell"})", "{}", "property-dropped");
+    // strings and booleans
+    check(R"({"name":42})", R"({"name":"42"})", "property-repaired");
+    check(R"({"name":{"x":1}})", "{}", "property-dropped");
+    check(R"({"isLocked":"true"})", R"({"isLocked":true})", "property-repaired");
+    check(R"({"isLocked":0})", R"({"isLocked":false})", "property-repaired");
+    // classification
+    check(R"({"classification":"Tumor"})", R"({"classification":{"name":"Tumor"}})", "property-repaired");
+    check(R"({"classification":{"color":[1,2,3]}})", "{}", "property-dropped");
+    check(R"({"classification":{"name":"T","color":"nope"}})", R"({"classification":{"name":"T"}})", "property-dropped");
+    // colors in an accepted form are rewritten quietly; others dropped
+    check(R"({"color":"#0a0b0c"})", R"({"color":[10,11,12]})", nullptr);
+    check(R"({"color":[300,0,0]})", "{}", "property-dropped");
+    // unknown properties are never touched
+    check(R"({"created2":"whenever","shape_":"circle"})", R"({"created2":"whenever","shape_":"circle"})", nullptr);
+}
+
 TEST_CASE("a class named by a feature but not listed is added to the end of the list") {
     auto r = read(R"({"classes":[{"name":"A","color":"#010203"}],"layers":[{"id":"l","features":[)" +
                   feature(R"("f")", R"({"classification":{"name":"B","color":[4,5,6]}})") + "]}]}");
