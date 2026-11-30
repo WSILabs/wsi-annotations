@@ -4,7 +4,8 @@
 [Decisions](#decisions). It's written from what openscope-qt reads and writes today:
 QuPath's GeoJSON conventions plus wsi-viewer's layer documents. Every app should be able
 to read and write it without loss. It becomes spec 1.0 once the corpus has expected JSON
-for it ([plan.md](plan.md), step 1).
+for it ([plan.md](plan.md), step 1). The written form is also a JSON Schema,
+[schema/](schema/README.md).
 
 ## Coordinates
 

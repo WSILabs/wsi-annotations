@@ -31,6 +31,7 @@ corpus/
   tools/
     fetch_slides.py       downloads slides.json into slides/ and checks them
     reference_reader.py   writes (or, with --check, checks) the expected JSON
+                          (../schema/validate.py checks it's a valid document)
   SOURCES.md              where each file came from and under what license
 ```
 
@@ -55,7 +56,8 @@ come out equal (see [Comparing documents](#comparing-documents)). The cases cove
 - edge cases: empty layers, a class list with no features, fractional and negative
   coordinates, open and closed rings, numeric ids.
 
-**Format reading.** Each format file reads as its `expected.json`.
+**Format reading.** Each format file reads as its `expected.json`, and every
+`expected.json` is a valid document ([schema/](../schema/README.md)).
 
 **Format writing.** Writing `expected.json` to the format, then reading it back, gives
 `expected.json` minus what the format can't hold. The writer's report of what it dropped
