@@ -1,0 +1,58 @@
+// Canonical JSON: reading (with model.md's leniency) and writing.
+#pragma once
+
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "wsiannotations/document.hpp"
+
+namespace wsiannotations {
+
+// Not JSON, or not something the model can read (the message says which).
+class ReadError : public std::runtime_error {
+public:
+    explicit ReadError(const std::string& what, std::string code = "parse")
+        : std::runtime_error(what), code_(std::move(code)) {}
+    const std::string& code() const { return code_; }
+
+private:
+    std::string code_;
+};
+
+struct ReadOptions {
+    // The layer name for inputs that aren't documents (a FeatureCollection, a Feature, a
+    // bare array of features): normally the file's name.
+    std::string name = "Annotations";
+    // A newer major version: false stops with a ReadError, true reads best effort and
+    // reports it.
+    bool bestEffortNewerMajor = false;
+};
+
+struct ReadResult {
+    Document document;
+    std::vector<Issue> issues;
+};
+
+// Reads a canonical document, or plain/QuPath GeoJSON (FeatureCollection, Feature, bare
+// array of features). Throws ReadError when the input can't be read at all; anything
+// smaller (a feature with bad geometry, a duplicate id) is fixed or skipped and reported.
+ReadResult readJson(std::string_view text, const ReadOptions& options = {});
+
+struct WriteOptions {
+    bool pretty = false;  // two-space indent
+};
+
+// Writes a valid spec 1.0 document (schema/wsi-annotations-1.0.schema.json).
+std::string writeJson(const Document& doc, const WriteOptions& options = {});
+
+// One geometry as a GeoJSON geometry object, and back. readGeometry throws ReadError for
+// anything the model wouldn't load (a GeometryCollection, too few positions, ...).
+Geometry readGeometry(std::string_view text);
+std::string writeGeometry(const Geometry& g);
+
+// The library's version, written as the document's writer.
+const char* libraryVersion();
+
+}  // namespace wsiannotations

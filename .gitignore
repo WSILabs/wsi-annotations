@@ -1,1 +1,7 @@
 __pycache__/
+/build*/
+/js/dist/
+/js/node_modules/
+.pytest_cache/
+*.egg-info/
+/dist/

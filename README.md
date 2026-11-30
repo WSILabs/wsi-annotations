@@ -4,15 +4,36 @@ One annotation model for whole-slide images, readers and writers for the vendor 
 and the conformance corpus they're tested against: the shared annotation library for
 WSILabs apps (openscope-qt, wsi-viewer and others).
 
-Status: spec and corpus. The library's language (Go or Rust) is decided by the
-go-clipper2 spike in [plan.md](plan.md). This work began in wsi-knowledge as
+Status: spec and corpus, and the library's skeleton: a C++ core over Clipper2 2.0.1, with
+three targets from the start, the C library `libwsiannotations`, the Python package
+`wsiannotations` and a browser build of the geometry (see [plan.md](plan.md), step 4).
+It reads and writes canonical JSON and does one operation, union, so far. This work began in wsi-knowledge as
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1), and its
 history came with it.
+
+## Building
+
+```
+cmake -S . -B build && cmake --build build && ctest --test-dir build   # C library, C++ tests, corpus
+pip install ".[test]" && pytest                                         # Python wheel and its tests
+emcmake cmake -S . -B build-js && cmake --build build-js                # browser build (Emscripten)
+cd js && npm test
+```
+
+| Directory | What |
+|-----------|------|
+| `core/geometry/` | Clipper2 and the operations; no I/O, so it also builds for the browser |
+| `core/` | The model and canonical JSON |
+| `capi/` | `wsiannotations.h`, the C API: `libwsiannotations` |
+| `python/` | The `wsiannotations` package: ctypes over the C library |
+| `js/` | `@wsilabs/wsiannotations-geometry`: the geometry as WebAssembly |
+| `tests/` | C++ tests and the corpus runner |
+| `third_party/` | Clipper2 2.0.1, yyjson 0.13.0, doctest 2.5.3, vendored unchanged |
 
 ## Contents
 
 - [plan.md](plan.md): goals, decisions so far, and the steps (spec, corpus, the
-  Go-or-Rust spike, library v1, vendor formats, adoption).
+  Clipper2 spike that chose C++, library v1, vendor formats, adoption).
 - [model.md](model.md): the canonical model. Features with GeoJSON geometry in level-0
   pixels, an open property bag, layers and a class list.
 - [schema/](schema/README.md): the model as a JSON Schema, and `validate.py`, which checks

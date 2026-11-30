@@ -1,0 +1,89 @@
+{
+  "description": "An island inside a hole is a polygon of its own.",
+  "operation": "union",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            50,
+            0
+          ],
+          [
+            50,
+            50
+          ],
+          [
+            0,
+            50
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            10,
+            10
+          ],
+          [
+            40,
+            10
+          ],
+          [
+            40,
+            40
+          ],
+          [
+            10,
+            40
+          ],
+          [
+            10,
+            10
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            20,
+            20
+          ],
+          [
+            30,
+            20
+          ],
+          [
+            30,
+            30
+          ],
+          [
+            20,
+            30
+          ],
+          [
+            20,
+            20
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 1700,
+    "polygons": 2,
+    "holes": 1,
+    "tolerance": 1e-09
+  }
+}

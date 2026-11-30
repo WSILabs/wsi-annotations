@@ -1,0 +1,275 @@
+// The reader's leniency and the writer's form, rule by rule from model.md.
+#include <cmath>
+#include <string>
+
+#include "doctest.h"
+#include "wsiannotations/json.hpp"
+
+using namespace wsiannotations;
+
+namespace {
+
+ReadResult read(const std::string& s, ReadOptions o = {}) { return readJson(s, o); }
+
+const Feature& onlyFeature(const ReadResult& r) {
+    REQUIRE(r.document.layers.size() == 1);
+    REQUIRE(r.document.layers[0].features.size() == 1);
+    return r.document.layers[0].features[0];
+}
+
+bool hasIssue(const ReadResult& r, const std::string& code) {
+    for (const Issue& i : r.issues)
+        if (i.code == code) return true;
+    return false;
+}
+
+std::string doc(const std::string& features) {
+    return R"({"wsiAnnotations":{"version":"1.0"},"layers":[{"id":"l","features":[)" + features + "]}]}";
+}
+
+const char* square = R"({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})";
+
+std::string feature(const std::string& id, const std::string& props = "{}", const std::string& geom = square) {
+    std::string s = R"({"type":"Feature",)";
+    if (!id.empty()) s += R"("id":)" + id + ",";
+    return s + R"("geometry":)" + geom + R"(,"properties":)" + props + "}";
+}
+
+}  // namespace
+
+TEST_CASE("open rings are closed") {
+    auto r = read(doc(feature(R"("a")", "{}", R"({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10]]]})")));
+    const auto& ring = onlyFeature(r).geometry.parts[0][0];
+    CHECK(ring.size() == 4);
+    CHECK(ring.front() == ring.back());
+}
+
+TEST_CASE("a third coordinate is ignored") {
+    auto r = read(doc(feature(R"("a")", "{}", R"({"type":"Point","coordinates":[1,2,3]})")));
+    CHECK(onlyFeature(r).geometry.parts[0][0][0] == geometry::Point{1, 2});
+}
+
+TEST_CASE("numeric ids become strings") {
+    CHECK(onlyFeature(read(doc(feature("17")))).id == "17");
+    CHECK(onlyFeature(read(doc(feature("1.5")))).id == "1.5");
+}
+
+TEST_CASE("missing ids are generated in wsi-viewer's style") {
+    const std::string id = onlyFeature(read(doc(feature("")))).id;
+    CHECK(id.rfind("polygon_", 0) == 0);
+    CHECK(id.size() > 8);
+}
+
+TEST_CASE("duplicate ids: the first keeps it, the later one is re-id'd and reported") {
+    auto r = read(doc(feature(R"("a")") + "," + feature(R"("a")")));
+    const auto& fs = r.document.layers[0].features;
+    REQUIRE(fs.size() == 2);
+    CHECK(fs[0].id == "a");
+    CHECK(fs[1].id != "a");
+    CHECK(hasIssue(r, "duplicate-id"));
+}
+
+TEST_CASE("ids are unique across layers") {
+    auto r = read(R"({"layers":[{"id":"l1","features":[)" + feature(R"("a")") + R"(]},{"id":"l2","features":[)" +
+                  feature(R"("a")") + "]}]}");
+    CHECK(r.document.layers[1].features[0].id != "a");
+}
+
+TEST_CASE("features without usable geometry are skipped and reported") {
+    auto r = read(doc(feature(R"("gc")", "{}", R"({"type":"GeometryCollection","geometries":[]})") + "," +
+                      feature(R"("null")", "{}", "null") + "," +
+                      feature(R"("short")", "{}", R"({"type":"LineString","coordinates":[[0,0]]})") + "," +
+                      feature(R"("ok")")));
+    CHECK(r.document.layers[0].features.size() == 1);
+    CHECK(r.document.layers[0].features[0].id == "ok");
+    CHECK(r.issues.size() == 3);
+}
+
+TEST_CASE("feature colors become [r, g, b]") {
+    auto props = [](const std::string& color) {
+        return onlyFeature(read(doc(feature(R"("a")", R"({"color":)" + color + "}")))).properties;
+    };
+    CHECK(props(R"("#c83232")") == R"({"color":[200,50,50]})");
+    CHECK(props("[200,50,50,255]") == R"({"color":[200,50,50]})");
+    CHECK(props("-65536") == R"({"color":[255,0,0]})");  // QuPath's packed ARGB
+    CHECK(props("[1,2,3]") == R"({"color":[1,2,3]})");
+}
+
+TEST_CASE("defined properties out of type or range are repaired or dropped, and reported") {
+    auto check = [](const std::string& in, const std::string& want, const char* code) {
+        auto r = read(doc(feature(R"("a")", in)));
+        CHECK_MESSAGE(onlyFeature(r).properties == want, in);
+        if (code) {
+            REQUIRE_MESSAGE(r.issues.size() == 1, in);
+            CHECK(r.issues[0].code == code);
+            CHECK(r.issues[0].path.find("/layers/0/features/0/properties/") == 0);
+        } else {
+            CHECK_MESSAGE(r.issues.empty(), in);
+        }
+    };
+    // timestamps: to UTC with milliseconds
+    check(R"({"created":"2026-11-29T15:04:05Z"})", R"({"created":"2026-11-29T15:04:05.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T15:04:05.123456Z"})", R"({"created":"2026-11-29T15:04:05.123Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T23:30:00+02:00"})", R"({"created":"2026-11-29T21:30:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-01-01T01:00:00.5+0300"})", R"({"created":"2025-12-31T22:00:00.500Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29"})", R"({"created":"2026-11-29T00:00:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29 15:04"})", R"({"created":"2026-11-29T15:04:00.000Z"})", "property-repaired");
+    check(R"({"created":"2026-11-29T15:04:05.123Z"})", R"({"created":"2026-11-29T15:04:05.123Z"})", nullptr);
+    check(R"({"created":"2026-02-30T00:00:00Z"})", "{}", "property-dropped");
+    check(R"({"created":"yesterday"})", "{}", "property-dropped");
+    // numbers: clamped to their range; a number written as a string is read
+    check(R"({"arrowSize":50})", R"({"arrowSize":30})", "property-repaired");
+    check(R"({"markerSize":1})", R"({"markerSize":4})", "property-repaired");
+    check(R"({"fillOpacity":"0.5"})", R"({"fillOpacity":0.5})", "property-repaired");
+    check(R"({"strokeWidth":-2})", R"({"strokeWidth":0})", "property-repaired");
+    check(R"({"radius":0})", "{}", "property-dropped");
+    check(R"({"arrowSize":"big"})", "{}", "property-dropped");
+    // enums: the right case, else dropped
+    check(R"({"shape":"Ellipse"})", R"({"shape":"ellipse"})", "property-repaired");
+    check(R"({"shape":"circle"})", "{}", "property-dropped");
+    check(R"({"objectType":"cell"})", "{}", "property-dropped");
+    // strings and booleans
+    check(R"({"name":42})", R"({"name":"42"})", "property-repaired");
+    check(R"({"name":{"x":1}})", "{}", "property-dropped");
+    check(R"({"isLocked":"true"})", R"({"isLocked":true})", "property-repaired");
+    check(R"({"isLocked":0})", R"({"isLocked":false})", "property-repaired");
+    // classification
+    check(R"({"classification":"Tumor"})", R"({"classification":{"name":"Tumor"}})", "property-repaired");
+    check(R"({"classification":{"color":[1,2,3]}})", "{}", "property-dropped");
+    check(R"({"classification":{"name":"T","color":"nope"}})", R"({"classification":{"name":"T"}})", "property-dropped");
+    // colors in an accepted form are rewritten quietly; others dropped
+    check(R"({"color":"#0a0b0c"})", R"({"color":[10,11,12]})", nullptr);
+    check(R"({"color":[300,0,0]})", "{}", "property-dropped");
+    // unknown properties are never touched
+    check(R"({"created2":"whenever","shape_":"circle"})", R"({"created2":"whenever","shape_":"circle"})", nullptr);
+}
+
+namespace {
+
+// A ring as openscope-qt draws circles and ellipses: 128 segments, with the true shape's area.
+std::string ellipseGeometry(double cx, double cy, double rx, double ry) {
+    const double pi = 3.14159265358979323846;
+    const double k = std::sqrt(2 * pi / (128 * std::sin(2 * pi / 128)));
+    std::string s = R"({"type":"Polygon","coordinates":[[)";
+    for (int i = 0; i <= 128; ++i) {
+        const double t = 2 * pi * (i % 128) / 128;
+        if (i) s += ",";
+        s += "[" + std::to_string(cx + std::cos(t) * rx * k) + "," + std::to_string(cy + std::sin(t) * ry * k) + "]";
+    }
+    return s + "]]}";
+}
+
+}  // namespace
+
+TEST_CASE("shape \"circle\" becomes the radius hint, or an ellipse, when the ring fits") {
+    auto props = [](const std::string& geom, const std::string& p) {
+        auto r = read(doc(feature(R"("a")", p, geom)));
+        REQUIRE(r.issues.size() == 1);
+        return std::make_pair(onlyFeature(r).properties, r.issues[0].code);
+    };
+    auto [circle, code1] = props(ellipseGeometry(500, 500, 50, 50), R"({"shape":"circle"})");
+    CHECK(code1 == "property-repaired");
+    REQUIRE(circle.rfind(R"({"radius":)", 0) == 0);
+    CHECK(std::stod(circle.substr(10)) == doctest::Approx(50).epsilon(1e-6));
+
+    auto [ellipse, code2] = props(ellipseGeometry(500, 500, 80, 40), R"({"shape":"Circle"})");
+    CHECK(code2 == "property-repaired");
+    CHECK(ellipse == R"({"shape":"ellipse"})");
+
+    auto [notRound, code3] = props(square, R"({"shape":"circle"})");
+    CHECK(code3 == "property-dropped");
+    CHECK(notRound == "{}");
+
+    auto [both, code4] = props(ellipseGeometry(0, 0, 10, 10), R"({"shape":"circle","radius":10})");
+    CHECK(code4 == "property-dropped");
+    CHECK(both == R"({"radius":10})");
+}
+
+TEST_CASE("a class named by a feature but not listed is added to the end of the list") {
+    auto r = read(R"({"classes":[{"name":"A","color":"#010203"}],"layers":[{"id":"l","features":[)" +
+                  feature(R"("f")", R"({"classification":{"name":"B","color":[4,5,6]}})") + "]}]}");
+    REQUIRE(r.document.classes.size() == 2);
+    CHECK(r.document.classes[1].name == "B");
+    CHECK(r.document.classes[1].color == Rgb{4, 5, 6});
+}
+
+TEST_CASE("GeoJSON inputs go in one layer named after the file") {
+    ReadOptions o;
+    o.name = "slide.geojson";
+    auto fc = read(R"({"type":"FeatureCollection","features":[)" + feature(R"("a")") + "]}", o);
+    CHECK(fc.document.layers.size() == 1);
+    CHECK(fc.document.layers[0].name == "slide.geojson");
+    CHECK(read("[" + feature(R"("a")") + "]").document.layers[0].features.size() == 1);
+    CHECK(read(feature(R"("a")")).document.layers[0].features.size() == 1);
+}
+
+TEST_CASE("versions") {
+    CHECK(read(R"({"layers":[]})").document.version == "1.0");
+    CHECK(read(R"({"wsiAnnotations":{"version":"1.3"},"layers":[]})").document.version == "1.3");
+    const std::string two = R"({"wsiAnnotations":{"version":"2.0"},"layers":[]})";
+    CHECK_THROWS_AS(read(two), ReadError);
+    ReadOptions best;
+    best.bestEffortNewerMajor = true;
+    CHECK(hasIssue(read(two, best), "newer-version"));
+}
+
+TEST_CASE("out-of-range layer and slide values are clamped or dropped, and reported") {
+    auto r = read(R"({"slide":{"width":0,"height":100},"layers":[{"id":"l","fillOpacity":1.5,"opacity":-1,"features":[]}]})");
+    CHECK(r.document.layers[0].fillOpacity == 1);
+    CHECK(r.document.layers[0].opacity == 0);
+    CHECK(!r.document.slide->width);
+    CHECK(*r.document.slide->height == 100);
+    CHECK(r.issues.size() == 3);
+}
+
+TEST_CASE("not JSON, or not a document") {
+    CHECK_THROWS_AS(read("{"), ReadError);
+    CHECK_THROWS_AS(read("42"), ReadError);
+    CHECK_THROWS_AS(read(R"({"hello":1})"), ReadError);
+}
+
+TEST_CASE("unknown keys survive a round trip") {
+    const std::string in = R"({"wsiAnnotations":{"version":"1.0","future":1},"app":{"x":[1,2]},"layers":[)"
+                           R"({"id":"l","mine":"yes","features":[{"type":"Feature","id":"f","bbox":[0,0,1,1],)"
+                           R"("geometry":{"type":"Point","coordinates":[1,2]},"properties":{"u":{"v":[true,null]}}}]}]})";
+    const std::string out = writeJson(read(in).document);
+    for (const char* piece : {R"("future":1)", R"("app":{"x":[1,2]})", R"("mine":"yes")", R"("bbox":[0,0,1,1])",
+                              R"("properties":{"u":{"v":[true,null]}})"})
+        CHECK_MESSAGE(out.find(piece) != std::string::npos, piece);
+}
+
+TEST_CASE("the writer's form") {
+    Document d;
+    Layer l;
+    l.id = "l";
+    l.name = "L";
+    Feature f;
+    f.id = "f";
+    f.geometry = readGeometry(square);
+    l.features.push_back(f);
+    d.layers.push_back(l);
+    Class c;
+    c.name = "C";
+    c.color = {1, 2, 3};
+    d.classes.push_back(c);
+    const std::string out = writeJson(d);
+    CHECK(out.find(R"("wsiAnnotations":{"version":"1.0","writer":{"name":"wsiannotations")") == 1);
+    CHECK(out.find(R"("color":"#ff0000","fillOpacity":0.3,"strokeWidth":2,"opacity":1,"visible":true,"type":"canvas")") !=
+          std::string::npos);
+    CHECK(out.find(R"("locked")") == std::string::npos);  // only when true
+    CHECK(out.find(R"({"name":"C","color":"#010203"})") != std::string::npos);  // visible only when false
+    CHECK(out.find(R"("features":{"type":"FeatureCollection","features":[)") != std::string::npos);
+    CHECK(out.find("[[[0,0],[10,0],[10,10],[0,10],[0,0]]]") != std::string::npos);  // integers stay integers
+}
+
+TEST_CASE("geometry text round trip, every type") {
+    for (const char* g : {
+             R"({"type":"Point","coordinates":[1.5,-2]})",
+             R"({"type":"LineString","coordinates":[[0,0],[1,1]]})",
+             R"({"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]})",
+             R"({"type":"MultiPoint","coordinates":[[0,0],[1,1]]})",
+             R"({"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]})",
+             R"({"type":"MultiPolygon","coordinates":[[[[0,0],[1,0],[1,1],[0,0]]],[[[5,5],[6,5],[6,6],[5,5]]]]})",
+         })
+        CHECK(writeGeometry(readGeometry(g)) == g);
+}

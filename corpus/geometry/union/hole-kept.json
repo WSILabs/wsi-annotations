@@ -1,0 +1,62 @@
+{
+  "description": "A polygon with a hole, alone: the hole stays.",
+  "operation": "union",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            30
+          ],
+          [
+            0,
+            30
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            10,
+            10
+          ],
+          [
+            20,
+            10
+          ],
+          [
+            20,
+            20
+          ],
+          [
+            10,
+            20
+          ],
+          [
+            10,
+            10
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 800,
+    "polygons": 1,
+    "holes": 1,
+    "tolerance": 1e-09
+  }
+}

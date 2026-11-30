@@ -1,0 +1,93 @@
+{
+  "description": "A MultiPolygon's parts union with each other and with the other inputs.",
+  "operation": "union",
+  "input": [
+    {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              20,
+              0
+            ],
+            [
+              30,
+              0
+            ],
+            [
+              30,
+              10
+            ],
+            [
+              20,
+              10
+            ],
+            [
+              20,
+              0
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            5,
+            0
+          ],
+          [
+            25,
+            0
+          ],
+          [
+            25,
+            10
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            5,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 300,
+    "polygons": 1,
+    "holes": 0,
+    "tolerance": 1e-09
+  }
+}

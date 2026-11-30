@@ -155,6 +155,17 @@ writers write it back.** These are the ones with a defined meaning:
 Display color is resolved in this order: the feature's `color`, then its
 `classification.color`, then its layer's `color`.
 
+**Values out of range.** A property in the table whose value doesn't fit its type or
+range is **repaired** by readers where that's possible, and **dropped** where it isn't;
+either way the reader reports it. Repairs: a `created` time to UTC with milliseconds (an
+offset is converted, a missing zone is taken as UTC, extra fraction digits are cut), a
+number clamped to its range or read from a string, an enum value in the wrong case, a
+number or boolean `name`, `"true"`/`"false"` or 0/1 for `isLocked`, and a bare string
+`classification` as its name, and `shape: "circle"` as the hint the ring fits: `radius` when it's
+a circle by the rules below, `shape: "ellipse"` when it's an ellipse. So what writers write
+is always a valid document. Unknown
+properties are never changed.
+
 **Format properties.** A reader keeps whatever a vendor format has that the model doesn't
 under a key named after the format (`aperio`, `ndpa`, …), on the document, the layer or
 the feature, verbatim, with values as strings. A writer for the same format uses them to
