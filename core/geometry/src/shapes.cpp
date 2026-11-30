@@ -151,33 +151,67 @@ Bounds bounds(const Shape& s) {
     return b;
 }
 
+// Clipper2's own rectangle clipper (RectClip) isn't used: with GCC 15 and recent AppleClang
+// at -O3 it put a corner one grid unit off (a 2 x 2 tile over a square's corner came out
+// with area 3.996), while debug builds, MSVC, older GCC and WebAssembly gave 4. Upstream is
+// archived. The general intersection is exact on every platform, and the box tests below
+// keep tiling fast: most shapes are wholly inside a tile or miss it.
 Shape clipToRect(const Shape& s, const Bounds& rect) {
     Shape out;
     if (rect.empty()) return out;
-    const C::Rect64 r(std::llround(rect.x0 * kScale), std::llround(rect.y0 * kScale), std::llround(rect.x1 * kScale),
-                      std::llround(rect.y1 * kScale));
+    auto inside = [&](const Bounds& b) { return b.x0 >= rect.x0 && b.x1 <= rect.x1 && b.y0 >= rect.y0 && b.y1 <= rect.y1; };
+    auto misses = [&](const Bounds& b) { return b.x1 < rect.x0 || b.x0 > rect.x1 || b.y1 < rect.y0 || b.y0 > rect.y1; };
+    const C::Path64 tile{toPoint({rect.x0, rect.y0}), toPoint({rect.x1, rect.y0}), toPoint({rect.x1, rect.y1}),
+                         toPoint({rect.x0, rect.y1})};
     for (const Point& p : s.points)
         if (p.x >= rect.x0 && p.x <= rect.x1 && p.y >= rect.y0 && p.y <= rect.y1) out.points.push_back(p);
     if (!s.lines.empty()) {
         const Frame px{Units{}};
-        C::Paths64 lines;
-        for (const Line& l : s.lines)
-            if (l.size() >= 2) lines.push_back(toPath(l, false, px));
-        for (const C::Path64& piece : C::RectClipLines(r, lines)) {
-            Line l;
-            for (const C::Point64& q : piece) l.push_back(fromPoint(q));
-            if (l.size() >= 2) out.lines.push_back(std::move(l));
+        C::Paths64 cut;
+        for (const Line& l : s.lines) {
+            if (l.size() < 2) continue;
+            const Bounds b = bounds(Shape{{}, {l}, {}});
+            if (misses(b)) continue;
+            if (inside(b)) {
+                out.lines.push_back(l);
+                continue;
+            }
+            cut.push_back(toPath(l, false, px));
+        }
+        if (!cut.empty()) {
+            C::Clipper64 c;
+            c.AddOpenSubject(cut);
+            c.AddClip({tile});
+            C::Paths64 closed, open;
+            c.Execute(C::ClipType::Intersection, C::FillRule::NonZero, closed, open);
+            for (const C::Path64& piece : open) {
+                Line l;
+                for (const C::Point64& q : piece) l.push_back(fromPoint(q));
+                if (l.size() >= 2) out.lines.push_back(std::move(l));
+            }
         }
     }
     if (!s.areas.empty()) {
-        // Each ring is clipped on its own, keeping its orientation (outers positive, holes
-        // negative), so a NonZero union puts holes back in their outers.
-        const C::Paths64 clipped = C::RectClip(r, toPaths(s.areas));
-        C::Clipper64 c;
-        c.AddSubject(clipped);
-        C::PolyTree64 tree;
-        c.Execute(C::ClipType::Union, C::FillRule::NonZero, tree);
-        out.areas = fromTree(tree);
+        MultiPolygon cut;
+        for (const Polygon& poly : s.areas) {
+            if (poly.empty()) continue;
+            const Bounds b = bounds(Shape{{}, {}, {poly}});
+            if (misses(b)) continue;
+            if (inside(b)) {
+                out.areas.push_back(poly);
+                continue;
+            }
+            cut.push_back(poly);
+        }
+        if (!cut.empty()) {
+            C::Clipper64 c;
+            c.AddSubject(toPaths(cut));
+            c.AddClip({tile});
+            C::PolyTree64 tree;
+            c.Execute(C::ClipType::Intersection, C::FillRule::NonZero, tree);
+            const MultiPolygon pieces = fromTree(tree);
+            out.areas.insert(out.areas.end(), pieces.begin(), pieces.end());
+        }
     }
     return out;
 }

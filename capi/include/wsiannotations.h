@@ -259,9 +259,9 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_bounds(const ws
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_envelope(
     const wsiannotations_geometry* g, wsiannotations_geometry** out);
 
-/* The part of g inside the rectangle (its edges included), with Clipper2's fast rectangle
- * clipping: for cutting annotations into tiles. Areas keep their holes, lines are cut into
- * the pieces inside, points outside are dropped. The result has g's kind (an empty Multi
+/* The part of g inside the rectangle (its edges included): for cutting annotations into
+ * tiles. Areas keep their holes, lines are cut into the pieces inside, points outside are
+ * dropped; parts wholly inside or outside the rectangle skip clipping. The result has g's kind (an empty Multi
  * type when nothing is inside). */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_clip_by_rect(
     const wsiannotations_geometry* g, double x0, double y0, double x1, double y1, wsiannotations_geometry** out);

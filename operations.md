@@ -29,7 +29,7 @@ pixels or µm like the operations already there.
 |---|---|---|
 | **P1** ✓ | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
 | **P2** ✓ | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
-| **P3** ✓ | `bounds`, `envelope`, and **clip to a rectangle** (Clipper2's `RectClip`) | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
+| **P3** ✓ | `bounds`, `envelope`, and **clip to a rectangle** | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
 | **P4** ✓ | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
 | **P5** | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
 | **P6** | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
@@ -70,7 +70,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `convex_hull` | P7 | Monotone chain on the vertices. |
 | `concave_hull` | P7 | Delaunay triangulation of the points, then the longest boundary edges removed (GEOS's method). Clipper2 2.0.1 has a Delaunay triangulation (`clipper.triangulation.h`, not yet vendored); otherwise our own. |
 | `envelope` | **Have** | |
-| `clip_by_rect` | **Have** | Clipper2's `RectClip64` and `RectClipLines64`, much faster than a general intersection; holes kept. Cut points land on the 1/256 px grid. |
+| `clip_by_rect` | **Have** | Clipper2's general intersection, after box tests (most shapes are wholly inside a tile or miss it); holes kept. Not Clipper2's `RectClip`: with GCC 15 and recent AppleClang at `-O3` it put a corner one grid unit off. Cut points land on the 1/256 px grid. |
 | `centroid` | **Have** | Area-weighted with holes subtracted; else lines by length; else points. Matches shapely. |
 | `point_on_surface` | **Have** | Pole of inaccessibility (the "polylabel" algorithm): a point inside and well away from the edge, which suits labels. It's also P5's maximum inscribed circle. |
 | `minimum_rotated_rectangle`, `oriented_envelope` | P5 | Rotating calipers on the convex hull. |

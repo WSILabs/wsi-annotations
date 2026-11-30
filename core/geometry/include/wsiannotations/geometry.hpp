@@ -156,10 +156,9 @@ struct Bounds {
 // The smallest axis-aligned box around the shape; empty for an empty shape.
 Bounds bounds(const Shape& s);
 
-// The part of the shape inside the rectangle (its edges included), as Clipper2's RectClip
-// does it: much faster than a general intersection, for cutting annotations into tiles.
-// Areas stay areas (holes kept), lines are cut into the pieces inside, and points outside
-// are dropped.
+// The part of the shape inside the rectangle (its edges included), for cutting annotations
+// into tiles. Areas stay areas (holes kept), lines are cut into the pieces inside, and
+// points outside are dropped. Parts wholly inside or outside the rectangle skip clipping.
 Shape clipToRect(const Shape& s, const Bounds& rect);
 
 // ---- representative points (operations.md, P4) ----
