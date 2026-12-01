@@ -154,7 +154,7 @@ bool known(const std::string& key, std::initializer_list<const char*> more) {
 
 // The formats' own blocks (formats.hpp): each kept for writing that format again.
 bool vendorKey(const std::string& k) {
-    for (const char* v : {"aperio", "ndpa", "halo", "asap", "histomicstk", "bioimagene"})
+    for (const char* v : {"aperio", "ndpa", "halo", "asap", "histomicstk", "bioimagene", "dicom"})
         if (k == v) return true;
     return false;
 }

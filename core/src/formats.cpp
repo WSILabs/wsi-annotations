@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "dicom.hpp"
 #include "pugixml.hpp"
 #include "yyjson.h"
 
@@ -224,6 +225,7 @@ void uniqueIds(ReadResult* r) {
 // ---- detection --------------------------------------------------------------------------
 
 Format detectFormat(std::string_view data) {
+    if (dicom::isPart10(data)) return Format::Dicom;
     size_t i = 0;
     if (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xEF && static_cast<unsigned char>(data[1]) == 0xBB &&
         static_cast<unsigned char>(data[2]) == 0xBF)
@@ -287,6 +289,7 @@ const char* formatName(Format f) {
     case Format::Asap: return "asap";
     case Format::Histomicstk: return "histomicstk";
     case Format::Bioimagene: return "bioimagene";
+    case Format::Dicom: return "dicom";
     default: return "unknown";
     }
 }
@@ -304,9 +307,10 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     case Format::Asap: return readAsap(data, options);
     case Format::Histomicstk: return readHistomicstk(data, options);
     case Format::Bioimagene: return readBioimagene(data, options);
+    case Format::Dicom: return readDicom(data, options);
     default:
         throw ReadError("not a format this library reads: canonical JSON, GeoJSON, HistomicsTK JSON, Aperio XML, "
-                        "BioImagene XML, HALO XML, ASAP XML or NDPA",
+                        "BioImagene XML, HALO XML, ASAP XML, NDPA or DICOM bulk annotations",
                         "unknown-format");
     }
 }
@@ -1124,6 +1128,303 @@ ReadResult readBioimagene(std::string_view xml, const ReadOptions& options) {
             pending.push_back(std::move(pf));
         }
         assemble(pending, "bioimagene", &layer);
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
+
+// ---- DICOM Microscopy Bulk Simple Annotations ---------------------------------------------
+
+namespace {
+
+const char* const kBulkSimpleAnnotations = "1.2.840.10008.5.1.4.1.1.91.1";
+
+std::string base64(std::string_view b) {
+    static const char* const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < b.size(); i += 3) {
+        const uint32_t n = uint32_t(uint8_t(b[i])) << 16 | (i + 1 < b.size() ? uint32_t(uint8_t(b[i + 1])) << 8 : 0) |
+                           (i + 2 < b.size() ? uint32_t(uint8_t(b[i + 2])) : 0);
+        out += abc[n >> 18 & 63];
+        out += abc[n >> 12 & 63];
+        out += i + 1 < b.size() ? abc[n >> 6 & 63] : '=';
+        out += i + 2 < b.size() ? abc[n & 63] : '=';
+    }
+    return out;
+}
+
+// An element's value as JSON: a sequence as a list of objects, a string VR as its text, a
+// number VR as a number (a list when there are several), anything else as base64.
+std::string dicomJson(const dicom::Dataset& d, bool utf8, std::initializer_list<uint32_t> skip = {});
+
+std::string dicomValue(const dicom::Element& e, bool utf8) {
+    if (e.sequence) {
+        std::string out = "[";
+        for (size_t i = 0; i < e.items.size(); ++i) out += (i ? "," : "") + dicomJson(e.items[i], utf8);
+        return out + "]";
+    }
+    if (dicom::isStringVr(e.vr)) return quote(dicom::text(&e, utf8));
+    if (dicom::isNumberVr(e.vr)) {
+        // NaN and infinities, which JSON can't hold, as null.
+        const auto num = [](double x) { return std::isfinite(x) ? number(x) : std::string("null"); };
+        const std::vector<double> v = dicom::numbers(&e);
+        if (v.size() == 1) return num(v[0]);
+        std::string out = "[";
+        for (size_t i = 0; i < v.size(); ++i) out += (i ? "," : "") + num(v[i]);
+        return out + "]";
+    }
+    return quote(base64(e.value));
+}
+
+std::string dicomJson(const dicom::Dataset& d, bool utf8, std::initializer_list<uint32_t> skip) {
+    Obj o;
+    for (const dicom::Element& e : d) {
+        if (std::find(skip.begin(), skip.end(), e.tag) != skip.end()) continue;
+        const char* k = dicom::keyword(e.tag);
+        o.add(k ? std::string(k) : dicom::tagText(e.tag), dicomValue(e, utf8));
+    }
+    return o.json();
+}
+
+// The first item of a code sequence's Code Meaning.
+std::string codeMeaning(const dicom::Dataset& d, uint32_t sequence, bool utf8) {
+    const dicom::Element* s = dicom::find(d, sequence);
+    if (!s || s->items.empty()) return "";
+    return dicom::text(dicom::find(s->items[0], dicom::tag(0x0008, 0x0104)), utf8);
+}
+
+// DICOM's CIELab (PS3.3 C.10.7.1.1: L*a*b* scaled to 0..65535, D50) to sRGB, as DCMTK and
+// highdicom convert it, rounded and clipped.
+Rgb labToRgb(const std::vector<double>& v) {
+    const double l = v[0] * 100.0 / 65535.0, a = v[1] * 255.0 / 65535.0 - 128.0, bb = v[2] * 255.0 / 65535.0 - 128.0;
+    const double wx = 0.3457 / 0.3585, wy = 1.0, wz = (1.0 - 0.3457 - 0.3585) / 0.3585;
+    const auto f = [](double c) { return c > 6.0 / 29.0 ? c * c * c : (116.0 * c - 16.0) / (24389.0 / 27.0); };
+    const double fy = (l + 16) / 116, fx = a / 500 + fy, fz = fy - bb / 200;
+    const double x = wx * f(fx), y = wy * f(fy), z = wz * f(fz);
+    const double x65 = 0.955473421488075 * x - 0.02309845494876471 * y + 0.06325924320057072 * z;
+    const double y65 = -0.0283697093338637 * x + 1.0099953980813041 * y + 0.021041441191917323 * z;
+    const double z65 = 0.012314014864481998 * x - 0.020507649298898964 * y + 1.330365926242124 * z;
+    const double r = (12831.0 / 3959.0) * x65 - (329.0 / 214.0) * y65 - (1974.0 / 3959.0) * z65;
+    const double g = (-851781.0 / 878810.0) * x65 + (1648619.0 / 878810.0) * y65 + (36519.0 / 878810.0) * z65;
+    const double b = (705.0 / 12673.0) * x65 - (2585.0 / 12673.0) * y65 + (705.0 / 667.0) * z65;
+    const auto gamma = [](double c) {
+        const double s = c > 0.0031308 ? 1.055 * std::pow(c, 1.0 / 2.4) - 0.055 : 12.92 * c;
+        return uint8_t(std::min(255.0, std::max(0.0, std::floor(s * 255 + 0.5))));
+    };
+    return Rgb{gamma(r), gamma(g), gamma(b)};
+}
+
+// Axis-aligned within a millionth of the shape's size.
+bool level(double d, double size) { return std::abs(d) <= 1e-6 * size; }
+
+}  // namespace
+
+ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
+    using dicom::find;
+    using dicom::tag;
+    const dicom::File file = dicom::parse(bytes);
+    const dicom::Dataset& ds = file.data;
+    const bool utf8 = dicom::text(find(ds, tag(0x0008, 0x0005)), false).find("ISO_IR 192") != std::string::npos;
+    const auto txt = [&](const dicom::Dataset& d, uint32_t t) { return dicom::text(find(d, t), utf8); };
+
+    ReadResult r;
+    Document& doc = r.document;
+    const std::string sop = txt(ds, tag(0x0008, 0x0016)), modality = txt(ds, tag(0x0008, 0x0060));
+    if (sop != kBulkSimpleAnnotations) {
+        if (modality != "ANN")
+            throw ReadError("a DICOM file, but not bulk annotations (SOP class " + sop + ", modality " + modality + ")",
+                            "not-a-document");
+        warn(&r.issues, "unknown-type", "SOP class " + sop + " isn't Microscopy Bulk Simple Annotations; read as one", "");
+    }
+    const std::string coordinates = txt(ds, tag(0x006A, 0x0001));
+    if (coordinates == "3D")
+        throw ReadError("3D annotations (slide coordinates in mm) aren't read yet", "unsupported");
+    if (txt(ds, tag(0x0048, 0x0301)) == "FRAME")
+        warn(&r.issues, "unsupported", "coordinates relative to each frame (PixelOriginInterpretation FRAME) are read "
+             "as if relative to the whole image", "");
+
+    // The document's identity and content, and the images it's on.
+    {
+        Obj kept;
+        for (uint32_t t : {tag(0x0008, 0x0005), tag(0x0008, 0x0016), tag(0x0008, 0x0018), tag(0x0020, 0x000D),
+                           tag(0x0020, 0x000E), tag(0x0008, 0x0060), tag(0x0008, 0x0070), tag(0x0008, 0x1090),
+                           tag(0x0018, 0x1020), tag(0x0008, 0x103E), tag(0x0020, 0x0011), tag(0x0020, 0x0013),
+                           tag(0x0070, 0x0080), tag(0x0070, 0x0081), tag(0x0070, 0x0084), tag(0x0008, 0x0023),
+                           tag(0x0008, 0x0033), tag(0x006A, 0x0001), tag(0x0048, 0x0301), tag(0x0040, 0x0512),
+                           tag(0x0010, 0x0010), tag(0x0010, 0x0020), tag(0x0020, 0x0010), tag(0x0008, 0x1115),
+                           tag(0x0008, 0x1140)})
+            if (const dicom::Element* e = find(ds, t)) kept.add(dicom::keyword(t), dicomValue(*e, utf8));
+        // Top-level 006A elements this reader doesn't know (a later supplement's).
+        for (const dicom::Element& e : ds)
+            if (e.tag >> 16 == 0x006A && !dicom::keyword(e.tag)) kept.add(dicom::tagText(e.tag), dicomValue(e, utf8));
+        doc.extra.push_back({"dicom", kept.json()});
+    }
+    applySlide(&doc, options, &r.issues);
+
+    const dicom::Element* groups = find(ds, tag(0x006A, 0x0002));
+    if (!groups || groups->items.empty()) warn(&r.issues, "empty", "no annotation groups", "");
+    for (size_t gi = 0; groups && gi < groups->items.size(); ++gi) {
+        const dicom::Dataset& g = groups->items[gi];
+        const std::vector<double> num = dicom::numbers(find(g, tag(0x0040, 0xA180)));
+        const std::string lid = std::to_string(num.empty() ? gi + 1 : static_cast<long long>(num[0]));
+        const std::string path = "/AnnotationGroupSequence/" + std::to_string(gi);
+        std::string label = txt(g, tag(0x006A, 0x0005));
+        const std::vector<double> lab = dicom::numbers(find(g, tag(0x0062, 0x000D)));
+        Layer layer = makeLayer("dicom_" + lid, label.empty() ? "Group " + lid : label,
+                                lab.size() == 3 ? labToRgb(lab) : Rgb{255, 255, 0});
+
+        // The group as it was but its bulk data; measurements as their definitions.
+        Obj kept;
+        kept.add("group", dicomJson(g, utf8, {tag(0x0066, 0x0016), tag(0x0066, 0x0022), tag(0x0066, 0x0040),
+                                              tag(0x0066, 0x0121)}));
+        const dicom::Element* ms = find(g, tag(0x0066, 0x0121));
+        if (ms) {
+            std::string defs = "[";
+            for (size_t i = 0; i < ms->items.size(); ++i)
+                defs += (i ? "," : "") + dicomJson(ms->items[i], utf8, {tag(0x0066, 0x0132)});
+            kept.add("measurements", defs + "]");
+        }
+        layer.extra.push_back({"dicom", kept.json()});
+
+        const std::string type = txt(g, tag(0x0070, 0x0023));
+        const std::vector<double> nv = dicom::numbers(find(g, tag(0x006A, 0x000C)));
+        const size_t n = nv.empty() ? 0 : static_cast<size_t>(nv[0]);
+        const dicom::Element* pc = find(g, tag(0x0066, 0x0016));
+        if (!pc) pc = find(g, tag(0x0066, 0x0022));
+        const std::vector<double> c = dicom::numbers(pc);
+        if (!pc) warn(&r.issues, "feature-skipped", "group " + lid + " has no point coordinates", path);
+
+        // Where each annotation's values start and end (value indices, not points).
+        std::vector<std::pair<size_t, size_t>> spans;
+        const size_t fixed = type == "POINT" ? 1 : type == "RECTANGLE" || type == "ELLIPSE" ? 4 : 0;
+        if (fixed) {
+            for (size_t i = 0; i < n && (i + 1) * fixed * 2 <= c.size(); ++i) spans.push_back({i * fixed * 2, (i + 1) * fixed * 2});
+        } else if (type == "POLYLINE" || type == "POLYGON") {
+            const std::vector<double> idx = dicom::numbers(find(g, tag(0x0066, 0x0040)));
+            const double base = !idx.empty() && idx[0] == 0 ? 0 : 1;
+            if (!idx.empty() && idx[0] == 0)
+                warn(&r.issues, "index-base", "group " + lid + "'s point index list starts at 0; read as 0-based", path);
+            for (size_t i = 0; i < n && i < idx.size(); ++i) {
+                const double a = idx[i] - base, b = i + 1 < n && i + 1 < idx.size() ? idx[i + 1] - base : double(c.size());
+                if (a < 0 || b > double(c.size()) || a >= b || std::fmod(a, 2) != 0 || std::fmod(b - a, 2) != 0) {
+                    warn(&r.issues, "feature-skipped", "annotation " + std::to_string(i + 1) + " of group " + lid +
+                                                           " has a bad point index", path);
+                    spans.push_back({0, 0});
+                    continue;
+                }
+                spans.push_back({size_t(a), size_t(b)});
+            }
+        } else if (pc) {
+            warn(&r.issues, "unknown-type", "group " + lid + " has graphic type " + type + "; skipped", path);
+        }
+        if (fixed || type == "POLYLINE" || type == "POLYGON")
+            if (spans.size() < n)
+                warn(&r.issues, "feature-skipped", "group " + lid + " says " + std::to_string(n) + " annotations but has data for " +
+                                                       std::to_string(spans.size()), path);
+
+        // Each annotation's measurements, by name.
+        std::vector<std::vector<std::pair<std::string, double>>> measured(spans.size());
+        if (ms) {
+            std::vector<std::string> names;
+            for (const dicom::Dataset& m : ms->items) {
+                std::string name = codeMeaning(m, tag(0x0040, 0xA043), utf8);
+                if (name.empty()) name = "measurement";
+                std::string unique = name;
+                for (int k = 2; std::find(names.begin(), names.end(), unique) != names.end(); ++k)
+                    unique = name + " (" + std::to_string(k) + ")";
+                names.push_back(unique);
+                const dicom::Element* vs = find(m, tag(0x0066, 0x0132));
+                if (!vs || vs->items.empty()) continue;
+                const std::vector<double> values = dicom::numbers(find(vs->items[0], tag(0x0066, 0x0125)));
+                const dicom::Element* which = find(vs->items[0], tag(0x006A, 0x0011));
+                const std::vector<double> at = dicom::numbers(which);
+                for (size_t i = 0; i < values.size(); ++i) {
+                    const double k = which ? (i < at.size() ? at[i] - 1 : -1) : double(i);
+                    if (k >= 0 && k < double(measured.size()) && std::isfinite(values[i]))
+                        measured[size_t(k)].push_back({unique, values[i]});
+                }
+            }
+        }
+
+        const std::string kind = codeMeaning(g, tag(0x006A, 0x000A), utf8);
+        for (size_t i = 0; i < spans.size(); ++i) {
+            const auto [a, b] = spans[i];
+            if (a == b) continue;
+            geometry::Ring pts;
+            bool finite = true;
+            for (size_t k = a; k + 1 < b; k += 2) {
+                pts.push_back({c[k], c[k + 1]});
+                finite = finite && std::isfinite(c[k]) && std::isfinite(c[k + 1]);
+            }
+            Feature f;
+            f.id = "dicom_" + lid + "_" + std::to_string(i + 1);
+            if (!finite) {
+                warn(&r.issues, "feature-skipped", f.id + " has a coordinate that isn't a number; skipped", path);
+                continue;
+            }
+            Obj props;
+            std::string hint;
+            if (type == "POINT") {
+                f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
+            } else if (type == "RECTANGLE") {
+                const geometry::Ring ring = closedRing(pts);
+                f.geometry = makeGeometry(GeometryType::Polygon, {ring});
+                geometry::Bounds bb = geometry::bounds(geometry::Shape{{}, {}, {{ring}}});
+                const double w = bb.x1 - bb.x0, h = bb.y1 - bb.y0, size = std::max(w, h);
+                bool aligned = size > 0;
+                // The 4 corners' edges, around (the ring has 4 points when the last corner is the first).
+                for (size_t k = 0; aligned && k < 4; ++k) {
+                    const geometry::Point& p = pts[k];
+                    const geometry::Point& q = pts[(k + 1) % 4];
+                    aligned = level(p.x - q.x, size) || level(p.y - q.y, size);
+                }
+                if (aligned && level(w - h, size) && std::min(w, h) > 1e-6 * size) hint = "square";
+            } else if (type == "ELLIPSE") {
+                // The major axis's ends, then the minor axis's.
+                const geometry::Point p0 = pts[0], p1 = pts[1], p2 = pts[2], p3 = pts[3];
+                const double cx = (p0.x + p1.x) / 2, cy = (p0.y + p1.y) / 2;
+                const double major = std::hypot(p1.x - p0.x, p1.y - p0.y) / 2, minor = std::hypot(p3.x - p2.x, p3.y - p2.y) / 2;
+                const double size = std::max(major, minor);
+                if (level(p1.y - p0.y, size) && level(p3.x - p2.x, size)) {
+                    f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(cx, cy, major, minor)});
+                    hint = "ellipse";
+                } else if (level(p1.x - p0.x, size) && level(p3.y - p2.y, size)) {
+                    f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(cx, cy, minor, major)});
+                    hint = "ellipse";
+                } else {  // turned: the model's ring, rotated to the major axis
+                    const double t = std::atan2(p1.y - p0.y, p1.x - p0.x), ct = std::cos(t), st = std::sin(t);
+                    geometry::Ring ring = ellipseRing(0, 0, major, minor);
+                    for (geometry::Point& p : ring) p = {cx + p.x * ct - p.y * st, cy + p.x * st + p.y * ct};
+                    f.geometry = makeGeometry(GeometryType::Polygon, {ring});
+                }
+            } else if (type == "POLYGON" && pts.size() >= 3) {
+                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(pts)});
+            } else if (pts.size() >= 2) {
+                if (type == "POLYGON")
+                    warn(&r.issues, "unknown-type", f.id + " is a polygon of " + std::to_string(pts.size()) + " points; read as a line", path);
+                f.geometry = makeGeometry(GeometryType::LineString, {pts});
+            } else {
+                f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
+            }
+            bool drawable = true;  // an ellipse of huge axes can overflow
+            for (const auto& part : f.geometry.parts)
+                for (const auto& ring : part)
+                    for (const geometry::Point& p : ring) drawable = drawable && std::isfinite(p.x) && std::isfinite(p.y);
+            if (!drawable) {
+                warn(&r.issues, "feature-skipped", f.id + " is too large to draw; skipped", path);
+                continue;
+            }
+            if (!hint.empty()) props.str("shape", hint);
+            if (!kind.empty()) props.add("classification", Obj().str("name", kind).json());
+            if (!measured[i].empty()) {
+                Obj m;
+                for (const auto& [name, value] : measured[i]) m.add(name, number(value));
+                props.add("dicom", Obj().add("measurements", m.json()).json());
+            }
+            f.properties = props.json();
+            layer.features.push_back(std::move(f));
+        }
         doc.layers.push_back(std::move(layer));
     }
     uniqueIds(&r);

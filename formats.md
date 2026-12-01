@@ -420,18 +420,73 @@ BioImagene's viewer in 2011 (40 freehand regions).
 
 Not yet.
 
+## DICOM Microscopy Bulk Simple Annotations
+
+The standard's annotation object (Supplement 222; PS3.3 A.87 and C.37; SOP class
+1.2.840.10008.5.1.4.1.1.91.1, modality `ANN`): groups of annotations of one graphic type,
+their coordinates in bulk binary arrays. Made by highdicom, IDC's converters and the
+WG-26 connectathons' tools. From the standard, highdicom's code, and the samples in
+`corpus/formats/dicom/` (highdicom's, three from IDC, two synthetic).
+
+### Reading
+
+- **The file:** a DICOM Part 10 file (`DICM` after a 128-byte preamble), explicit or
+  implicit VR little endian, read by the library's own small parser (`core/src/dicom.cpp`;
+  the reference reader uses pydicom, as the independent check). Sequences and items of
+  defined and undefined length. Deflated and big endian files are refused ("unsupported").
+  Implicit VR knows only the elements in the parser's dictionary; others are kept as
+  base64.
+- **Not annotations:** a DICOM file of another SOP class is refused, unless its modality is
+  `ANN` (read as Simple, reported).
+- **Coordinates:** `AnnotationCoordinateType` `2D`: level-0 pixels of the image's total
+  pixel matrix, (column, row), as the model's. `3D` (slide coordinates in mm) is refused
+  for now. `PixelOriginInterpretation` `FRAME` is read as if `VOLUME`, and reported.
+- **Layers:** one per annotation group (`dicom_<AnnotationGroupNumber>`), named by its
+  `AnnotationGroupLabel` ("Group <n>" without one), colored by its
+  `RecommendedDisplayCIELabValue` converted to sRGB as DCMTK and highdicom convert it
+  (D50 to D65, linear Bradford), yellow without one.
+- **Annotations,** `dicom_<group>_<n>`, by `GraphicType`:
+  - `POINT`: a point.
+  - `POLYLINE`: a line; `POLYGON`: a polygon (closed by the reader; one of fewer than 3
+    points is read as a line, reported). Both through `LongPrimitivePointIndexList`, the
+    1-based index of each annotation's first value (not point) in the coordinates; one
+    starting at 0 is read as 0-based, reported.
+  - `RECTANGLE`: its 4 corners as a polygon; an axis-aligned square gets the square hint.
+  - `ELLIPSE`: 4 points, the major axis's ends then the minor's. Axis-aligned, the model's
+    ring with the ellipse hint; turned, the ring turned to the major axis, without a hint.
+  - Coordinates from `PointCoordinatesData` (32-bit floats, read as the shortest decimal
+    that's the same float) or `DoublePointCoordinatesData`.
+- **Properties:** the group's `AnnotationPropertyTypeCodeSequence` meaning as the
+  `classification` (e.g. "Nucleus"); each annotation's measurements under
+  `dicom.measurements`, by the measurement's concept name (`{"Area": 40}`; a repeated name
+  gets " (2)"), the values for every annotation or those in `AnnotationIndexList`.
+- **Kept under `dicom`:** on the document, its identity (SOP class and instance, study,
+  series, patient and container IDs, manufacturer), content label and description, the
+  coordinate type and origin, the images it refers to, and any top-level `006A` element
+  the reader doesn't know; on each layer, the group but its bulk data (`group`: number,
+  UID, label, generation type, codes, algorithm, and any element the reader doesn't know,
+  keyed `gggg,eeee`, so Supplement 255's will be there), and its measurements'
+  definitions (concept and unit codes). Values: text, numbers, lists of objects for
+  sequences, base64 for anything else.
+- **No holes:** Supplement 222 has none, and forbids keyholing.
+- **Supplement 255** (Microscopy Bulk Enhanced Annotations; a public comment draft, 2026,
+  its tags not yet assigned): groups in a "mutual exclusivity group" with an order, the
+  higher order winning where they overlap: holes and exclusions, like Aperio's and HALO's
+  negative regions. Until its tags are assigned, a file of it reads as Simple (reported),
+  its new elements kept under `dicom`. Once they are, the reader resolves the order into
+  holes (Clipper2), as the model has them (interior rings).
+
+### Writing
+
+Not yet. Polygons with holes and `negative: true` features can't be written in
+Supplement 222; they'd be reported as dropped (Supplement 255 would carry them).
+
 ## Not yet researched
 
 In rough priority order:
 
-1. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
-   writes it. Samples in `corpus/formats/dicom-ann/`. No holes: Supplement 222 forbids
-   them (and keyholing). Supplement 255 (Microscopy Bulk Enhanced Annotations, public
-   comment draft, 2026; tags not yet assigned) adds mutual exclusivity between groups,
-   with an order that says which wins where they overlap: holes and exclusions, like
-   Aperio's and HALO's negative regions.
-2. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+1. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-3. **COCO and masks**: export for ML.
-4. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+2. **COCO and masks**: export for ML.
+3. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

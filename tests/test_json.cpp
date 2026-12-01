@@ -1,6 +1,8 @@
 // The reader's leniency and the writer's form, rule by rule from model.md.
 #include <cmath>
+#include <cstring>
 #include <fstream>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <string>
@@ -544,4 +546,92 @@ TEST_CASE("negative: a stand-alone negative region is marked, written back as on
     const ReadResult bad = readAnnotations(R"({"layers":[{"id":"a","name":"a","color":"#ff0000","features":[
       {"id":"f","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"negative":"yes"}}]}]})");
     CHECK(bad.document.layers[0].features[0].properties.find("negative") == std::string::npos);
+}
+
+namespace {
+
+// A minimal Part 10 file: preamble, DICM, a transfer syntax, then `body` (explicit VR LE elements).
+std::string dicomFile(const std::string& transferSyntax, const std::string& body) {
+    auto el = [](uint16_t g, uint16_t e, const char* vr, std::string v) {
+        if (v.size() % 2) v += '\0';
+        std::string out;
+        for (uint16_t x : {g, e}) out += {char(x & 0xFF), char(x >> 8)};
+        out += vr;
+        out += {char(v.size() & 0xFF), char(v.size() >> 8)};
+        return out + v;
+    };
+    return std::string(128, '\0') + "DICM" + el(0x0002, 0x0010, "UI", transferSyntax) + body;
+}
+
+std::string explicitString(uint16_t g, uint16_t e, const char* vr, std::string v) {
+    if (v.size() % 2) v += ' ';
+    std::string out;
+    for (uint16_t x : {g, e}) out += {char(x & 0xFF), char(x >> 8)};
+    out += vr;
+    out += {char(v.size() & 0xFF), char(v.size() >> 8)};
+    return out + v;
+}
+
+}  // namespace
+
+TEST_CASE("DICOM: detected by DICM; not-annotations, deflate and 3D are reported, not misread") {
+    const std::string sm = dicomFile("1.2.840.10008.1.2.1", explicitString(0x0008, 0x0016, "UI", "1.2.840.10008.5.1.4.1.1.77.1.6") +
+                                                                  explicitString(0x0008, 0x0060, "CS", "SM"));
+    CHECK(detectFormat(sm) == Format::Dicom);
+    CHECK(std::string(formatName(Format::Dicom)) == "dicom");
+    try {
+        readAnnotations(sm);
+        CHECK(false);
+    } catch (const ReadError& e) {
+        CHECK(e.code() == "not-a-document");
+    }
+    try {
+        readAnnotations(dicomFile("1.2.840.10008.1.2.1.99", ""));
+        CHECK(false);
+    } catch (const ReadError& e) {
+        CHECK(e.code() == "unsupported");
+    }
+    const std::string ann3d = dicomFile("1.2.840.10008.1.2.1", explicitString(0x0008, 0x0016, "UI", "1.2.840.10008.5.1.4.1.1.91.1") +
+                                                                     explicitString(0x006A, 0x0001, "CS", "3D"));
+    try {
+        readAnnotations(ann3d);
+        CHECK(false);
+    } catch (const ReadError& e) {
+        CHECK(e.code() == "unsupported");
+    }
+}
+
+TEST_CASE("DICOM: every truncation of a sample is read or refused, never misread past its end") {
+    const std::string full = slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/sm_image.every-graphic-type.dcm");
+    REQUIRE(full.size() > 1000);
+    size_t refused = 0;
+    for (size_t n = 132; n < full.size(); n += 7) {
+        // Its own buffer of exactly n bytes, so ASan sees any read past the end.
+        const std::unique_ptr<char[]> part(new char[n]);
+        std::memcpy(part.get(), full.data(), n);
+        try {
+            readAnnotations(std::string_view(part.get(), n));
+        } catch (const ReadError&) {
+            ++refused;
+        }
+    }
+    CHECK(refused > 0);
+    CHECK(readAnnotations(full).document.layers.size() == 5);
+}
+
+TEST_CASE("DICOM: NaN, infinite and overflowing values are skipped or nulled, and the document writes") {
+    const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/fuzz/regressions/dicom-nan-and-overflow.dcm"));
+    size_t skipped = 0;
+    for (const Issue& i : r.issues) skipped += i.code == "feature-skipped";
+    CHECK(skipped == 2);  // the line with a NaN, the ellipse too large to draw
+    const std::string json = writeJson(r.document);
+    CHECK(json.find("nan") == std::string::npos);
+    CHECK(json.find("inf") == std::string::npos);
+}
+
+TEST_CASE("DICOM: a rectangle whose last corner is its first is read without reading past it") {
+    const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/fuzz/regressions/dicom-rectangle-closed.dcm"));
+    REQUIRE(r.document.layers.size() == 5);
+    CHECK(r.document.layers[2].features.size() == 3);
+    CHECK(r.document.layers[2].features[0].properties.find("square") == std::string::npos);
 }

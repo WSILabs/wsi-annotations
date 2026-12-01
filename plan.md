@@ -282,7 +282,9 @@ apps.
    one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON. **Reading done** (2026-11-30), from
    large_image's schema and HistomicsTK's code, with a hand-written sample.
-4. DICOM Microscopy Bulk Simple Annotations.
+4. DICOM Microscopy Bulk Simple Annotations. **Reading done** (2026-12-01), with our own
+   small DICOM parser (pydicom in the reference reader as the check), from highdicom's
+   sample, three from IDC and two synthetic ones; Supplement 255's elements kept.
 5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
    sample. Current Roche/VENTANA software only if it
    turns out to export portable files.
@@ -335,14 +337,13 @@ tick them off here.
       schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
       in ImageScope, NDP.view and ASAP, with a screenshot of each
       (`corpus/written/README.md` says which and how).
-- [ ] **Decide how to read DICOM annotations** (next on the formats list): a dependency
-      (DCMTK or GDCM, both large) or a small parser of our own for just Bulk Simple
-      Annotations. Samples are in `corpus/formats/dicom-ann/` (2026-12-01): highdicom's
-      and three from IDC, all explicit VR little endian, uncompressed, with nested and
-      undefined-length sequences and binary `OF`/`OD`/`OL` arrays. wsitools reads DICOM
-      through opentile-go and a fork of suyashkumar/dicom (Go, no annotation support, and
-      it reads `OF`/`OD`/`OL` as text). Recommended: our own parser, with pydicom in the
-      reference reader as the independent check.
+- [ ] **DICOM annotations from other tools** (optional): the WG-26 connectathons' `ANN`
+      objects, which the 2024 requirements say are made public after each event but which
+      aren't posted anywhere we found. Creators in 2024: 3DHISTECH, AIRAMatrix, Emory,
+      Gestalt, Google, identify.bio, IDC, NTUNHS, Pramana, Techcyte; in 2025 also Aiforia,
+      AIxMed, BMD, caMicroscope, DKFZ, Hologic, PathPresenter, Radical, Roche, Visiopharm,
+      Voicebrook and others. Asking WG-26 (or a contact at one of them) for the released
+      set would give `corpus/formats/dicom/` files from many writers.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then.
 

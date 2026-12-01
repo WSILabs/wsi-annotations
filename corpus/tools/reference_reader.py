@@ -2,7 +2,8 @@
 
 It makes the corpus's expected JSON, and spells out the mapping rules in
 formats.md as code. It's a specification aid, not the library: plain stdlib
-Python, no geometry library, no error recovery beyond what the rules say.
+Python (and pydicom for DICOM, the independent check on the library's own DICOM
+parser), no geometry library, no error recovery beyond what the rules say.
 
     python tools/reference_reader.py           # write every <slide>.<case>.expected.json
     python tools/reference_reader.py --check   # compare instead; exit 1 on a difference
@@ -566,6 +567,251 @@ def read_bioimagene(path, slide):
     return document(dict(slide or {}), layers, {"bioimagene": kept}), warnings
 
 
+# ---- DICOM Microscopy Bulk Simple Annotations ----------------------------------
+
+# The elements the library's DICOM parser names (core/src/dicom.cpp); others are keyed "gggg,eeee".
+DICOM_NAMED = [
+    0x00080005, 0x00080016, 0x00080018, 0x00080023, 0x00080033, 0x00080060, 0x00080070, 0x00080100,
+    0x00080102, 0x00080103, 0x00080104, 0x0008103E, 0x00081090, 0x00081115, 0x00081140, 0x0008114A,
+    0x00081150, 0x00081155, 0x00081160, 0x00100010, 0x00100020, 0x00181020, 0x0020000D, 0x0020000E,
+    0x00200010, 0x00200011, 0x00200013, 0x00240202, 0x00400512, 0x004008EA, 0x0040A043, 0x0040A180,
+    0x00480301, 0x0062000D, 0x00660016, 0x00660022, 0x0066002F, 0x00660031, 0x00660032, 0x00660036,
+    0x00660040, 0x00660121, 0x00660125, 0x00660132, 0x006A0001, 0x006A0002, 0x006A0003, 0x006A0005,
+    0x006A0006, 0x006A0007, 0x006A0008, 0x006A0009, 0x006A000A, 0x006A000B, 0x006A000C, 0x006A000D,
+    0x006A000E, 0x006A000F, 0x006A0010, 0x006A0011, 0x00700023, 0x00700080, 0x00700081, 0x00700084,
+]
+DICOM_STRING_VRS = {"AE", "AS", "CS", "DA", "DS", "DT", "IS", "LO", "LT", "PN", "SH", "ST", "TM", "UC", "UI", "UR",
+                    "UT"}
+DICOM_NUMBER_FORMATS = {"FL": "f", "OF": "f", "FD": "d", "OD": "d", "OL": "I", "UL": "I", "SL": "i", "OV": "Q",
+                        "UV": "Q", "SV": "q", "OW": "H", "US": "H", "SS": "h"}
+BULK_SIMPLE_ANNOTATIONS = "1.2.840.10008.5.1.4.1.1.91.1"
+
+
+def dicom_key(tag):
+    from pydicom.datadict import keyword_for_tag
+    return keyword_for_tag(tag) if tag in DICOM_NAMED else f"{tag >> 16:04X},{tag & 0xFFFF:04X}"
+
+
+def float32(x):
+    """The shortest decimal that reads back as the same float32 (20.4, not 20.3999996)."""
+    import struct
+    if not math.isfinite(x):
+        return x
+    for p in range(6, 10):
+        s = f"{x:.{p}g}"
+        if struct.unpack("<f", struct.pack("<f", float(s)))[0] == x:
+            return float(s)
+    return x
+
+
+def dicom_numbers(vr, raw):
+    import struct
+    f = DICOM_NUMBER_FORMATS[vr]
+    n = len(raw) // struct.calcsize(f)
+    values = list(struct.unpack(f"<{n}{f}", raw[:n * struct.calcsize(f)]))
+    return [float32(v) for v in values] if f == "f" else values
+
+
+def dicom_vr(tag, vr):
+    """The VR as written; in implicit VR, the library's dictionary's (DICOM_NAMED) or UN."""
+    from pydicom.datadict import dictionary_VR
+    if vr:
+        return vr
+    return dictionary_VR(tag) if tag in DICOM_NAMED else "UN"
+
+
+def dicom_value(ds, tag, utf8):
+    """An element's value from its raw bytes: a sequence as a list of objects, a string as
+    its text, numbers as a number or a list, anything else as base64."""
+    import base64
+    elem = ds.get_item(tag)
+    vr = dicom_vr(tag, elem.VR)
+    if vr == "SQ":
+        return [dicom_json(item, utf8) for item in ds[tag].value]
+    raw = elem.value or b""
+    if not isinstance(raw, (bytes, bytearray)):  # pydicom converts Specific Character Set as it reads
+        raw = "\\".join(raw) if isinstance(raw, (list, tuple)) or type(raw).__name__ == "MultiValue" else str(raw)
+        raw = raw.encode("utf-8")
+    if vr in DICOM_STRING_VRS:
+        return raw.rstrip(b" \0").decode("utf-8" if utf8 else "latin-1", errors="replace")
+    if vr in DICOM_NUMBER_FORMATS:
+        v = [x if math.isfinite(x) else None for x in dicom_numbers(vr, raw)]  # JSON has no NaN
+        return v[0] if len(v) == 1 else v
+    return base64.b64encode(raw).decode("ascii")
+
+
+def dicom_json(ds, utf8, skip=()):
+    return {dicom_key(t): dicom_value(ds, t, utf8) for t in ds.keys() if t not in skip}
+
+
+def dicom_text(ds, tag, utf8):
+    return dicom_value(ds, tag, utf8) if tag in ds else ""
+
+
+def dicom_nums(ds, tag):
+    if tag not in ds:
+        return []
+    e = ds.get_item(tag)
+    return dicom_numbers(dicom_vr(tag, e.VR), e.value or b"")
+
+
+def lab_to_rgb(lab):
+    """DICOM's CIELab (16-bit L*a*b*, D50; PS3.3 C.10.7.1.1) to sRGB, with the coefficients
+    DCMTK and highdicom use (linear Bradford D50 to D65, exact sRGB matrix), rounded."""
+    l, a, b = lab[0] * 100 / 65535, lab[1] * 255 / 65535 - 128, lab[2] * 255 / 65535 - 128
+    fy = (l + 16) / 116
+    fx, fz = fy + a / 500, fy - b / 200
+    inv = lambda t: t ** 3 if t > 6 / 29 else (116 * t - 16) / (24389 / 27)  # noqa: E731
+    xyz = (0.3457 / 0.3585 * inv(fx), inv(fy), (1 - 0.3457 - 0.3585) / 0.3585 * inv(fz))
+    bradford = [[0.955473421488075, -0.02309845494876471, 0.06325924320057072],
+                [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
+                [0.012314014864481998, -0.020507649298898964, 1.330365926242124]]
+    xyz = [sum(m * v for m, v in zip(row, xyz)) for row in bradford]
+    srgb = [[12831 / 3959, -329 / 214, -1974 / 3959], [-851781 / 878810, 1648619 / 878810, 36519 / 878810],
+            [705 / 12673, -2585 / 12673, 705 / 667]]
+    out = []
+    for row in srgb:
+        c = sum(m * v for m, v in zip(row, xyz))
+        c = 1.055 * c ** (1 / 2.4) - 0.055 if c > 0.0031308 else 12.92 * c
+        out.append(min(255, max(0, math.floor(c * 255 + 0.5))))
+    return "#%02x%02x%02x" % tuple(out)
+
+
+def read_dicom(path, slide):
+    """formats.md, "DICOM". A layer per annotation group, a feature per annotation."""
+    import pydicom
+    ds = pydicom.dcmread(path)
+    warnings = []
+    utf8 = "ISO_IR 192" in dicom_text(ds, 0x00080005, False)
+    sop = dicom_text(ds, 0x00080016, utf8)
+    if sop != BULK_SIMPLE_ANNOTATIONS:
+        warnings.append(f"SOP class {sop} isn't Microscopy Bulk Simple Annotations; read as one")
+    kept = {}
+    for t in (0x00080005, 0x00080016, 0x00080018, 0x0020000D, 0x0020000E, 0x00080060, 0x00080070, 0x00081090,
+              0x00181020, 0x0008103E, 0x00200011, 0x00200013, 0x00700080, 0x00700081, 0x00700084, 0x00080023,
+              0x00080033, 0x006A0001, 0x00480301, 0x00400512, 0x00100010, 0x00100020, 0x00200010, 0x00081115,
+              0x00081140):
+        if t in ds:
+            kept[dicom_key(t)] = dicom_value(ds, t, utf8)
+    for t in ds.keys():
+        if t >> 16 == 0x006A and t not in DICOM_NAMED:
+            kept[dicom_key(t)] = dicom_value(ds, t, utf8)
+
+    layers = []
+    for gi, g in enumerate(ds[0x006A0002].value if 0x006A0002 in ds else [], 1):
+        number = dicom_nums(g, 0x0040A180)
+        lid = str(int(number[0]) if number else gi)
+        label = dicom_text(g, 0x006A0005, utf8)
+        lab = dicom_nums(g, 0x0062000D)
+        extra = {"group": dicom_json(g, utf8, (0x00660016, 0x00660022, 0x00660040, 0x00660121))}
+        measures = g[0x00660121].value if 0x00660121 in g else []
+        if 0x00660121 in g:
+            extra["measurements"] = [dicom_json(m, utf8, (0x00660132,)) for m in measures]
+        kind = dicom_type = dicom_text(g, 0x00700023, utf8)
+        n = int(dicom_nums(g, 0x006A000C)[0]) if 0x006A000C in g else 0
+        coords = dicom_nums(g, 0x00660016) if 0x00660016 in g else dicom_nums(g, 0x00660022)
+        fixed = {"POINT": 1, "RECTANGLE": 4, "ELLIPSE": 4}.get(dicom_type, 0)
+        spans = []
+        if fixed:
+            spans = [(i * fixed * 2, (i + 1) * fixed * 2) for i in range(n) if (i + 1) * fixed * 2 <= len(coords)]
+        elif dicom_type in ("POLYLINE", "POLYGON"):
+            idx = dicom_nums(g, 0x00660040)
+            base = 0 if idx and idx[0] == 0 else 1
+            for i in range(min(n, len(idx))):
+                a = idx[i] - base
+                b = idx[i + 1] - base if i + 1 < min(n, len(idx)) else len(coords)
+                if a < 0 or b > len(coords) or a >= b or a % 2 or (b - a) % 2:
+                    warnings.append(f"annotation {i + 1} of group {lid} has a bad point index")
+                    spans.append((0, 0))
+                else:
+                    spans.append((a, b))
+        else:
+            warnings.append(f"group {lid} has graphic type {dicom_type}; skipped")
+
+        measured = [{} for _ in spans]
+        names = []
+        for m in measures:
+            concept = m[0x0040A043].value if 0x0040A043 in m else []
+            name = (dicom_text(concept[0], 0x00080104, utf8) if concept else "") or "measurement"
+            unique, k = name, 2
+            while unique in names:
+                unique, k = f"{name} ({k})", k + 1
+            names.append(unique)
+            values_seq = m[0x00660132].value if 0x00660132 in m else []
+            if not values_seq:
+                continue
+            values = dicom_nums(values_seq[0], 0x00660125)
+            which = dicom_nums(values_seq[0], 0x006A0011) if 0x006A0011 in values_seq[0] else None
+            for i, v in enumerate(values):
+                k = (which[i] - 1 if i < len(which) else -1) if which is not None else i
+                if 0 <= k < len(measured) and math.isfinite(v):
+                    measured[k][unique] = v
+
+        type_seq = g[0x006A000A].value if 0x006A000A in g else []
+        meaning = dicom_text(type_seq[0], 0x00080104, utf8) if type_seq else ""
+        features = []
+        for i, (a, b) in enumerate(spans):
+            if a == b:
+                continue
+            pts = [[coords[k], coords[k + 1]] for k in range(a, b - 1, 2)]
+            fid = f"dicom_{lid}_{i + 1}"
+            if not all(math.isfinite(x) for p in pts for x in p):
+                warnings.append(f"{fid} has a coordinate that isn't a number; skipped")
+                continue
+            props, hint = {}, None
+            if kind == "POINT":
+                geom = ("Point", pts[0])
+            elif kind == "RECTANGLE":
+                ring = closed(pts)
+                geom = ("Polygon", [ring])
+                xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+                w, h = max(xs) - min(xs), max(ys) - min(ys)
+                size = max(w, h)
+                tol = 1e-6 * size
+                aligned = size > 0 and all(abs(p[0] - q[0]) <= tol or abs(p[1] - q[1]) <= tol
+                                           for p, q in zip(pts, pts[1:] + pts[:1]))
+                if aligned and abs(w - h) <= tol and min(w, h) > tol:
+                    hint = "square"
+            elif kind == "ELLIPSE":
+                p0, p1, p2, p3 = pts
+                cx, cy = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
+                major = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 2
+                minor = math.hypot(p3[0] - p2[0], p3[1] - p2[1]) / 2
+                tol = 1e-6 * max(major, minor)
+                if abs(p1[1] - p0[1]) <= tol and abs(p3[0] - p2[0]) <= tol:
+                    geom, hint = ("Polygon", [ellipse_ring(cx, cy, major, minor)]), "ellipse"
+                elif abs(p1[0] - p0[0]) <= tol and abs(p3[1] - p2[1]) <= tol:
+                    geom, hint = ("Polygon", [ellipse_ring(cx, cy, minor, major)]), "ellipse"
+                else:
+                    t = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+                    ct, st = math.cos(t), math.sin(t)
+                    geom = ("Polygon", [[[cx + x * ct - y * st, cy + x * st + y * ct]
+                                         for x, y in ellipse_ring(0, 0, major, minor)]])
+            elif kind == "POLYGON" and len(pts) >= 3:
+                geom = ("Polygon", [closed(pts)])
+            elif len(pts) >= 2:
+                if kind == "POLYGON":
+                    warnings.append(f"{fid} is a polygon of {len(pts)} points; read as a line")
+                geom = ("LineString", pts)
+            else:
+                geom = ("Point", pts[0])
+            def flat(c):
+                return [c] if isinstance(c, (int, float)) else [x for y in c for x in flat(y)]
+            if not all(math.isfinite(x) for x in flat(geom[1])):  # an ellipse of huge axes can overflow
+                warnings.append(f"{fid} is too large to draw; skipped")
+                continue
+            if hint:
+                props["shape"] = hint
+            if meaning:
+                props["classification"] = {"name": meaning}
+            if measured[i]:
+                props["dicom"] = {"measurements": measured[i]}
+            features.append(feature(fid, geom[0], geom[1], props))
+        layers.append(layer(f"dicom_{lid}", label or f"Group {lid}",
+                            lab_to_rgb(lab) if len(lab) == 3 else "#ffff00", features, {"dicom": extra}))
+    return document(dict(slide or {}), layers, {"dicom": kept}), warnings
+
+
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
 
 SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
@@ -643,7 +889,7 @@ def read_ndpa(path, slide):
 
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
            "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
-           "bioimagene": (".xml", read_bioimagene)}
+           "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

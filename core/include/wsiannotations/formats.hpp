@@ -12,7 +12,7 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene };
+enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene, Dicom };
 
 // What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
 // (<Annotations> with <Vertex> vertices), BioImagene XML (the same, with rt… region types or
@@ -54,6 +54,11 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options = {
 // with region types by name (rtPolyline, rtNegativePen, rtRuler) and text and areas as
 // child elements. Negative regions become holes as in Aperio.
 ReadResult readBioimagene(std::string_view xml, const ReadOptions& options = {});
+
+// DICOM Microscopy Bulk Simple Annotations (formats.md, "DICOM"): a Part 10 file, explicit or
+// implicit VR little endian. A layer per annotation group, a feature per annotation; codes,
+// measurements and attributes not read are kept under "dicom".
+ReadResult readDicom(std::string_view bytes, const ReadOptions& options = {});
 
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
 // center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.

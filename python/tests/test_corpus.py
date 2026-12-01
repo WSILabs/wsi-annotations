@@ -45,7 +45,7 @@ SLIDES = {
 def _format_samples():
     """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
     out = []
-    for ext in (".xml", ".ndpa", ".annotations", ".json"):
+    for ext in (".xml", ".ndpa", ".annotations", ".json", ".dcm"):
         for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
             # The slide it's on; a slide that isn't public (not in slides.json) has no geometry.
             stem = next((s for s in SLIDES if p.name.startswith(s + ".")), p.name.split(".")[0])
