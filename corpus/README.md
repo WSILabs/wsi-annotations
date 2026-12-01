@@ -5,8 +5,9 @@ the shared library and each of its bindings, and any app that keeps its own read
 writer. Its job is to catch drift between implementations, so it comes before the
 library ([plan](../plan.md), step 2).
 
-So far: two NDP.view sets on CMU-1.ndpi, an ImageScope set on CMU-1-Small-Region.svs and
-an old BioImagene file (see each format folder's README). The NDP.view and ImageScope sets
+So far: two NDP.view sets on CMU-1.ndpi, an ImageScope set on CMU-1-Small-Region.svs, an
+old BioImagene file, and DICOM bulk annotations from highdicom and IDC (see each format
+folder's README). The NDP.view and ImageScope sets
 have expected JSON, made by `tools/reference_reader.py` and checked three ways: drawn
 over the slide, against the viewers' snapshots, and against the measurements the viewers
 show or store.
@@ -40,7 +41,7 @@ reader that needs slide geometry (NDPA) finds it as the slide's `geometry` in
 `slides.json`, and tests run without the slide itself.
 
 `<format>` is one of `geojson`, `qupath`, `wsi-viewer`, `aperio`, `ndpa`, `ventana`, and
-later `asap`, `halo`, `histomicstk`, `sedeen`, `dicom-ann`, `coco`.
+later `asap`, `halo`, `histomicstk`, `sedeen`, `dicom`, `coco`.
 
 ## Tests
 

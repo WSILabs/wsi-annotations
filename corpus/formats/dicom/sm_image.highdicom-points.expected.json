@@ -1,0 +1,148 @@
+{
+  "wsiAnnotations": {
+    "version": "1.0"
+  },
+  "dicom": {
+    "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
+    "SOPInstanceUID": "1.2.826.0.1.3680043.10.511.3.43769862825864704536182881533064337",
+    "StudyInstanceUID": "1.2.826.0.1.3680043.9.7433.3.82970457260936734119270346325882945",
+    "SeriesInstanceUID": "1.2.826.0.1.3680043.10.511.3.99430234906513548906988277250799704",
+    "Modality": "ANN",
+    "Manufacturer": "MGH Pathology",
+    "ManufacturerModelName": "MGH Pathology Manual Annotations",
+    "SoftwareVersions": "0.0.1",
+    "SeriesNumber": "10",
+    "InstanceNumber": "1",
+    "ContentLabel": "SM_ANN",
+    "ContentDescription": "NUNCLEI_ANNOTATIONS sdf sdfsf",
+    "ContentCreatorName": "",
+    "ContentDate": "20230609",
+    "ContentTime": "063640.611058",
+    "AnnotationCoordinateType": "2D",
+    "PixelOriginInterpretation": "VOLUME",
+    "ContainerIdentifier": "S19-1_A_1_1",
+    "PatientName": "Test^Patient",
+    "PatientID": "AA01",
+    "StudyID": "S19-1_A_1_1",
+    "ReferencedSeriesSequence": [
+      {
+        "ReferencedInstanceSequence": [
+          {
+            "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+            "ReferencedSOPInstanceUID": "1.2.826.0.1.3680043.9.7433.3.12857516184849951143044513877282227"
+          }
+        ],
+        "SeriesInstanceUID": "1.2.826.0.1.3680043.9.7433.3.57084118109582350083572639456817453"
+      }
+    ],
+    "ReferencedImageSequence": [
+      {
+        "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+        "ReferencedSOPInstanceUID": "1.2.826.0.1.3680043.9.7433.3.12857516184849951143044513877282227"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "dicom_1",
+      "name": "nuclei",
+      "color": "#ffff00",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "dicom": {
+        "group": {
+          "AnnotationGroupNumber": 1,
+          "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.40670836327971302375623613533993686",
+          "AnnotationGroupLabel": "nuclei",
+          "AnnotationGroupGenerationType": "MANUAL",
+          "AnnotationPropertyCategoryCodeSequence": [
+            {
+              "CodeValue": "91723000",
+              "CodingSchemeDesignator": "SCT",
+              "CodeMeaning": "Anatomical Stucture"
+            }
+          ],
+          "AnnotationPropertyTypeCodeSequence": [
+            {
+              "CodeValue": "84640000",
+              "CodingSchemeDesignator": "SCT",
+              "CodeMeaning": "Nucleus"
+            }
+          ],
+          "NumberOfAnnotations": 2,
+          "AnnotationAppliesToAllOpticalPaths": "YES",
+          "AnnotationAppliesToAllZPlanes": "NO",
+          "GraphicType": "POINT"
+        },
+        "measurements": [
+          {
+            "MeasurementUnitsCodeSequence": [
+              {
+                "CodeValue": "um2",
+                "CodingSchemeDesignator": "UCUM",
+                "CodeMeaning": "square micrometer"
+              }
+            ],
+            "ConceptNameCodeSequence": [
+              {
+                "CodeValue": "42798000",
+                "CodingSchemeDesignator": "SCT",
+                "CodeMeaning": "Area"
+              }
+            ]
+          }
+        ]
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "dicom_1_1",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                34.6,
+                18.4
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Nucleus"
+              },
+              "dicom": {
+                "measurements": {
+                  "Area": 20.4
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "dicom_1_2",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                28.7,
+                34.9
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Nucleus"
+              },
+              "dicom": {
+                "measurements": {
+                  "Area": 43.8
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

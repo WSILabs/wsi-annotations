@@ -83,7 +83,7 @@ add_library(pugixml STATIC third_party/pugixml/pugixml.cpp)
 target_include_directories(pugixml SYSTEM PUBLIC third_party/pugixml)
 
 # ---- core ----
-add_library(wsiannotations_core STATIC core/src/json.cpp core/src/formats.cpp core/src/writers.cpp)
+add_library(wsiannotations_core STATIC core/src/json.cpp core/src/formats.cpp core/src/writers.cpp core/src/dicom.cpp)
 wsiannotations_warnings(wsiannotations_core)
 target_include_directories(wsiannotations_core PUBLIC core/include)
 target_link_libraries(wsiannotations_core PUBLIC wsiannotations_geometry PRIVATE yyjson pugixml)

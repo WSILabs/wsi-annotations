@@ -6,9 +6,10 @@ WSILabs apps (openscope-qt, wsi-viewer and others).
 
 Status: a C++ core over Clipper2 2.0.1, with three targets, the C library
 `libwsiannotations`, the Python package `wsiannotations` and a browser build of the
-geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, GeoJSON, Aperio and
-NDPA, writes canonical JSON, and has the geometry operations in
-[operations.md](operations.md). Vendor writers are next. This work began in wsi-knowledge as
+geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, GeoJSON, Aperio XML,
+NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML and DICOM bulk annotations;
+writes canonical JSON, Aperio XML, NDPA and ASAP XML; and has the geometry operations in
+[operations.md](operations.md). [formats.md](formats.md) has each format's rules. This work began in wsi-knowledge as
 [WSILabs/wsi-knowledge#1](https://github.com/WSILabs/wsi-knowledge/issues/1), and its
 history came with it.
 

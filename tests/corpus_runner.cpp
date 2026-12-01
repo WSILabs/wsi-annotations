@@ -606,7 +606,7 @@ int main(int argc, char** argv) {
     for (const auto& p : files(root / "corpus/formats", ".expected.json")) canonical(p, root);
     for (const auto& p : files(root / "schema/tests/invalid", ".json")) invalid(p, root);
     const auto slides = slideGeometry(root);
-    for (const char* ext : {".xml", ".ndpa", ".annotations", ".json"})
+    for (const char* ext : {".xml", ".ndpa", ".annotations", ".json", ".dcm"})
         for (const auto& p : files(root / "corpus/formats", ext)) formatSample(p, root, slides);
     for (const auto& p : files(root / "corpus/geometry", ".json")) fixture(p, root);
     std::printf("%d failed\n", failures);
