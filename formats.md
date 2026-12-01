@@ -239,6 +239,11 @@ rendering of it. It looks like Aperio's XML, simplified:
   region wholly inside a positive polygon of its layer is a hole of the smallest one);
   anything else stays a feature with `NegativeROA` kept. HALO lets an exclusion be an open
   line, and those stay lines.
+- **Open:** whether HALO *analyzes* an unclosed `Polygon` as an area, though it draws it
+  open. The sample's two small exclusion loops (layers 7 and 8) end 7 and 16 px short of
+  their starts, so they read as lines; if HALO closes them for analysis, readers should
+  too (closing any unclosed negative `Polygon`, or those whose gap is small). To settle in
+  HALO: whether those regions show an area, or exclude tissue from an analysis.
 - **Kept under `halo`:** every attribute of the root (if any), layer and region
   (`HasEndcaps`'s meaning is unknown: the sample's ruler has `0` and is drawn with end caps).
 - Regions have no text, class or color of their own in this export.

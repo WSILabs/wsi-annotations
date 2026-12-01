@@ -15,6 +15,8 @@ Has:
 Not covered yet: named layers, hidden layers, region text (if HALO exports any), HALO's
 other tools.
 
+Made in HALO, probably version 4.4 (to be confirmed).
+
 Each sample has:
 - `<…>.expected.json`: the canonical document it reads as (`python tools/reference_reader.py`;
   rules in [formats.md](../../../formats.md#halo-xml)).
