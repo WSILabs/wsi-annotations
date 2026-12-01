@@ -224,8 +224,8 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 ## HALO XML
 
 Indica Labs HALO's `.annotations` export: common in pharma and core facilities. No public
-spec; what follows is from one export (`corpus/formats/halo/`) checked against HALO's own
-rendering of it. It looks like Aperio's XML, simplified:
+spec; what follows is from one export made by HALO 4.2.6399.90 (`corpus/formats/halo/`),
+checked against HALO's own rendering of it. It looks like Aperio's XML, simplified:
 
 ```xml
 <Annotations>
