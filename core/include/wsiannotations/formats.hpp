@@ -12,14 +12,16 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk };
+enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene };
 
 // What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
-// (<Annotations> with <Vertex> vertices), HALO XML (<Annotations> with <V> vertices), or
+// (<Annotations> with <Vertex> vertices), BioImagene XML (the same, with rt… region types or
+// its <SlideAnnotation> and <GridMap>), HALO XML (<Annotations> with <V> vertices), or
 // Hamamatsu NDPA (<annotations> of <ndpviewstate>), ASAP XML (<ASAP_Annotations>), or
 // HistomicsTK / DSA JSON (annotations with "elements", bare or in Girder records, one or a list).
 Format detectFormat(std::string_view data);
-const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "histomicstk", "unknown"
+const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "histomicstk",
+                                   // "bioimagene", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
@@ -47,6 +49,11 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options = {});
 // arrow, text, rectanglegrid); group as the class, label as the name, lineColor as the color.
 // Raster elements (heatmap, griddata, image, pixelmap) are kept on the layer, not read.
 ReadResult readHistomicstk(std::string_view json, const ReadOptions& options = {});
+
+// BioImagene / VENTANA Image Viewer 3.x XML (formats.md, "BioImagene"): Aperio's structure
+// with region types by name (rtPolyline, rtNegativePen, rtRuler) and text and areas as
+// child elements. Negative regions become holes as in Aperio.
+ReadResult readBioimagene(std::string_view xml, const ReadOptions& options = {});
 
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
 // center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.

@@ -283,7 +283,8 @@ apps.
 3. HistomicsTK / Digital Slide Archive JSON. **Reading done** (2026-11-30), from
    large_image's schema and HistomicsTK's code, with a hand-written sample.
 4. DICOM Microscopy Bulk Simple Annotations.
-5. Old BioImagene XML (close to Aperio's). Current Roche/VENTANA software only if it
+5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
+   sample. Current Roche/VENTANA software only if it
    turns out to export portable files.
 6. COCO and mask export for ML.
 
@@ -334,6 +335,11 @@ tick them off here.
       schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
       in ImageScope, NDP.view and ASAP, with a screenshot of each
       (`corpus/written/README.md` says which and how).
+- [ ] **Decide how to read DICOM annotations** (next on the formats list): a dependency
+      (DCMTK or GDCM, both large) or a small parser of our own for just Bulk Simple
+      Annotations (explicit VR little endian, a few tags; samples made with highdicom).
+      The second keeps the library dependency-free; the first handles every transfer
+      syntax and odd file.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then.
 

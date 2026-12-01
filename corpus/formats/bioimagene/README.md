@@ -19,9 +19,11 @@ The annotation XML of BioImagene's viewer and, very likely, of the VENTANA Image
   `<Mag Factor>`, and `<Counters>` (VENTANA Image Viewer's counters: a name, a color and
   a circle diameter, with marks that can be exported, imported and merged as XML).
 - `file` names the image the annotations belong to. In our sample it's a `.jp2`.
-- **To check:** whether vertices are level-0 pixels of that image (likely, given
-  Aperio's model and the stored px² areas); and, with a file saved from VENTANA Image
-  Viewer 3.x, that it really is this format.
+- Vertices are level-0 pixels of that image: each region's stored `<Area Value>` (px²)
+  matches the area of its vertices within 3%, and `<Area Microns>` / `<Area Value>` is
+  the same for every region (0.2162 µm²/px², so 0.465 µm/px).
+- **To check:** with a file saved from VENTANA Image Viewer 3.x, that it really is this
+  format, and the names of its rectangle, ellipse and arrow types.
 
 **Slide:** `Ventana-1.bif`, linked into this folder by `python tools/fetch_slides.py`
 (never committed), for new samples if a 3.x viewer turns up and opens it. The existing
@@ -29,7 +31,8 @@ sample's own slide isn't available.
 
 Has:
 - `jp2-slide.freehand-40.xml`: 40 freehand regions (`rtPolyline`), with empty text, from
-  a 2011 file. See [../../SOURCES.md](../../SOURCES.md).
+  a 2011 file. See [../../SOURCES.md](../../SOURCES.md). Its slide isn't public, so its
+  `expected.json` has no slide block (the runners read such samples without one).
 
 Name new files `<slide>.<case>.<ext>`, with the slide's name minus its extension, and give
 each shape a name or text that says what it is, nothing that identifies a person or a

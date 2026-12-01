@@ -499,6 +499,68 @@ def read_histomicstk(path, slide):
     return document(dict(slide or {}), layers), warnings
 
 
+# ---- BioImagene / VENTANA Image Viewer 3.x XML ----------------------------------
+
+def child_attributes(element, skip=()):
+    """An element's children but `skip`, as {tag: {attribute: value}}, same-tag merged."""
+    out = {}
+    for c in element:
+        if c.tag not in skip:
+            out.setdefault(c.tag, {}).update(c.attrib)
+    return out
+
+
+def read_bioimagene(path, slide):
+    """formats.md, "BioImagene". Aperio's structure, region types by name."""
+    root = ET.parse(path).getroot()
+    warnings = []
+    kept = {"attributes": dict(root.attrib)}
+    children = child_attributes(root, ("Annotation", "GridMap"))
+    if children:
+        kept["children"] = children
+    if root.find("GridMap") is not None:
+        kept["GridMap"] = [m.get("Factor", "") for m in root.find("GridMap").findall("Mag")]
+    layers = []
+    for li, a in enumerate(root.findall("Annotation"), 1):
+        features = []
+        regions = a.find("Regions")
+        for ri, r in enumerate(regions.findall("Region") if regions is not None else [], 1):
+            fid = f"bioimagene_{li}_{ri}"
+            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.iter("Vertex")]
+            if not vertices:
+                warnings.append(f"region {fid} has no vertices; skipped")
+                continue
+            props = {}
+            text = r.find("Text")
+            if text is not None and text.get("Value"):
+                props["name"] = text.get("Value")
+            kind = r.get("Type")
+            if kind == "rtRuler" and len(vertices) >= 2:
+                props["type"] = "measure"
+                geom = ("LineString", [vertices[0], vertices[-1]])
+            elif kind in ("rtPolyline", "rtNegativePen") and len(vertices) >= 3:
+                geom = ("Polygon", [closed(vertices)])
+            else:
+                warnings.append(f"region {fid} (Type {kind}) read by its vertices")
+                geom = ("Point", vertices[0]) if len(vertices) == 1 else ("LineString", vertices) \
+                    if len(vertices) == 2 else ("Polygon", [closed(vertices)])
+            attrs = dict(r.attrib)
+            if kind == "rtNegativePen":  # absorb_negatives looks for Aperio's flag
+                attrs_for_rule = dict(attrs, NegativeROA="1")
+            else:
+                attrs_for_rule = attrs
+            props["bioimagene"] = {"attributes": attrs_for_rule, "children": child_attributes(r, ("Vertices",))}
+            features.append(feature(fid, geom[0], geom[1], props))
+        features = absorb_negatives(features, "bioimagene")
+        for f in features:  # the stand-in flag back off
+            for target in [f["properties"]["bioimagene"]] + f["properties"]["bioimagene"].get("holes", []):
+                if target["attributes"].get("Type") == "rtNegativePen":
+                    target["attributes"].pop("NegativeROA", None)
+        layers.append(layer(f"bioimagene_{li}", f"Layer {li}", colorref_to_hex(a.get("LineColor", "255")), features,
+                            {"bioimagene": {"attributes": dict(a.attrib)}}))
+    return document(dict(slide or {}), layers, {"bioimagene": kept}), warnings
+
+
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
 
 SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
@@ -575,7 +637,8 @@ def read_ndpa(path, slide):
 # ---- driver -------------------------------------------------------------------------
 
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
-           "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk)}
+           "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
+           "bioimagene": (".xml", read_bioimagene)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 
@@ -584,12 +647,11 @@ def samples():
               for s in json.loads((CORPUS / "slides.json").read_text(encoding="utf-8"))["slides"]}
     for fmt, (ext, reader) in READERS.items():
         for path in sorted((CORPUS / "formats" / fmt).glob(f"*{ext}")):
-            for stem, geometry in slides.items():
-                if path.name.startswith(stem + "."):
-                    case = path.name[len(stem) + 1:-len(ext)]
-                    if case and case not in SLIDE_EXTENSIONS and "." not in case:
-                        yield path, reader, geometry
-                    break
+            # The slide it's on; a slide that isn't public (not in slides.json) has no geometry.
+            stem = next((s for s in slides if path.name.startswith(s + ".")), path.name.split(".")[0])
+            case = path.name[len(stem) + 1:-len(ext)]
+            if case and case not in SLIDE_EXTENSIONS and "." not in case:
+                yield path, reader, slides.get(stem)
 
 
 def main(argv):
