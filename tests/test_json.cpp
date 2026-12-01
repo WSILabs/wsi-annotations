@@ -694,3 +694,32 @@ TEST_CASE("HistomicsTK writer: shapes from the geometry, back the same; holes ke
     CHECK(what.count("classes") == 1);
     CHECK(what.count("multipart") == 1);
 }
+
+TEST_CASE("DICOM writer: a DICOM document written back reads the same; others need the slide") {
+    const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/SCC_04_1.regions.dcm"));
+    DicomWriteOptions o;
+    o.sopInstanceUid = "2.25.1";
+    o.seriesInstanceUid = "2.25.2";
+    o.contentDate = "20261201";
+    o.contentTime = "120000";
+    const FormatWriteResult w = writeDicom(r.document, o);
+    CHECK(w.drops.empty());
+    CHECK(detectFormat(w.text) == Format::Dicom);
+    CHECK(writeDicom(r.document, o).text == w.text);  // the same given the same UIDs and time
+    const ReadResult back = readAnnotations(w.text);
+    REQUIRE(back.document.layers.size() == r.document.layers.size());
+    for (size_t i = 0; i < r.document.layers.size(); ++i) {
+        CHECK(back.document.layers[i].name == r.document.layers[i].name);
+        CHECK(back.document.layers[i].color == r.document.layers[i].color);
+        REQUIRE(back.document.layers[i].features.size() == r.document.layers[i].features.size());
+        for (size_t k = 0; k < r.document.layers[i].features.size(); ++k)
+            CHECK(back.document.layers[i].features[k].geometry.parts == r.document.layers[i].features[k].geometry.parts);
+    }
+    const Document aperio = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/aperio/CMU-1-Small-Region.one-of-each.xml")).document;
+    try {
+        writeDicom(aperio);
+        CHECK(false);
+    } catch (const ReadError& e) {
+        CHECK(e.code() == "needs-slide");
+    }
+}

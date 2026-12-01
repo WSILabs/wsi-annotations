@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <ctime>
 #include <map>
+#include <random>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -13,6 +15,7 @@
 
 #include "pugixml.hpp"
 #include "wsiannotations/formats.hpp"
+#include "dicom.hpp"
 #include "internal.hpp"
 #include "wsiannotations/json.hpp"
 #include "yyjson.h"
@@ -1270,6 +1273,521 @@ FormatWriteResult writeHistomicstk(const Document& doc) {
     if (!s) throw std::runtime_error(std::string("writing HistomicsTK JSON failed: ") + (err.msg ? err.msg : ""));
     out.text.assign(s, len);
     std::free(s);
+    return out;
+}
+
+// ---- DICOM Microscopy Bulk Simple Annotations ---------------------------------------------------
+
+namespace {
+
+const char* const kAnnSopClass = "1.2.840.10008.5.1.4.1.1.91.1";
+const char* const kWsiSopClass = "1.2.840.10008.5.1.4.1.1.77.1.6";
+const char* const kImplementationUid = "2.25.170531229427311622931209938453389536081";  // this library's
+
+// A new UID under 2.25 (a UUID as a decimal integer, PS3.5 B.2).
+std::string newUid() {
+    std::random_device rd;
+    uint32_t limbs[4];
+    for (uint32_t& l : limbs) l = rd();
+    limbs[0] = (limbs[0] & 0xFFFF0FFFu) | 0x00004000u;  // version 4 in its usual place (cosmetic)
+    std::string digits;
+    while (limbs[0] || limbs[1] || limbs[2] || limbs[3]) {
+        uint64_t rem = 0;
+        for (uint32_t& l : limbs) {
+            const uint64_t cur = (rem << 32) | l;
+            l = uint32_t(cur / 10);
+            rem = cur % 10;
+        }
+        digits += char('0' + rem);
+    }
+    if (digits.empty()) digits = "0";
+    return "2.25." + std::string(digits.rbegin(), digits.rend());
+}
+
+using dicom::Out;
+using dicom::OutSet;
+
+Out dstr(uint32_t tag, const char* vr, std::string v) { return Out{tag, vr, std::move(v), {}}; }
+
+template <class T>
+std::string binary(const std::vector<T>& v) {
+    std::string out(v.size() * sizeof(T), '\0');
+    for (size_t i = 0; i < v.size(); ++i) {
+        unsigned char b[sizeof(T)];
+        std::memcpy(b, &v[i], sizeof(T));
+        for (size_t k = 0; k < sizeof(T); ++k) out[i * sizeof(T) + k] = char(b[k]);  // little endian hosts
+    }
+    return out;
+}
+
+Out dseq(uint32_t tag, std::vector<OutSet> items) { return Out{tag, "SQ", "", std::move(items)}; }
+
+OutSet code(const std::string& value, const std::string& scheme, const std::string& meaning) {
+    OutSet c;
+    if (value.size() <= 16) c.push_back(dstr(dicom::tag(0x0008, 0x0100), "SH", value));
+    else c.push_back(dstr(dicom::tag(0x0008, 0x0119), "UC", value));
+    c.push_back(dstr(dicom::tag(0x0008, 0x0102), "SH", scheme));
+    c.push_back(dstr(dicom::tag(0x0008, 0x0104), "LO", meaning.substr(0, 64)));
+    return c;
+}
+
+// What a reader kept (keywords and JSON values, formats.md "DICOM") as elements again, for
+// the elements in the parser's dictionary; others are left out.
+OutSet fromKept(yyjson_val* o);
+
+bool keptElement(const char* key, yyjson_val* v, Out* out) {
+    uint32_t t;
+    const char* vr;
+    if (!dicom::lookup(key, &t, &vr)) return false;
+    const std::string r = vr;
+    *out = Out{t, r, "", {}};
+    if (r == "SQ") {
+        if (!yyjson_is_arr(v)) return false;
+        size_t i, max;
+        yyjson_val* item;
+        yyjson_arr_foreach(v, i, max, item) out->items.push_back(fromKept(item));
+        return true;
+    }
+    std::vector<double> nums;
+    if (yyjson_is_num(v)) nums.push_back(yyjson_get_num(v));
+    else if (yyjson_is_arr(v)) {
+        size_t i, max;
+        yyjson_val* x;
+        yyjson_arr_foreach(v, i, max, x) if (yyjson_is_num(x)) nums.push_back(yyjson_get_num(x));
+    }
+    if (yyjson_is_str(v)) {
+        out->bytes = str(v);
+    } else if (r == "US") {
+        std::vector<uint16_t> b;
+        for (double d : nums) b.push_back(uint16_t(d));
+        out->bytes = binary(b);
+    } else if (r == "UL" || r == "OL") {
+        std::vector<uint32_t> b;
+        for (double d : nums) b.push_back(uint32_t(d));
+        out->bytes = binary(b);
+    } else if (r == "FL" || r == "OF") {
+        std::vector<float> b;
+        for (double d : nums) b.push_back(float(d));
+        out->bytes = binary(b);
+    } else if (r == "FD" || r == "OD") {
+        out->bytes = binary(nums);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+OutSet fromKept(yyjson_val* o) {
+    OutSet out;
+    size_t i, max;
+    yyjson_val *k, *v;
+    if (yyjson_is_obj(o)) {
+        yyjson_obj_foreach(o, i, max, k, v) {
+            Out e;
+            if (keptElement(yyjson_get_str(k), v, &e)) out.push_back(std::move(e));
+        }
+    }
+    return out;
+}
+
+// sRGB to DICOM's CIELab (16-bit, D50), as highdicom and DCMTK convert it.
+std::vector<uint16_t> rgbToLab(Rgb c) {
+    auto lin = [](double v) {
+        v /= 255.0;
+        return v > 0.04045 ? std::pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+    };
+    const double r = lin(c.r), g = lin(c.g), b = lin(c.b);
+    // linear sRGB to XYZ (D65), then Bradford to D50
+    const double x65 = 0.4124564 * r + 0.3575761 * g + 0.1804375 * b;
+    const double y65 = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+    const double z65 = 0.0193339 * r + 0.1191920 * g + 0.9503041 * b;
+    const double x = 1.0478112 * x65 + 0.0228866 * y65 - 0.0501270 * z65;
+    const double y = 0.0295424 * x65 + 0.9904844 * y65 - 0.0170491 * z65;
+    const double z = -0.0092345 * x65 + 0.0150436 * y65 + 0.7521316 * z65;
+    const double wx = 0.3457 / 0.3585, wz = (1.0 - 0.3457 - 0.3585) / 0.3585;
+    auto f = [](double t) { return t > 216.0 / 24389.0 ? std::cbrt(t) : ((24389.0 / 27.0) * t + 16.0) / 116.0; };
+    const double fx = f(x / wx), fy = f(y), fz = f(z / wz);
+    const double L = 116 * fy - 16, A = 500 * (fx - fy), B = 200 * (fy - fz);
+    auto scale = [](double v, double lo, double span) {
+        return uint16_t(std::lround(std::min(65535.0, std::max(0.0, (v - lo) * 65535.0 / span))));
+    };
+    return {scale(L, 0, 100), scale(A, -128, 255), scale(B, -128, 255)};
+}
+
+struct Group {
+    size_t layer;
+    std::string cls, type;  // classification name, graphic type
+    std::vector<const Feature*> features;
+    std::vector<std::vector<geometry::Point>> annotations;  // points of each annotation
+    std::vector<const Feature*> of;                          // the feature each came from
+};
+
+}  // namespace
+
+FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& options) {
+    FormatWriteResult out;
+    std::map<std::pair<std::string, std::string>, int> counted;  // (what, detail) -> features
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    auto count = [&](const std::string& what, const std::string& detail) { counted[{what, detail}]++; };
+    using dicom::tag;
+
+    // ---- the slide: its identity, from its file or from what the reader kept ----
+    std::string studyUid, studyDate, studyTime, accession, referring, studyId, studyDescription;
+    std::string patientName, patientId, birthDate, sex, refClass, refInstance, refSeries, seriesNumber = "1";
+    if (!options.slide.empty()) {
+        const dicom::File s = dicom::parse(options.slide, true);
+        const bool utf8 = dicom::text(dicom::find(s.data, tag(0x0008, 0x0005)), false).find("ISO_IR 192") != std::string::npos;
+        auto t = [&](uint16_t g, uint16_t e) { return dicom::text(dicom::find(s.data, tag(g, e)), utf8); };
+        refClass = t(0x0008, 0x0016);
+        if (refClass != kWsiSopClass)
+            throw ReadError("the slide file isn't a whole-slide image (SOP class " + refClass + ")", "bad-slide");
+        const std::string imageType = t(0x0008, 0x0008);
+        if (imageType.find("VOLUME") == std::string::npos)
+            throw ReadError("the slide file isn't the slide's volume image (ImageType " + imageType + ")", "bad-slide");
+        const std::vector<double> cols = dicom::numbers(dicom::find(s.data, tag(0x0048, 0x0006)));
+        const std::vector<double> rows = dicom::numbers(dicom::find(s.data, tag(0x0048, 0x0007)));
+        if (doc.slide && doc.slide->width && doc.slide->height && !cols.empty() && !rows.empty() &&
+            (std::abs(cols[0] - *doc.slide->width) > 0.5 || std::abs(rows[0] - *doc.slide->height) > 0.5))
+            throw ReadError("the slide file's image is " + num(cols[0]) + " x " + num(rows[0]) + ", not the slide's " +
+                                num(*doc.slide->width) + " x " + num(*doc.slide->height) +
+                                ": give an instance of its full-resolution image",
+                            "bad-slide");
+        refInstance = t(0x0008, 0x0018);
+        refSeries = t(0x0020, 0x000E);
+        studyUid = t(0x0020, 0x000D);
+        studyDate = t(0x0008, 0x0020);
+        studyTime = t(0x0008, 0x0030);
+        accession = t(0x0008, 0x0050);
+        referring = t(0x0008, 0x0090);
+        studyId = t(0x0020, 0x0010);
+        studyDescription = t(0x0008, 0x1030);
+        patientName = t(0x0010, 0x0010);
+        patientId = t(0x0010, 0x0020);
+        birthDate = t(0x0010, 0x0030);
+        sex = t(0x0010, 0x0040);
+    } else if (const Extra* k = extraOf(doc.extra, "dicom")) {
+        const Json kept(k->json);
+        if (str(kept.get("SOPClassUID")) != kAnnSopClass)
+            throw ReadError("writing DICOM needs the slide's DICOM file", "needs-slide");
+        yyjson_val* ri = kept.get("ReferencedImageSequence");
+        yyjson_val* first = yyjson_is_arr(ri) ? yyjson_arr_get_first(ri) : nullptr;
+        refClass = str(yyjson_obj_get(first, "ReferencedSOPClassUID"));
+        refInstance = str(yyjson_obj_get(first, "ReferencedSOPInstanceUID"));
+        yyjson_val* rs = kept.get("ReferencedSeriesSequence");
+        refSeries = str(yyjson_obj_get(yyjson_is_arr(rs) ? yyjson_arr_get_first(rs) : nullptr, "SeriesInstanceUID"));
+        studyUid = str(kept.get("StudyInstanceUID"));
+        studyId = str(kept.get("StudyID"));
+        patientName = str(kept.get("PatientName"));
+        patientId = str(kept.get("PatientID"));
+        if (const std::string n = str(kept.get("SeriesNumber")); !n.empty()) seriesNumber = n;
+        if (refInstance.empty() || studyUid.empty())
+            throw ReadError("writing DICOM needs the slide's DICOM file: the document doesn't say which image it's on",
+                            "needs-slide");
+    } else {
+        throw ReadError("writing DICOM needs the slide's DICOM file (an instance of its full-resolution image)",
+                        "needs-slide");
+    }
+
+    // ---- what DICOM has no place for ----
+    foreignBlocks(doc, "dicom", drop);
+    if (!doc.classes.empty()) drop("document", "classes", "DICOM has no class list; each class is an annotation group");
+    for (const Extra& e : doc.extra)
+        if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
+
+    // ---- annotation groups: a layer's features by class and graphic type ----
+    std::vector<Group> groups;
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        const Layer& l = doc.layers[li];
+        for (const Extra& e : l.extra)
+            if (!vendorKey(e.key)) drop(l.id, "properties", "layer key " + e.key);
+        const Extra* keptLayer = extraOf(l.extra, "dicom");
+        const Json lk(keptLayer ? keptLayer->json : "{}");
+        const std::string keptType = str(yyjson_obj_get(lk.get("group"), "GraphicType"));
+        for (const Feature& f : l.features) {
+            const Json props(f.properties);
+            yyjson_val* cls = props.get("classification");
+            const std::string className = str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr);
+            const std::string type = str(props.get("type"));
+            const std::string hint = str(props.get("shape"));
+            const bool circle = yyjson_is_num(props.get("radius"));
+            for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
+            if (!str(props.get("name")).empty()) count("names", "DICOM annotations have no names");
+            if (const auto others = otherProperties(props, {"dicom", "fillOpacity", "strokeWidth", "negative"});
+                !others.empty())
+                count("properties", "not in DICOM: " + joined(others));
+            if (type == "arrow") count("type", "DICOM has no arrows: written as lines");
+            if (type == "measure") count("type", "DICOM has no rulers: written as lines");
+            if (hint == "spline") count("shape hint", "DICOM has no splines: written as the polygon through the points");
+            if (circle) count("shape hint", "DICOM has no circles: written as ellipses");
+            if (yyjson_is_true(props.get("negative")))
+                count("negative", "DICOM Simple annotations have no exclusions: written as ordinary regions");
+            if (f.geometry.parts.size() > 1) count("multipart", "parts written as separate annotations");
+            for (const auto& part : f.geometry.parts) {
+                std::string gt;
+                std::vector<geometry::Point> pts;
+                switch (f.geometry.type) {
+                case GeometryType::Point:
+                case GeometryType::MultiPoint:
+                    gt = "POINT";
+                    pts = {part[0][0]};
+                    break;
+                case GeometryType::LineString:
+                case GeometryType::MultiLineString:
+                    gt = "POLYLINE";
+                    pts = part[0];
+                    break;
+                default: {
+                    if (part.size() > 1) count("holes", "DICOM Simple annotations have no holes: outer rings written");
+                    const geometry::Ring outer = openRing(part[0]);
+                    geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{part[0]}}});
+                    const double cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, k = ellipseScale();
+                    const bool aligned = outer.size() == 4 && [&] {
+                        for (size_t i = 0; i < 4; ++i) {
+                            const auto& p = outer[i];
+                            const auto& q = outer[(i + 1) % 4];
+                            if (p.x != q.x && p.y != q.y) return false;
+                        }
+                        return true;
+                    }();
+                    if (keptType == "ELLIPSE" && hint.empty() && !circle && part.size() == 1 && part[0].size() == 129) {
+                        // A turned ellipse the reader made: its axes' ends from the model's ring
+                        // (position 0 the major axis's end, 32 the minor's, scaled by k).
+                        geometry::Point c{0, 0};
+                        for (size_t i = 0; i < 128; ++i) c = {c.x + part[0][i].x / 128, c.y + part[0][i].y / 128};
+                        const geometry::Point a{(part[0][0].x - c.x) / k, (part[0][0].y - c.y) / k};
+                        const geometry::Point m{(part[0][32].x - c.x) / k, (part[0][32].y - c.y) / k};
+                        gt = "ELLIPSE";
+                        pts = {{c.x - a.x, c.y - a.y}, {c.x + a.x, c.y + a.y}, {c.x - m.x, c.y - m.y}, {c.x + m.x, c.y + m.y}};
+                    } else if ((hint == "ellipse" || circle) && part.size() == 1) {
+                        // The major axis's ends, then the minor axis's.
+                        const double rx = (b.x1 - b.x0) / 2 / k, ry = (b.y1 - b.y0) / 2 / k;
+                        gt = "ELLIPSE";
+                        if (rx >= ry) pts = {{cx - rx, cy}, {cx + rx, cy}, {cx, cy - ry}, {cx, cy + ry}};
+                        else pts = {{cx, cy - ry}, {cx, cy + ry}, {cx - rx, cy}, {cx + rx, cy}};
+                    } else if (outer.size() == 4 && (aligned || keptType == "RECTANGLE") && keptType != "POLYGON") {
+                        gt = "RECTANGLE";
+                        pts = outer;
+                    } else {
+                        gt = "POLYGON";
+                        pts = outer;
+                    }
+                }
+                }
+                auto it = std::find_if(groups.begin(), groups.end(), [&](const Group& g) {
+                    return g.layer == li && g.cls == className && g.type == gt;
+                });
+                if (it == groups.end()) {
+                    groups.push_back(Group{li, className, gt, {}, {}, {}});
+                    it = groups.end() - 1;
+                }
+                if (it->features.empty() || it->features.back() != &f) it->features.push_back(&f);
+                it->annotations.push_back(std::move(pts));
+                it->of.push_back(&f);
+            }
+        }
+    }
+    for (const auto& [key, n] : counted)
+        drop("document", key.first, key.second + " (" + std::to_string(n) + (n == 1 ? " feature)" : " features)"));
+
+    // ---- the groups as DICOM ----
+    std::vector<OutSet> items;
+    std::map<size_t, int> groupsOfLayer;
+    std::map<size_t, std::set<std::string>> classesOfLayer;
+    for (const Group& g : groups) {
+        groupsOfLayer[g.layer]++;
+        classesOfLayer[g.layer].insert(g.cls);
+    }
+    for (size_t gi = 0; gi < groups.size(); ++gi) {
+        const Group& g = groups[gi];
+        const Layer& l = doc.layers[g.layer];
+        const Extra* keptLayer = extraOf(l.extra, "dicom");
+        const Json lk(keptLayer ? keptLayer->json : "{}");
+        yyjson_val* kg = lk.get("group");
+        const bool oneToOne = groupsOfLayer[g.layer] == 1 && yyjson_is_obj(kg);
+        OutSet item;
+        item.push_back(Out{tag(0x0040, 0xA180), "US", binary(std::vector<uint16_t>{uint16_t(gi + 1)}), {}});
+        const std::string keptUid = oneToOne ? str(yyjson_obj_get(kg, "AnnotationGroupUID")) : "";
+        item.push_back(dstr(tag(0x006A, 0x0003), "UI", keptUid.empty() ? newUid() : keptUid));
+        // The layer's name, or its class's when the layer has several classes.
+        std::string label = classesOfLayer[g.layer].size() == 1 || g.cls.empty() ? l.name : g.cls;
+        if (label.empty()) label = !g.cls.empty() ? g.cls : "Group " + std::to_string(gi + 1);
+        item.push_back(dstr(tag(0x006A, 0x0005), "LO", label.substr(0, 64)));
+        const std::string gen = oneToOne ? str(yyjson_obj_get(kg, "AnnotationGroupGenerationType")) : "";
+        item.push_back(dstr(tag(0x006A, 0x0007), "CS", gen.empty() ? "MANUAL" : gen));
+        if (oneToOne)
+            if (yyjson_val* algo = yyjson_obj_get(kg, "AnnotationGroupAlgorithmIdentificationSequence"); algo) {
+                Out e;
+                if (keptElement("AnnotationGroupAlgorithmIdentificationSequence", algo, &e)) item.push_back(e);
+            }
+        // Codes: the kept ones while the kept type is still the group's class, else a local
+        // code for the class (or the label).
+        Out category, typeCode;
+        yyjson_val* keptTypeSeq = yyjson_is_obj(kg) ? yyjson_obj_get(kg, "AnnotationPropertyTypeCodeSequence") : nullptr;
+        const std::string keptMeaning =
+            str(yyjson_obj_get(yyjson_is_arr(keptTypeSeq) ? yyjson_arr_get_first(keptTypeSeq) : nullptr, "CodeMeaning"));
+        const bool keptCodes = yyjson_is_obj(kg) && (g.cls.empty() || g.cls == keptMeaning) &&
+                               keptElement("AnnotationPropertyCategoryCodeSequence",
+                                           yyjson_obj_get(kg, "AnnotationPropertyCategoryCodeSequence"), &category) &&
+                               keptElement("AnnotationPropertyTypeCodeSequence",
+                                           yyjson_obj_get(kg, "AnnotationPropertyTypeCodeSequence"), &typeCode);
+        if (!keptCodes) {
+            category = dseq(tag(0x006A, 0x0009), {code("annotation", "99WSIANN", "Annotation")});
+            const std::string meaning = g.cls.empty() ? label : g.cls;
+            typeCode = dseq(tag(0x006A, 0x000A), {code(meaning.substr(0, 64), "99WSIANN", meaning)});
+        }
+        item.push_back(category);
+        item.push_back(typeCode);
+        item.push_back(Out{tag(0x006A, 0x000C), "UL", binary(std::vector<uint32_t>{uint32_t(g.annotations.size())}), {}});
+        item.push_back(dstr(tag(0x006A, 0x000D), "CS", "YES"));
+        item.push_back(dstr(tag(0x006A, 0x000F), "CS", "YES"));
+        item.push_back(dstr(tag(0x0070, 0x0023), "CS", g.type));
+
+        // Color: the class's, else the layer's; features' own colors are lost.
+        Rgb color = l.color;
+        bool own = false, differ = false;
+        for (const Feature* f : g.features) {
+            const Json p(f->properties);
+            yyjson_val* cls = p.get("classification");
+            Rgb c;
+            if (rgbOf(p.get("color"), &c)) {
+                own = true;
+                differ = differ || !(c == l.color);
+            } else if (yyjson_is_obj(cls) && rgbOf(yyjson_obj_get(cls, "color"), &c)) {
+                color = c;
+            }
+        }
+        if (own && differ) drop(l.id, "color", "DICOM colors annotation groups, not annotations: features' own colors not written");
+        item.push_back(Out{tag(0x0062, 0x000D), "US", binary(rgbToLab(color)), {}});
+
+        // Coordinates: floats when every one is exactly a float, else doubles.
+        std::vector<double> values;
+        for (const auto& a : g.annotations)
+            for (const geometry::Point& p : a) {
+                values.push_back(p.x);
+                values.push_back(p.y);
+            }
+        const bool floats = std::all_of(values.begin(), values.end(), [](double v) { return double(float(v)) == v; });
+        if (floats) {
+            std::vector<float> fv;
+            fv.reserve(values.size());
+            for (double v : values) fv.push_back(float(v));  // exact: checked above
+            item.push_back(Out{tag(0x0066, 0x0016), "OF", binary(fv), {}});
+        } else {
+            item.push_back(Out{tag(0x0066, 0x0022), "OD", binary(values), {}});
+        }
+        if (g.type == "POLYLINE" || g.type == "POLYGON") {
+            std::vector<uint32_t> index;
+            uint32_t at = 1;
+            for (const auto& a : g.annotations) {
+                index.push_back(at);
+                at += uint32_t(a.size() * 2);
+            }
+            item.push_back(Out{tag(0x0066, 0x0040), "OL", binary(index), {}});
+        }
+
+        // Measurements the reader kept, with their definitions, when the group is the layer's.
+        if (oneToOne) {
+            yyjson_val* defs = lk.get("measurements");
+            std::vector<OutSet> ms;
+            size_t di, dmax;
+            yyjson_val* def;
+            std::vector<std::string> names;
+            yyjson_arr_foreach(defs, di, dmax, def) {
+                yyjson_val* cn = yyjson_obj_get(def, "ConceptNameCodeSequence");
+                std::string name = str(yyjson_obj_get(yyjson_is_arr(cn) ? yyjson_arr_get_first(cn) : nullptr, "CodeMeaning"));
+                if (name.empty()) name = "measurement";
+                std::string unique = name;
+                for (int k = 2; std::find(names.begin(), names.end(), unique) != names.end(); ++k)
+                    unique = name + " (" + std::to_string(k) + ")";
+                names.push_back(unique);
+                std::vector<float> vals;
+                std::vector<uint32_t> which;
+                for (size_t ai = 0; ai < g.of.size(); ++ai) {
+                    const Json p(g.of[ai]->properties);
+                    yyjson_val* v = yyjson_obj_get(yyjson_obj_get(p.get("dicom"), "measurements"), unique.c_str());
+                    if (yyjson_is_num(v)) {
+                        vals.push_back(float(yyjson_get_num(v)));
+                        which.push_back(uint32_t(ai + 1));
+                    }
+                }
+                if (vals.empty()) continue;
+                OutSet m = fromKept(def);
+                OutSet valueItem{Out{tag(0x0066, 0x0125), "OF", binary(vals), {}}};
+                if (which.size() != g.of.size()) valueItem.push_back(Out{tag(0x006A, 0x0011), "OL", binary(which), {}});
+                m.push_back(dseq(tag(0x0066, 0x0132), {valueItem}));
+                ms.push_back(m);
+            }
+            if (!ms.empty()) item.push_back(dseq(tag(0x0066, 0x0121), ms));
+        }
+        items.push_back(std::move(item));
+    }
+
+    // ---- the instance ----
+    std::string date = options.contentDate, time = options.contentTime;
+    if (date.empty() || time.empty()) {
+        const std::time_t now = std::time(nullptr);
+        std::tm utc{};
+#ifdef _WIN32
+        gmtime_s(&utc, &now);
+#else
+        gmtime_r(&now, &utc);
+#endif
+        char d[16], t[16];
+        std::strftime(d, sizeof d, "%Y%m%d", &utc);
+        std::strftime(t, sizeof t, "%H%M%S", &utc);
+        if (date.empty()) date = d;
+        if (time.empty()) time = t;
+    }
+    const std::string sop = options.sopInstanceUid.empty() ? newUid() : options.sopInstanceUid;
+    const std::string series = options.seriesInstanceUid.empty() ? newUid() : options.seriesInstanceUid;
+    OutSet ds{
+        dstr(tag(0x0008, 0x0005), "CS", "ISO_IR 192"),
+        dstr(tag(0x0008, 0x0016), "UI", kAnnSopClass),
+        dstr(tag(0x0008, 0x0018), "UI", sop),
+        dstr(tag(0x0008, 0x0020), "DA", studyDate),
+        dstr(tag(0x0008, 0x0023), "DA", date),
+        dstr(tag(0x0008, 0x0030), "TM", studyTime),
+        dstr(tag(0x0008, 0x0033), "TM", time),
+        dstr(tag(0x0008, 0x0050), "SH", accession),
+        dstr(tag(0x0008, 0x0060), "CS", "ANN"),
+        dstr(tag(0x0008, 0x0070), "LO", "WSILabs"),
+        dstr(tag(0x0008, 0x0090), "PN", referring),
+        dstr(tag(0x0008, 0x1090), "LO", "wsi-annotations"),
+        dstr(tag(0x0010, 0x0010), "PN", patientName),
+        dstr(tag(0x0010, 0x0020), "LO", patientId),
+        dstr(tag(0x0010, 0x0030), "DA", birthDate),
+        dstr(tag(0x0010, 0x0040), "CS", sex),
+        dstr(tag(0x0018, 0x1000), "LO", "1"),
+        dstr(tag(0x0018, 0x1020), "LO", libraryVersion()),
+        dstr(tag(0x0020, 0x000D), "UI", studyUid),
+        dstr(tag(0x0020, 0x000E), "UI", series),
+        dstr(tag(0x0020, 0x0010), "SH", studyId),
+        dstr(tag(0x0020, 0x0011), "IS", seriesNumber),
+        dstr(tag(0x0020, 0x0013), "IS", "1"),
+        dstr(tag(0x0048, 0x0301), "CS", "VOLUME"),
+        dstr(tag(0x006A, 0x0001), "CS", "2D"),
+        dseq(tag(0x006A, 0x0002), items),
+        dstr(tag(0x0070, 0x0080), "CS", "ANNOTATIONS"),
+        dstr(tag(0x0070, 0x0081), "LO", "Annotations written by wsi-annotations"),
+        dstr(tag(0x0070, 0x0084), "PN", ""),
+    };
+    if (!studyDescription.empty()) ds.push_back(dstr(tag(0x0008, 0x1030), "LO", studyDescription));
+    OutSet ref{dstr(tag(0x0008, 0x1150), "UI", refClass.empty() ? kWsiSopClass : refClass),
+               dstr(tag(0x0008, 0x1155), "UI", refInstance)};
+    ds.push_back(dseq(tag(0x0008, 0x1140), {ref}));
+    if (!refSeries.empty())
+        ds.push_back(dseq(tag(0x0008, 0x1115), {{dseq(tag(0x0008, 0x114A), {ref}), dstr(tag(0x0020, 0x000E), "UI", refSeries)}}));
+    OutSet meta{
+        Out{tag(0x0002, 0x0001), "OB", std::string("\x00\x01", 2), {}},
+        dstr(tag(0x0002, 0x0002), "UI", kAnnSopClass),
+        dstr(tag(0x0002, 0x0003), "UI", sop),
+        dstr(tag(0x0002, 0x0010), "UI", "1.2.840.10008.1.2.1"),
+        dstr(tag(0x0002, 0x0012), "UI", kImplementationUid),
+        dstr(tag(0x0002, 0x0013), "SH", "WSIANNOTATIONS"),
+    };
+    out.text = dicom::write(std::move(meta), std::move(ds));
     return out;
 }
 

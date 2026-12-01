@@ -152,6 +152,15 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write(
     const wsiannotations_document* doc, const char* format, const wsiannotations_slide* slide, int flags, char** out,
     size_t* size, char** drops);
 
+/* Writes the document as DICOM Microscopy Bulk Simple Annotations: *out gets the file's
+ * bytes (*size of them). slide is the slide's DICOM file, an instance of its full-resolution
+ * image (its first megabytes will do: the pixel data isn't read), whose study and patient the
+ * annotations join; it may be null for a document read from DICOM, which reuses what it kept
+ * (else WSIANNOTATIONS_ERROR_NEEDS_SLIDE). *drops as wsiannotations_document_write. Free *out
+ * and *drops with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write_dicom(
+    const wsiannotations_document* doc, const char* slide, size_t slide_size, char** out, size_t* size, char** drops);
+
 /* What the reader fixed, skipped or couldn't use. The strings belong to the document. */
 WSIANNOTATIONS_API size_t wsiannotations_document_issue_count(const wsiannotations_document* doc);
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_issue(

@@ -727,16 +727,40 @@ class Document:
         dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))
         return text, dropped
 
+    def to_dicom(self, slide: Union[str, os.PathLike, bytes, None] = None) -> tuple:
+        """(bytes, drops): the document as DICOM Microscopy Bulk Simple Annotations on the slide
+        whose DICOM file (an instance of its full-resolution image: a path, or its bytes) is
+        `slide`. Only the file's first 64 MB are read (its header; the pixel data isn't needed).
+        A document read from DICOM may leave `slide` out and reuse what it kept."""
+        data = b""
+        if isinstance(slide, (bytes, bytearray)):
+            data = bytes(slide)
+        elif slide is not None:
+            with open(slide, "rb") as f:
+                data = f.read(64 << 20)
+        out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
+        _check(lib.wsiannotations_document_write_dicom(self._h, data if data else None, len(data), ctypes.byref(out),
+                                                       ctypes.byref(size), ctypes.byref(drops)))
+        payload = _capi.take_bytes(out.value, size.value)
+        dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))
+        return payload, dropped
+
     def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
-              pretty: bool = True) -> list:
+              pretty: bool = True, dicom_slide: Union[str, os.PathLike, bytes, None] = None) -> list:
         """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, .geojson GeoJSON,
-        else canonical JSON) unless `format` says (an ASAP file is .xml too: say format="asap"; a
-        HistomicsTK file is .json: say format="histomicstk");
+        .dcm DICOM, else canonical JSON) unless `format` says (an ASAP file is .xml too: say
+        format="asap"; a HistomicsTK file is .json: say format="histomicstk"); DICOM needs
+        `dicom_slide` (see to_dicom);
         returns what the format couldn't hold."""
         if format is None:
             name = os.fspath(path).lower()
             format = ("aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa")
-                      else "geojson" if name.endswith(".geojson") else "json")
+                      else "geojson" if name.endswith(".geojson") else "dicom" if name.endswith(".dcm") else "json")
+        if format == "dicom":  # binary; dicom_slide is the slide's DICOM file (see to_dicom)
+            payload, drops = self.to_dicom(dicom_slide)
+            with open(path, "wb") as f:
+                f.write(payload)
+            return drops
         text, drops = self.to_format(format, slide=slide, pretty=pretty)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text if text.endswith("\n") else text + "\n")
