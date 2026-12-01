@@ -9,6 +9,7 @@ pytest prints one line per case with -v).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -335,6 +336,18 @@ def test_viewers_own_files_fit_the_vendor_schemas():
         assert validate_xml.errors(str(f)) == [], f.name
 
 
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def _same_text(a, b):
+    """The same text, numbers within 1e-9 (relative): ellipse rings come from each platform's
+    cos and sin, which can differ in the last digit."""
+    if _NUMBER.sub("#", a) != _NUMBER.sub("#", b):
+        return False
+    return all(abs(float(x) - float(y)) <= 1e-9 * max(1.0, abs(float(x)))
+               for x, y in zip(_NUMBER.findall(a), _NUMBER.findall(b)))
+
+
 def test_written_samples_are_current():
     """corpus/written/ is what corpus/tools/write_samples.py makes now."""
     sys.path.insert(0, str(ROOT / "corpus" / "tools"))
@@ -350,5 +363,5 @@ def test_written_samples_are_current():
             text, drops = doc.to_format(fmt)
             path = ROOT / "corpus" / "written" / name
             want = text if text.endswith("\n") else text + "\n"
-            assert path.read_text(encoding="utf-8") == want, name
+            assert _same_text(path.read_text(encoding="utf-8"), want), name
             assert json.loads((path.parent / (name + ".drops.json")).read_text(encoding="utf-8")) == drops, name
