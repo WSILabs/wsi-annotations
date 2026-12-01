@@ -331,9 +331,9 @@ writer, once there's output to check and corpus samples to derive it from:
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;
 tick them off here.
 
-- [ ] **HALO:** confirm the version that made `corpus/formats/halo/` (probably 4.4), and
-      whether HALO treats an unclosed `Polygon` as an area (do layers 7 and 8's small
-      loops show an area, or exclude tissue from an analysis?). formats.md, "HALO XML".
+- [ ] **HALO:** whether HALO treats an unclosed `Polygon` as an area (do layers 7 and 8's
+      small loops show an area, or exclude tissue from an analysis?). formats.md, "HALO
+      XML". (The version is settled: 4.2.6399.90.)
 - [ ] **QuPath samples** for `corpus/formats/qupath/`: a GeoJSON export from QuPath with
       a few shapes (rectangle, ellipse, polygon with a hole, line, points), classes, and a
       multipolygon, plus a screenshot. The reader is untested on real QuPath files.
