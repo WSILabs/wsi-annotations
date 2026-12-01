@@ -19,7 +19,7 @@ jobs:
       matrix:
         # Linux x86_64 and aarch64, Windows AMD64, macOS arm64 and x86_64 (from one arm64
         # runner; pyproject.toml has the details).
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-14]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
