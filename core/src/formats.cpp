@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "dicom.hpp"
+#include "internal.hpp"
 #include "pugixml.hpp"
 #include "yyjson.h"
 
@@ -1534,5 +1535,19 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
     uniqueIds(&r);
     return r;
 }
+
+// ---- shared with the writers (internal.hpp) -------------------------------------------------
+
+namespace detail {
+
+geometry::Ring ellipseRing(double cx, double cy, double rx, double ry) {
+    return wsiannotations::ellipseRing(cx, cy, rx, ry);
+}
+geometry::Ring rotated(geometry::Ring r, double cx, double cy, double rotation) {
+    return wsiannotations::rotated(std::move(r), cx, cy, rotation);
+}
+bool dsaColor(const std::string& s, Rgb* rgb, double* alpha) { return wsiannotations::dsaColor(s, rgb, alpha); }
+
+}  // namespace detail
 
 }  // namespace wsiannotations

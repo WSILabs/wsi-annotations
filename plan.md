@@ -281,7 +281,8 @@ apps.
    **ASAP writer** (2026-11-30): ASAP's own files come back identical; `schema/asap.xsd`. **HALO reading done** (2026-11-30), from
    one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON. **Reading done** (2026-11-30), from
-   large_image's schema and HistomicsTK's code, with a hand-written sample.
+   large_image's schema and HistomicsTK's code, with a hand-written sample. **Writing done**
+   (2026-12-01): the sample comes back element for element.
 4. DICOM Microscopy Bulk Simple Annotations. **Reading done** (2026-12-01), with our own
    small DICOM parser (pydicom in the reference reader as the check), from highdicom's
    sample, three from IDC and two synthetic ones; Supplement 255's elements kept.

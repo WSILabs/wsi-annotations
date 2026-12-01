@@ -99,4 +99,9 @@ FormatWriteResult writeAsap(const Document& doc);
 // GeoJSON has no place for (layers, the class list, the slide block) is reported.
 FormatWriteResult writeGeojson(const Document& doc, bool pretty = false);
 
+// HistomicsTK / DSA JSON (formats.md, HistomicsTK "Writing"): a list with an annotation per
+// layer (its Girder record when the reader kept one), an element per feature (per part).
+// An element read from a file is written back as it was when it still fits the feature.
+FormatWriteResult writeHistomicstk(const Document& doc);
+
 }  // namespace wsiannotations

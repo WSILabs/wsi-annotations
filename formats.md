@@ -391,7 +391,27 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
 
 ### Writing
 
-Not yet: reading first (plan.md).
+- **The file:** a JSON list with an annotation per layer: `{"name", …kept, "elements"}`, in
+  its Girder record (`{"_id", …, "annotation"}`) when the reader kept one, so DSA's own
+  downloads come back in the same shape. Upload each annotation to DSA
+  (`POST /annotation?itemId=…`, or HistomicsTK's import).
+- **Elements:** an element the reader kept is written back as it was (its `id`, `user`,
+  `normal`, label settings, …) when it still draws the feature: a center-based shape
+  (rectangle, rectangle grid, ellipse, circle, point, text) whose center, size and
+  rotation make the same ring, or a polyline or arrow of the same kind, with new points.
+  Otherwise from the geometry: a point; an arrow (2 points, head first) for
+  `"type": "arrow"`; an open polyline; a circle for the `radius` hint, an ellipse for the
+  ellipse hint, a rectangle for an axis-aligned 4-corner ring, and otherwise a closed
+  polyline with its `holes`. A Multi* feature is an element per part (reported).
+  Elements the reader didn't draw (heatmaps, …) go first, as it found them.
+- **Properties:** `name` as `label.value` (a text element's own text stays its name);
+  `classification` as `group`; `color` as `lineColor` (`rgb(r, g, b)`, or the kept
+  spelling when it's the same color), the layer's when the layer isn't black;
+  `fillOpacity` as `fillColor`'s alpha; `strokeWidth` as `lineWidth`. Measurements
+  (`"type": "measure"`) are written as lines, splines as their polygon, `negative` regions
+  as ordinary ones, and other properties are left out; each is reported.
+- The corpus sample comes back the same but for the closing point a polyline repeated
+  (the reader drops it).
 
 ## BioImagene / VENTANA Image Viewer 3.x XML
 

@@ -13,6 +13,7 @@
 
 #include "pugixml.hpp"
 #include "wsiannotations/formats.hpp"
+#include "internal.hpp"
 #include "wsiannotations/json.hpp"
 #include "yyjson.h"
 
@@ -955,6 +956,318 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
     size_t len = 0;
     char* s = yyjson_mut_write(m.get(), pretty ? YYJSON_WRITE_PRETTY_TWO_SPACES : 0, &len);
     if (!s) throw std::runtime_error("writing GeoJSON failed");
+    out.text.assign(s, len);
+    std::free(s);
+    return out;
+}
+
+// ---- HistomicsTK / DSA JSON ------------------------------------------------------------------
+
+namespace {
+
+using MutDoc = std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)>;
+
+// A number as an integer when it is one (1500, not 1500.0).
+yyjson_mut_val* jnum(yyjson_mut_doc* m, double v) {
+    if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) return yyjson_mut_sint(m, int64_t(v));
+    return yyjson_mut_real(m, v);
+}
+
+yyjson_mut_val* dsaPoint(yyjson_mut_doc* m, const geometry::Point& p) {
+    yyjson_mut_val* a = yyjson_mut_arr(m);
+    yyjson_mut_arr_append(a, jnum(m, p.x));
+    yyjson_mut_arr_append(a, jnum(m, p.y));
+    yyjson_mut_arr_append(a, yyjson_mut_sint(m, 0));
+    return a;
+}
+
+yyjson_mut_val* dsaPoints(yyjson_mut_doc* m, const geometry::Ring& r) {
+    yyjson_mut_val* a = yyjson_mut_arr(m);
+    for (const geometry::Point& p : r) yyjson_mut_arr_append(a, dsaPoint(m, p));
+    return a;
+}
+
+// Sets o[key] (the key copied: it may come from a document freed before the write).
+void put(yyjson_mut_doc* m, yyjson_mut_val* o, const char* key, yyjson_mut_val* v) {
+    yyjson_mut_obj_remove_key(o, key);
+    yyjson_mut_obj_put(o, yyjson_mut_strcpy(m, key), v);
+}
+
+std::string rgbText(Rgb c) {
+    return "rgb(" + std::to_string(c.r) + ", " + std::to_string(c.g) + ", " + std::to_string(c.b) + ")";
+}
+
+// Two rings the same within a millionth of their size.
+bool sameRing(const geometry::Ring& a, const geometry::Ring& b) {
+    if (a.size() != b.size() || a.empty()) return false;
+    double size = 0;
+    for (const geometry::Point& p : a) size = std::max({size, std::abs(p.x), std::abs(p.y)});
+    const double tol = 1e-6 * std::max(size, 1.0);
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::abs(a[i].x - b[i].x) > tol || std::abs(a[i].y - b[i].y) > tol) return false;
+    return true;
+}
+
+double keptNumber(yyjson_val* o, const char* key, double fallback) {
+    yyjson_val* v = yyjson_obj_get(o, key);
+    return yyjson_is_num(v) ? yyjson_get_num(v) : fallback;
+}
+
+bool keptCenter(yyjson_val* o, geometry::Point* p) {
+    yyjson_val* c = yyjson_obj_get(o, "center");
+    if (!yyjson_is_arr(c) || yyjson_arr_size(c) < 2 || !yyjson_is_num(yyjson_arr_get(c, 0)) || !yyjson_is_num(yyjson_arr_get(c, 1)))
+        return false;
+    *p = {yyjson_get_num(yyjson_arr_get(c, 0)), yyjson_get_num(yyjson_arr_get(c, 1))};
+    return true;
+}
+
+// The ring a kept center-based element draws, as the reader makes it; empty if it isn't one.
+geometry::Ring keptRing(yyjson_val* e) {
+    const std::string t = str(yyjson_obj_get(e, "type"));
+    geometry::Point c;
+    if (!keptCenter(e, &c)) return {};
+    const double rot = keptNumber(e, "rotation", 0), w = keptNumber(e, "width", -1), h = keptNumber(e, "height", -1);
+    if (t == "circle") {
+        const double r = keptNumber(e, "radius", -1);
+        return r > 0 ? detail::ellipseRing(c.x, c.y, r, r) : geometry::Ring{};
+    }
+    if (w <= 0 || h <= 0) return {};
+    if (t == "rectangle" || t == "rectanglegrid") {
+        const double x0 = c.x - w / 2, x1 = c.x + w / 2, y0 = c.y - h / 2, y1 = c.y + h / 2;
+        return detail::rotated({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}, c.x, c.y, rot);
+    }
+    if (t == "ellipse") return detail::rotated(detail::ellipseRing(c.x, c.y, w / 2, h / 2), c.x, c.y, rot);
+    return {};
+}
+
+// Keys that say where an element is; removed when it's written from its geometry instead.
+const char* const kGeometryKeys[] = {"type", "center", "width", "height", "rotation", "radius", "points", "holes",
+                                     "closed", "normal", "widthSubdivisions", "heightSubdivisions", "text"};
+
+}  // namespace
+
+FormatWriteResult writeHistomicstk(const Document& doc) {
+    FormatWriteResult out;
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    foreignBlocks(doc, "histomicstk", drop);
+    if (!doc.classes.empty()) drop("document", "classes", "HistomicsTK has no class list; elements keep their class as group");
+    for (const Extra& e : doc.extra)
+        if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
+
+    MutDoc m(yyjson_mut_doc_new(nullptr), yyjson_mut_doc_free);
+    yyjson_mut_doc* md = m.get();
+    yyjson_mut_val* list = yyjson_mut_arr(md);
+    yyjson_mut_doc_set_root(md, list);
+
+    for (const Layer& l : doc.layers) {
+        for (const Extra& e : l.extra)
+            if (!vendorKey(e.key)) drop(l.id, "properties", "layer key " + e.key);
+        const Extra* keptLayer = extraOf(l.extra, "histomicstk");
+        const Json lk(keptLayer ? keptLayer->json : "{}");
+
+        // The annotation: what the reader kept of it, its name, then its elements.
+        yyjson_mut_val* ann = yyjson_mut_obj(md);
+        yyjson_mut_obj_add_strcpy(md, ann, "name", l.name.c_str());
+        if (yyjson_val* ka = lk.get("annotation"); yyjson_is_obj(ka)) {
+            size_t i, max;
+            yyjson_val *k, *v;
+            yyjson_obj_foreach(ka, i, max, k, v) put(md, ann, yyjson_get_str(k), yyjson_val_mut_copy(md, v));
+        }
+        yyjson_mut_val* elements = yyjson_mut_arr(md);
+        // Elements the reader kept but didn't draw (heatmaps, …) first, as it found them.
+        if (yyjson_val* nd = lk.get("elements"); yyjson_is_arr(nd)) {
+            size_t i, max;
+            yyjson_val* v;
+            yyjson_arr_foreach(nd, i, max, v) yyjson_mut_arr_append(elements, yyjson_val_mut_copy(md, v));
+        }
+
+        for (const Feature& f : l.features) {
+            const Json props(f.properties);
+            yyjson_val* kept = props.get("histomicstk");
+            if (!yyjson_is_obj(kept)) kept = nullptr;
+            const std::string type = str(props.get("type"));
+            const std::string hint = str(props.get("shape"));
+            const bool circle = yyjson_is_num(props.get("radius"));
+            const std::string name = str(props.get("name"));
+            for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
+            if (const auto others = otherProperties(props, {"histomicstk", "fillOpacity", "strokeWidth"}); !others.empty())
+                drop(f.id, "properties", "not in HistomicsTK: " + joined(others));
+            if (type == "measure") drop(f.id, "type", "HistomicsTK has no measurement: written as a line");
+            if (hint == "spline") drop(f.id, "shape hint", "HistomicsTK has no spline: written as the polygon through its points");
+            if (yyjson_is_true(props.get("negative")))
+                drop(f.id, "negative", "HistomicsTK has no exclusion regions: written as an ordinary one");
+            if (f.geometry.parts.size() > 1)
+                drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate elements");
+
+            for (size_t pi = 0; pi < f.geometry.parts.size(); ++pi) {
+                const auto& part = f.geometry.parts[pi];
+                // The element as the reader kept it, when it still draws this part.
+                const std::string keptType = kept ? str(yyjson_obj_get(kept, "type")) : "";
+                bool fits = false;  // (set again below for polylines and arrows)
+                if (kept && f.geometry.parts.size() == 1) {
+                    geometry::Point c;
+                    if (f.geometry.type == GeometryType::Point)
+                        fits = (keptType == "point" || keptType == "text") && keptCenter(kept, &c) && sameRing({c}, {part[0][0]});
+                    else if (f.geometry.type == GeometryType::Polygon && part.size() == 1)
+                        fits = sameRing(keptRing(kept), part[0]);
+                }
+                yyjson_mut_val* el = kept ? yyjson_val_mut_copy(md, kept) : yyjson_mut_obj(md);
+                if (pi > 0) yyjson_mut_obj_remove_key(el, "id");  // ids are unique
+                // A kept polyline or arrow of the same kind: its keys as they were, new points.
+                const bool line = f.geometry.type == GeometryType::LineString && f.geometry.parts.size() == 1;
+                if (!fits && kept && line && type == "arrow" && keptType == "arrow" && part[0].size() == 2) {
+                    put(md, el, "points", dsaPoints(md, {part[0][1], part[0][0]}));
+                    fits = true;
+                } else if (!fits && kept && line && type != "arrow" && keptType == "polyline" &&
+                           !yyjson_is_true(yyjson_obj_get(kept, "closed"))) {
+                    put(md, el, "points", dsaPoints(md, part[0]));
+                    fits = true;
+                } else if (!fits && kept && f.geometry.type == GeometryType::Polygon && keptType == "polyline") {
+                    put(md, el, "closed", yyjson_mut_true(md));
+                    put(md, el, "points", dsaPoints(md, openRing(part[0])));
+                    if (part.size() > 1) {
+                        yyjson_mut_val* holes = yyjson_mut_arr(md);
+                        for (size_t h = 1; h < part.size(); ++h) yyjson_mut_arr_append(holes, dsaPoints(md, openRing(part[h])));
+                        put(md, el, "holes", holes);
+                    } else {
+                        yyjson_mut_obj_remove_key(el, "holes");
+                    }
+                    fits = true;
+                }
+                if (!fits) {
+                    for (const char* k : kGeometryKeys) yyjson_mut_obj_remove_key(el, k);
+                    const geometry::Ring& outer = part[0];
+                    switch (f.geometry.type) {
+                    case GeometryType::Point:
+                    case GeometryType::MultiPoint:
+                        put(md, el, "type", yyjson_mut_str(md, "point"));
+                        put(md, el, "center", dsaPoint(md, outer[0]));
+                        break;
+                    case GeometryType::LineString:
+                    case GeometryType::MultiLineString:
+                        if (type == "arrow" && outer.size() == 2) {  // DSA's head is its first point
+                            put(md, el, "type", yyjson_mut_str(md, "arrow"));
+                            put(md, el, "points", dsaPoints(md, {outer[1], outer[0]}));
+                        } else {
+                            if (type == "arrow")
+                                drop(f.id, "arrow", "HistomicsTK arrows have 2 points: a line of " +
+                                                        std::to_string(outer.size()) + " written as a polyline");
+                            put(md, el, "type", yyjson_mut_str(md, "polyline"));
+                            put(md, el, "closed", yyjson_mut_false(md));
+                            put(md, el, "points", dsaPoints(md, outer));
+                        }
+                        break;
+                    default: {
+                        geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{outer}}});
+                        const double cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, k = ellipseScale();
+                        const bool aligned = outer.size() == 5 && [&] {
+                            for (size_t i = 0; i < 4; ++i)
+                                if (outer[i].x != outer[i + 1].x && outer[i].y != outer[i + 1].y) return false;
+                            return true;
+                        }();
+                        if (part.size() == 1 && circle) {
+                            put(md, el, "type", yyjson_mut_str(md, "circle"));
+                            put(md, el, "center", dsaPoint(md, {cx, cy}));
+                            put(md, el, "radius", jnum(md, yyjson_get_num(props.get("radius"))));
+                        } else if (part.size() == 1 && hint == "ellipse") {
+                            put(md, el, "type", yyjson_mut_str(md, "ellipse"));
+                            put(md, el, "center", dsaPoint(md, {cx, cy}));
+                            put(md, el, "width", jnum(md, (b.x1 - b.x0) / k));
+                            put(md, el, "height", jnum(md, (b.y1 - b.y0) / k));
+                        } else if (part.size() == 1 && aligned && b.x1 > b.x0 && b.y1 > b.y0) {
+                            put(md, el, "type", yyjson_mut_str(md, "rectangle"));
+                            put(md, el, "center", dsaPoint(md, {cx, cy}));
+                            put(md, el, "width", jnum(md, b.x1 - b.x0));
+                            put(md, el, "height", jnum(md, b.y1 - b.y0));
+                        } else {
+                            put(md, el, "type", yyjson_mut_str(md, "polyline"));
+                            put(md, el, "closed", yyjson_mut_true(md));
+                            put(md, el, "points", dsaPoints(md, openRing(outer)));
+                            if (part.size() > 1) {
+                                yyjson_mut_val* holes = yyjson_mut_arr(md);
+                                for (size_t h = 1; h < part.size(); ++h) yyjson_mut_arr_append(holes, dsaPoints(md, openRing(part[h])));
+                                put(md, el, "holes", holes);
+                            }
+                        }
+                    }
+                    }
+                }
+
+                // The model's properties over what was kept.
+                // A text element without a label: the reader took its text as the name.
+                const char* et = yyjson_mut_get_str(yyjson_mut_obj_get(el, "type"));
+                const bool textNamed = et && std::string(et) == "text";
+                yyjson_mut_val* label = yyjson_mut_obj_get(el, "label");
+                if (!name.empty() && !(textNamed && !label && name == str(yyjson_obj_get(kept, "text")))) {
+                    if (!yyjson_mut_is_obj(label)) {
+                        label = yyjson_mut_obj(md);
+                        put(md, el, "label", label);
+                    }
+                    put(md, label, "value", yyjson_mut_strcpy(md, name.c_str()));
+                } else if (yyjson_mut_is_obj(label)) {
+                    yyjson_mut_obj_remove_key(label, "value");
+                    if (yyjson_mut_obj_size(label) == 0) yyjson_mut_obj_remove_key(el, "label");
+                }
+                yyjson_val* cls = props.get("classification");
+                if (const std::string group = str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr); !group.empty())
+                    put(md, el, "group", yyjson_mut_strcpy(md, group.c_str()));
+                else
+                    yyjson_mut_obj_remove_key(el, "group");
+
+                // Colors: the kept spelling when it's still the same color.
+                Rgb own = l.color;
+                const bool hasOwn = rgbOf(props.get("color"), &own);
+                Rgb was;
+                double wasAlpha = 1;
+                const std::string keptLine = kept ? str(yyjson_obj_get(kept, "lineColor")) : "";
+                const bool keptLineOk = detail::dsaColor(keptLine, &was, &wasAlpha);
+                if (hasOwn || !(l.color == Rgb{0, 0, 0})) {
+                    if (!(keptLineOk && was == own)) put(md, el, "lineColor", yyjson_mut_strcpy(md, rgbText(own).c_str()));
+                } else if (keptLineOk || keptLine.empty()) {
+                    yyjson_mut_obj_remove_key(el, "lineColor");  // black, DSA's default; an unreadable one stays
+                }
+                yyjson_val* fo = props.get("fillOpacity");
+                const double opacity = yyjson_is_num(fo) ? yyjson_get_num(fo) : l.fillOpacity;
+                const std::string keptFill = kept ? str(yyjson_obj_get(kept, "fillColor")) : "";
+                Rgb fillWas;
+                double fillAlpha = 1;
+                const bool keptFillOk = detail::dsaColor(keptFill, &fillWas, &fillAlpha);
+                if (yyjson_is_num(fo) || opacity > 0) {
+                    if (!(keptFillOk && std::abs(fillAlpha - opacity) < 1e-9)) {
+                        char a[32];
+                        std::snprintf(a, sizeof a, "%g", opacity);
+                        const std::string rgba = "rgba(" + std::to_string(own.r) + ", " + std::to_string(own.g) + ", " +
+                                                 std::to_string(own.b) + ", " + a + ")";
+                        put(md, el, "fillColor", yyjson_mut_strcpy(md, rgba.c_str()));
+                    }
+                } else if (keptFillOk) {
+                    yyjson_mut_obj_remove_key(el, "fillColor");
+                }
+                if (yyjson_val* sw = props.get("strokeWidth"); yyjson_is_num(sw))
+                    put(md, el, "lineWidth", jnum(md, yyjson_get_num(sw)));
+                else
+                    yyjson_mut_obj_remove_key(el, "lineWidth");
+                yyjson_mut_arr_append(elements, el);
+            }
+        }
+        yyjson_mut_obj_add_val(md, ann, "elements", elements);
+
+        // In its Girder record when the reader kept one (DSA's download shape).
+        if (yyjson_val* kr = lk.get("record"); yyjson_is_obj(kr)) {
+            yyjson_mut_val* rec = yyjson_val_mut_copy(md, kr);
+            put(md, rec, "annotation", ann);
+            yyjson_mut_arr_append(list, rec);
+        } else {
+            yyjson_mut_arr_append(list, ann);
+        }
+    }
+
+    size_t len = 0;
+    yyjson_write_err err{};
+    char* s = yyjson_mut_write_opts(md, YYJSON_WRITE_PRETTY_TWO_SPACES, nullptr, &len, &err);
+    if (!s) throw std::runtime_error(std::string("writing HistomicsTK JSON failed: ") + (err.msg ? err.msg : ""));
     out.text.assign(s, len);
     std::free(s);
     return out;

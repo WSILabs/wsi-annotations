@@ -557,10 +557,13 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
 
             // Written back to its own format: nothing dropped, and it reads the same.
             const std::string format = file.parent_path().filename().string();
-            if (format != "aperio" && format != "ndpa" && format != "asap") return;  // no writer for it yet
+            if (format != "aperio" && format != "ndpa" && format != "asap" && format != "histomicstk") return;  // no writer yet
             const Document doc = readAnnotations(slurp(file), o).document;
             const bool ndpa = format == "ndpa";
-            const FormatWriteResult w = ndpa ? writeNdpa(doc) : format == "asap" ? writeAsap(doc) : writeAperio(doc);
+            const FormatWriteResult w = ndpa                     ? writeNdpa(doc)
+                                        : format == "asap"        ? writeAsap(doc)
+                                        : format == "histomicstk" ? writeHistomicstk(doc)
+                                                                  : writeAperio(doc);
             // What it drops must be what drops.json says (for a vendor's own sample, nothing).
             const fs::path dropsFile = file.parent_path() / (stem + "." + kase + ".drops.json");
             size_t expectedDrops = 0;
