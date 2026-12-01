@@ -2654,6 +2654,7 @@
               ]
             },
             "properties": {
+              "negative": true,
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -14499,6 +14500,7 @@
               ]
             },
             "properties": {
+              "negative": true,
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -14793,6 +14795,7 @@
               ]
             },
             "properties": {
+              "negative": true,
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -15187,6 +15190,7 @@
               ]
             },
             "properties": {
+              "negative": true,
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -15311,6 +15315,7 @@
               ]
             },
             "properties": {
+              "negative": true,
               "halo": {
                 "attributes": {
                   "Type": "Polygon",

@@ -143,6 +143,7 @@ const PropertyRule kPropertyRules[] = {
     {"markerSize", Kind::Range, 4, 24, {}, "not a number"},
     {"radius", Kind::Positive, 0, 0, {}, "not a positive number"},
     {"shape", Kind::Enum, 0, 0, {"square", "ellipse", "spline"}, "not square, ellipse or spline"},
+    {"negative", Kind::Bool, 0, 0, {}, "not true or false"},
 };
 
 std::string jsonString(const std::string& s) {

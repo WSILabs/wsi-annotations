@@ -5,6 +5,11 @@
     "detail": "aperio's own attributes (on 33 features, 12 layers or the document), kept for writing aperio again"
   },
   {
+    "where": "aperio_1_2",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
     "where": "aperio_4_1",
     "what": "open line",
     "detail": "ASAP's only open line is a measurement: written as one"

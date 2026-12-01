@@ -110,7 +110,8 @@ def inside(point, ring):
 
 def absorb_negatives(features, key):
     """A negative region wholly inside a positive polygon of its layer (every vertex) is a
-    hole of the smallest such polygon; its own details go with it, under "holes"."""
+    hole of the smallest such polygon; its own details go with it, under "holes". The rest
+    are marked "negative": true, after name and shape."""
     def is_negative(f):
         return f["properties"][key]["attributes"].get("NegativeROA") == "1"
 
@@ -136,6 +137,10 @@ def absorb_negatives(features, key):
                 host["properties"][key].setdefault("holes", []).append(hole)
                 f["_absorbed"] = True
                 continue
+        if is_negative(f):
+            p = f["properties"]
+            front = {k: p[k] for k in ("name", "shape") if k in p}
+            f["properties"] = {**front, "negative": True, **p}
         kept.append(f)
     return kept
 

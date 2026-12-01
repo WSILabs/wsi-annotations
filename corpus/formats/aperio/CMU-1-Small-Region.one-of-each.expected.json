@@ -2288,6 +2288,7 @@
             },
             "properties": {
               "name": "neg pen text",
+              "negative": true,
               "aperio": {
                 "attributes": {
                   "Id": "2",

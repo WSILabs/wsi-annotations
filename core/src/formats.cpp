@@ -351,7 +351,8 @@ bool insideRing(const geometry::Point& p, const geometry::Ring& ring) {
 
 // A negative region wholly inside a positive polygon of its layer (every vertex, even-odd) is
 // a hole of the smallest such polygon; its own details go with it, under "holes". Then the
-// features, in order, with their properties: name, shape, the rest, and the format's own.
+// features, in order, with their properties: name, shape, negative (a negative region that
+// found no host), the rest, and the format's own.
 void assemble(std::vector<Pending>& pending, const char* key, Layer* layer) {
     std::vector<bool> absorbed(pending.size(), false);
     for (size_t i = 0; i < pending.size(); ++i) {
@@ -387,6 +388,7 @@ void assemble(std::vector<Pending>& pending, const char* key, Layer* layer) {
         Obj props;
         if (!pf.name.empty()) props.str("name", pf.name);
         if (!pf.hint.empty()) props.str("shape", pf.hint);
+        if (pf.negative) props.add("negative", "true");
         const std::string extra = pf.props.json();
         Obj vendor = pf.vendor;
         if (!pf.holes.empty()) {
