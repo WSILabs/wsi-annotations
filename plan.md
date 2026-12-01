@@ -332,6 +332,11 @@ tick them off here.
       schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
       in ImageScope, NDP.view and ASAP, with a screenshot of each
       (`corpus/written/README.md` says which and how).
+- [ ] **Decide how to read DICOM annotations** (next on the formats list): a dependency
+      (DCMTK or GDCM, both large) or a small parser of our own for just Bulk Simple
+      Annotations (explicit VR little endian, a few tags; samples made with highdicom).
+      The second keeps the library dependency-free; the first handles every transfer
+      syntax and odd file.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then.
 
