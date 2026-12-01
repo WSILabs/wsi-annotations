@@ -450,7 +450,7 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                                   {s.offsetXnm, "offsetXnm"}, {s.offsetYnm, "offsetYnm"}})
         if (!v) missing += (missing.empty() ? "" : ", ") + std::string(name);
     if (!missing.empty())
-        throw ReadError("NDPA is in nm from the slide's centre, so writing it needs the slide's geometry; missing " + missing,
+        throw ReadError("NDPA is in nm from the slide's center, so writing it needs the slide's geometry; missing " + missing,
                         "needs-slide");
     const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm, oy = *s.offsetYnm;
     auto nm = [&](const geometry::Point& p) {
@@ -505,7 +505,7 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 vs.append_child("title").text() = keptText("title", str(props.get("name"))).c_str();
                 vs.append_child("details").text() = keptText("details", str(props.get("description"))).c_str();
                 // The rest of the view state, in NDP.view's order: as the file had it, or defaults
-                // (the view centred on the annotation, at lens 1); anything else it had, after.
+                // (the view centered on the annotation, at lens 1); anything else it had, after.
                 double bx0 = HUGE_VAL, by0 = HUGE_VAL, bx1 = -HUGE_VAL, by1 = -HUGE_VAL;
                 for (const auto& ring : part)
                     for (const geometry::Point& p : ring) {
@@ -529,7 +529,7 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 const bool lines = f.geometry.type == GeometryType::LineString || f.geometry.type == GeometryType::MultiLineString;
                 const geometry::Ring& path = part[0];
                 Kind kind = Kind::Freehand;
-                geometry::Point centre{0, 0};
+                geometry::Point center{0, 0};
                 double radiusNm = 0;
                 if (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint) {
                     kind = Kind::Pin;
@@ -538,13 +538,13 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 } else if (!lines && (circle || hint == "ellipse") && !path.empty()) {
                     // A circle in nm: the radius hint, or an ellipse hint whose ring is round in nm (on
                     // a slide with non-square pixels a circle is a slight ellipse in pixels, and the
-                    // reader marks it so). Centre and radius from the ring's box (it's area-scaled).
+                    // reader marks it so). Center and radius from the ring's box (it's area-scaled).
                     geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{path}}});
                     const double k = ellipseScale();
                     const double rxn = (b.x1 - b.x0) / 2 / k * nx, ryn = (b.y1 - b.y0) / 2 / k * ny;
                     if (std::abs(rxn - ryn) <= 1e-4 * std::max(rxn, ryn)) {
                         kind = Kind::Circle;
-                        centre = {(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
+                        center = {(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
                         radiusNm = (rxn + ryn) / 2;
                     }
                 }
@@ -614,7 +614,7 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                     break;
                 }
                 case Kind::Circle: {
-                    const auto [cx, cy] = nm(centre);
+                    const auto [cx, cy] = nm(center);
                     add("x", cx);
                     add("y", cy);
                     add("radius", std::to_string(std::llround(radiusNm)));

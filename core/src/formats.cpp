@@ -727,7 +727,7 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
                                   {s.offsetXnm, "offsetXnm"}, {s.offsetYnm, "offsetYnm"}})
         if (!v) missing += (missing.empty() ? "" : ", ") + std::string(name);
     if (!missing.empty())
-        throw ReadError("NDPA is in nm from the slide's centre, so it needs the slide's geometry; missing " + missing,
+        throw ReadError("NDPA is in nm from the slide's center, so it needs the slide's geometry; missing " + missing,
                         "needs-slide");
     const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm,
                  oy = *s.offsetYnm;

@@ -85,7 +85,7 @@ Circle polylabel(const MultiPolygon& areas, double precision) {
     const double cell = size / 2;
     for (double x = b.x0; x < b.x1; x += size)
         for (double y = b.y0; y < b.y1; y += size) queue.emplace(x + cell, y + cell, cell, areas);
-    // Start from the centroid and the box's centre, whichever is better.
+    // Start from the centroid and the box's center, whichever is better.
     Cell best((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0, areas);
     Shape s;
     s.areas = areas;

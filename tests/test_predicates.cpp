@@ -230,7 +230,7 @@ TEST_CASE("maximum inscribed circle") {
     CHECK(c.radius == doctest::Approx(5).epsilon(1e-3));
     CHECK(c.center.x == doctest::Approx(5).epsilon(1e-3));
     // In the donut's corner the circle touches the two outer edges and the hole's corner:
-    // centre (r, r) with r = √2 (10 - r), so r = 10√2 / (1 + √2).
+    // center (r, r) with r = √2 (10 - r), so r = 10√2 / (1 + √2).
     c = maximumInscribedCircle(donut().areas);
     CHECK(c.radius == doctest::Approx(10 * std::sqrt(2.0) / (1 + std::sqrt(2.0))).epsilon(1e-3));
 }
@@ -312,7 +312,7 @@ TEST_CASE("overlap: IoU and Dice") {
 TEST_CASE("Hausdorff distance, as GEOS: vertices to the other's edges") {
     CHECK(hausdorffDistance(area(0, 0, 10, 10), area(1, 0, 11, 10)) == 1);
     CHECK(hausdorffDistance(area(4, 4, 6, 6), area(0, 0, 10, 10)) == doctest::Approx(std::sqrt(32.0)));
-    // A polygon counts as its rings: the centre point is 5 from the square's edges.
+    // A polygon counts as its rings: the center point is 5 from the square's edges.
     Shape pts;
     pts.points = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {5, 5}};
     CHECK(hausdorffDistance(pts, area(0, 0, 10, 10)) == 5);

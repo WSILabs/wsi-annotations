@@ -1,5 +1,5 @@
 {
-  "description": "A polygon counts as its rings: the centre point is 5 from the edges.",
+  "description": "A polygon counts as its rings: the center point is 5 from the edges.",
   "operation": "hausdorff-distance",
   "input": [
     {

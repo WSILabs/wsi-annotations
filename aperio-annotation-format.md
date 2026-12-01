@@ -43,7 +43,7 @@ Hierarchical (vs NDPA's flat list):
 
 - **`<Annotations MicronsPerPixel>`** — root; MPP (µm/px) of the slide's level-0, used to
   convert pixel coordinates/measurements to microns.
-- **`<Annotation>`** — an annotation **layer** (a named group with one colour/pen). Holds
+- **`<Annotation>`** — an annotation **layer** (a named group with one color/pen). Holds
   many regions.
 - **`<Region>`** — one shape, with its geometry and **stored** measurements.
 - **`<Vertex>`** — a point, in **level-0 image pixels**.
@@ -55,7 +55,7 @@ Hierarchical (vs NDPA's flat list):
 | `Id` | layer id |
 | `Name` | layer name (blank by default) |
 | `Type` | layer kind — **authoritative enum `VIEWPORTLib.enumAnnotationType`**: 1=`atAAFInput`, 2=`atAAFInAll`, 3=`atAAFResult` (Aperio Algorithm Framework input/input-on-all/result layers), **4=`atManual`** (normal user layer ✓ samples), 5=`atZStack`, 6=`atCWSRegion` (legacy CWS), 7=`atTrack`, **8=`atReport`** (✓ samples: "Report Image"), 9=`atCounter` (counting tool) |
-| `LineColor` | pen colour as a **Win32 COLORREF** `0x00BBGGRR` (R is the low byte): `65280`=0x00FF00=green, `255`=red, `65535`=yellow |
+| `LineColor` | pen color as a **Win32 COLORREF** `0x00BBGGRR` (R is the low byte): `65280`=0x00FF00=green, `255`=red, `65535`=yellow |
 | `Visible`, `Selected` | display state (0/1) |
 | `ReadOnly`, `NameReadOnly`, `LineColorReadOnly` | edit locks |
 | `Incremental` | incremental-drawing flag |
@@ -107,7 +107,7 @@ Type 1 with corner vertices), and Types 3/4 are *Arrow*/*Ruler* respectively (bo
 ## Coordinate system → microns / levels
 
 Vertex `X`,`Y` are **level-0 image pixels** (float), origin **top-left**, Y-down — the
-native SVS pixel grid. No slide-centre origin, no rotation (unlike NDPA). Conversions:
+native SVS pixel grid. No slide-center origin, no rotation (unlike NDPA). Conversions:
 
 ```
 microns   = pixels × MicronsPerPixel
@@ -147,7 +147,7 @@ XML attribute name; confirmed against samples). Full inventories:
   properties Attributes, Type, ParentRegions, **Zoom**, VertexXML, XML, Selected,
   **ImageLocation**, **NegativeROA**, Dirty, RegionId, Text, **ImageFocus** (focal
   plane), Length, Area, **InputRegionId**, **Analyze**, Plots, **DisplayId**.
-  → Regions are modelled in 3D: z-stack annotations (`atZStack` layers) carry Z per
+  → Regions are modeled in 3D: z-stack annotations (`atZStack` layers) carry Z per
   vertex; 2D files simply omit it.
 - **IAttribute** (`<Attribute>`): ID, Value, ParentAttributes, XML, Dirty,
   NameReadOnly/ValueReadOnly, **DisplayColor**, **dbId** (eSlide DB id).
@@ -168,11 +168,11 @@ but the on-disk schema is entirely the viewport.ocx model above.
 |--|---------------------|----------------------|
 | File | `<slide>.xml` sidecar | `<slide>.ndpi.ndpa` sidecar |
 | Structure | hierarchical: Annotations→Annotation(layer)→Regions→Region→Vertices | flat list of `<ndpviewstate>` |
-| Coordinates | **level-0 pixels**, top-left origin | **nanometres from slide centre** |
+| Coordinates | **level-0 pixels**, top-left origin | **nanometers from slide center** |
 | Unit metadata | `MicronsPerPixel` on root | `coordformat=nanometers`; convert via tags 65422/65423 + mpp |
 | Shapes | one Region per shape, `Type` 0–4 | one `<annotation>`, `type`=freehand/circle/pointer/linearmeasure/pin |
 | Measurements | **stored** (Length/Area, px + microns) | display-flag only (`measuretype`) |
-| Colour | Win32 COLORREF int | `#RRGGBB` hex |
+| Color | Win32 COLORREF int | `#RRGGBB` hex |
 | Layers | explicit (`<Annotation>` groups) | none (per-annotation only) |
 | Exclusions | `NegativeROA=1` | none |
 

@@ -207,7 +207,7 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 - **Pins** get an icon, as NDP.view's always have: the file's own, else `pinred`.
 - **The view state** (`coordformat`, `lens`, `x`, `y`, `z`, `showtitle`, `showhistogram`,
   `showlineprofile`) is written in full, as NDP.view does: the file's own, else the view
-  centred on the annotation at lens 1, nothing shown.
+  centered on the annotation at lens 1, nothing shown.
 - **Element order** is NDP.view's, per type (`schema/ndpa.xsd` has it).
 - **Text:** `title` (our `name`) and `details` (our `description`).
 - **Kept only as properties:** the view state (`lens`, `x`, `y`, `z`), `showtitle`,
@@ -298,7 +298,7 @@ what follows is from ASAP's source (2.x, `annotation/XmlRepository.cpp` and the
   color. Missing colors are ASAP's yellow, `#F4FA58`.
 - **Types:**
   - `Dot`: a point. `PointSet`: a multipoint (ASAP draws a point set blue whatever its
-    color, unless selected; not modelled).
+    color, unless selected; not modeled).
   - `Polygon`, `Rectangle`: a polygon (ASAP always closes them).
   - `Spline`: a polygon through its points with `"shape": "spline"` (model.md). ASAP draws
     the smooth curve, but its mask export fills the polygon through the points:

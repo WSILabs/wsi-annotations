@@ -310,7 +310,7 @@ std::set<std::string> dropKinds(const FormatWriteResult& w) {
 TEST_CASE("Aperio: holes go out as negative regions and come back as holes; class and color as columns") {
     const std::string in = R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"donut",)"
                            R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[30,0],[30,30],[0,30],[0,0]],[[10,10],[20,10],[20,20],[10,20],[10,10]]]},)"
-                           R"("properties":{"name":"tumour","classification":{"name":"Tumor"},"color":[200,50,50]}}]}]})";
+                           R"("properties":{"name":"tumor","classification":{"name":"Tumor"},"color":[200,50,50]}}]}]})";
     const Document doc = readJson(in).document;
     const FormatWriteResult w = writeAperio(doc);
     CHECK(w.text.find("NegativeROA=\"1\"") != std::string::npos);
@@ -322,7 +322,7 @@ TEST_CASE("Aperio: holes go out as negative regions and come back as holes; clas
     CHECK(f.geometry.parts[0].size() == 2);  // the hole is back
     CHECK(f.properties.find(R"("classification":{"name":"Tumor"})") != std::string::npos);
     CHECK(f.properties.find(R"("color":[200,50,50])") != std::string::npos);
-    CHECK(f.properties.find(R"("name":"tumour")") != std::string::npos);
+    CHECK(f.properties.find(R"("name":"tumor")") != std::string::npos);
 }
 
 TEST_CASE("Writers report what each format can't hold: the every-key document") {

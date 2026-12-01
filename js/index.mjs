@@ -84,7 +84,7 @@ function api(m) {
       return [[r[0], r[1]], [r[2], r[3]]];
     },
     /** The indices of the items for which "item <predicate> region" holds, e.g.
-     * select(cells, 'within', tumour) or select(cells, 'dwithin', tumour, { distance: 100, units }). */
+     * select(cells, 'within', tumor) or select(cells, 'dwithin', tumor, { distance: 100, units }). */
     select: (items, predicate, region, options = {}) =>
       Array.from(m.select(items.map(toShape), predicate, toShape(region), options.distance ?? 0, options)),
     /** select for points as a flat Float64Array [x0, y0, x1, y1, ...]; a Uint32Array of indices. */
@@ -105,7 +105,7 @@ function api(m) {
       const geom = unwrap(g);
       return fromShape(m.clipByRect(toShape(geom), x0, y0, x1, y1), geom.type);
     },
-    /** The centre of mass, as a Point; it may lie outside a concave shape. */
+    /** The center of mass, as a Point; it may lie outside a concave shape. */
     centroid: (g) => ({ type: 'Point', coordinates: Array.from(m.centroid(toShape(g))) }),
     /** A Point on the geometry, for a label: inside areas, as far from their edges as possible. */
     pointOnSurface: (g) => ({ type: 'Point', coordinates: Array.from(m.pointOnSurface(toShape(g))) }),

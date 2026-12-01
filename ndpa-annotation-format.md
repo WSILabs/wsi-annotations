@@ -39,7 +39,7 @@ Every annotation carries this wrapper regardless of shape:
 | `<details>` | `black polygon details` / `<details/>` | free-text comment; empty-element when blank |
 | `<coordformat>` | `nanometers` | units for all coordinates in this annotation |
 | `<lens>` | `0.493552` | magnification/zoom the annotation was created at (here ≈0.49× = whole-slide view) |
-| `<x>` `<y>` `<z>` | `18995014` `3916155` `0` | **view centre** when created — nm from slide centre; clicking the annotation recenters here. (≈ tags 65422/65423, the scanned-region centre.) |
+| `<x>` `<y>` `<z>` | `18995014` `3916155` `0` | **view center** when created — nm from slide center; clicking the annotation recenters here. (≈ tags 65422/65423, the scanned-region center.) |
 | `<showtitle>` | `1` | render the title on the slide (0/1) |
 | `<showhistogram>` | `0` | show intensity histogram (0/1) |
 | `<showlineprofile>` | `0` | show line profile (0/1; for line/measure types) |
@@ -60,7 +60,7 @@ note that several distinct tools serialize as `type="freehand"`.
 | AnnotateFreehand (closed region) | `freehand` | `<measuretype>`, `<closed>1</closed>`, `<pointlist>` of `<point><x/><y/></point>` | filled/closed polygon |
 | AnnotateFreehandLine (open) | `freehand` | `<measuretype>`, `<closed>0</closed>`, `<pointlist>` | open polyline |
 | AnnotateRectangle | `freehand` | `<measuretype>`, `<closed>1</closed>`, 4-point `<pointlist>`, `<specialtype>rectangle</specialtype>` | axis-aligned rect as a 4-vertex freehand; `specialtype` is emitted **twice** (writer quirk) |
-| AnnotateCircle | `circle` | `<x/>` `<y/>` `<radius/>` `<measuretype>` | centre + radius (nm) |
+| AnnotateCircle | `circle` | `<x/>` `<y/>` `<radius/>` `<measuretype>` | center + radius (nm) |
 | AnnotatePointer (arrow) | `pointer` | `<x1/>` `<y1/>` `<x2/>` `<y2/>` | tail→head segment |
 | AnnotateRuler (measurement) | `linearmeasure` | `<x1/>` `<y1/>` `<x2/>` `<y2/>` | measured line; distance shown in UI |
 | AnnotatePin | `pin` | `<x/>` `<y/>` `<icon/>` `<stricon/>` | point marker with an icon |
@@ -68,7 +68,7 @@ note that several distinct tools serialize as `type="freehand"`.
 ### Field notes
 
 - **Coordinates** (`point`, `x1/y1/x2/y2`, circle/pin `x/y`, `radius`) are in **nanometers**
-  in the **physical-slide** coordinate system, origin = slide centre (negative values are
+  in the **physical-slide** coordinate system, origin = slide center (negative values are
   valid). This is the **same origin as TIFF tags 65422/65423** (XOffset/YOffsetFromSlideCentre).
 - **`measuretype`** — a **display-only flag** (which on-screen measurement NDP.view shows:
   none / length / area). It does **not** affect the geometry, so it is irrelevant for
@@ -84,7 +84,7 @@ note that several distinct tools serialize as `type="freehand"`.
 
 ## Coordinate system → image pixels
 
-NDPA coordinates are **physical-slide nanometers from slide centre**, so they can — and in
+NDPA coordinates are **physical-slide nanometers from slide center**, so they can — and in
 this sample do — extend **beyond** the scanned tissue image (the file was annotated on the
 0.49× whole-slide view; the point cloud spans ~21 × 11.5 mm vs. the 4.6 × 14.6 mm tissue).
 
@@ -106,7 +106,7 @@ y_nm = (py − ImageHeight/2) * mpp_y_nm + YOffsetFromSlideCentre
 ```
 
 where `XOffsetFromSlideCentre` = tag 65422, `YOffsetFromSlideCentre` = tag 65423 (the
-image **centre's** offset from slide centre), `mpp = 1e7 / XResolution` nm/px
+image **center's** offset from slide center), `mpp = 1e7 / XResolution` nm/px
 (ResolutionUnit = cm), `ImageWidth/Height` = level-0 dims. Points placed off the scanned
 tissue (e.g. on the whole-slide/macro view) correctly map outside `[0,W]×[0,H]` — valid,
 they're in physical-slide space.
@@ -130,12 +130,12 @@ pathology measurement tools:
 - `1 x RBC.ano` — `circle` radius **3600 nm** (one red-blood-cell diameter; a size
   reference for mitosis assessment). `2 x RBC` = double.
 - `Mitotic Density Box.ano` — `AnnotateRectangle` 1,000,000 × 1,000,000 nm (**1 mm²**
-  mitotic-count field), centred on origin (−500000…500000).
+  mitotic-count field), centered on origin (−500000…500000).
 
 **Review-area files** (`NDP.view\reviewareas\*.ndpa`) — full NDPA files (with
 `<annotations>` root + `coordformat`) whose geometry marks the region to review
 systematically. Shipped: `ThinPrep.ndpa` / `SurePath.ndpa` — a single `circle` at the
-cytology-prep deposition spot (ThinPrep: centre (13000000, −208000) nm, radius
+cytology-prep deposition spot (ThinPrep: center (13000000, −208000) nm, radius
 **11,000,000 nm** ≈ 22 mm diameter).
 
 (Formatting note: app-written `.ndpa` uses tabs + `encoding="utf-8"`; these shipped

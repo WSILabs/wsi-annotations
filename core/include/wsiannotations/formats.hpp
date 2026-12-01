@@ -42,7 +42,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options = {});
 ReadResult readAsap(std::string_view xml, const ReadOptions& options = {});
 
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
-// centre, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
+// center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
 ReadResult readNdpa(std::string_view xml, const ReadOptions& options = {});
 
 // ---- writing ----------------------------------------------------------------------------
@@ -66,7 +66,7 @@ struct FormatWriteResult {
 FormatWriteResult writeAperio(const Document& doc);
 
 // Hamamatsu NDPA (formats.md, NDPA "Writing"): one annotation per feature (per part), in nm
-// from the slide's centre, so the slide's geometry is needed: `slide`, or the document's slide
+// from the slide's center, so the slide's geometry is needed: `slide`, or the document's slide
 // block (all six values). What the reader kept under "ndpa" is restored.
 FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt);
 
