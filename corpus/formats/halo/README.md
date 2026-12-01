@@ -10,12 +10,11 @@ Has:
 
 | File | Layers | Regions | Covers |
 |------|-------:|--------:|--------|
-| `CMU-1-Small-Region.one-of-each.annotations` | 8 | 39 | Closed freehand polygons, open freehand lines (one wandering line of 1,041 vertices), a rectangle, four ellipses (some off the scanned area), a ruler, 14 pins; negative regions: one inside a polygon (read as its hole), one around a polygon, and open negative lines, some alone in a layer. Five layer colors. |
+| `CMU-1-Small-Region.one-of-each.annotations` | 10 | 52 | Closed freehand polygons, open freehand lines (one wandering line of 1,041 vertices, and three more left open), a rectangle, four ellipses (some off the scanned area), a ruler, 14 pins; negative regions: one inside a polygon (read as its hole), one around a polygon, and open negative lines, some alone in a layer. Nested: "squares in squares in squares", six rectangles alternately positive and negative (three rectangles with holes, the inner ones islands in the outer ones' holes), and "green polys", concentric rings (two polygons with holes). Two named layers; five layer colors. |
 
-Not covered yet: named layers, hidden layers, region text (if HALO exports any), HALO's
-other tools.
+Not covered yet: hidden layers, region text (if HALO exports any), HALO's other tools.
 
-Made in HALO, probably version 4.4 (to be confirmed).
+Made in HALO 4.2.6399.90 (HALO AI 4.2.6399).
 
 Each sample has:
 - `<…>.expected.json`: the canonical document it reads as (`python tools/reference_reader.py`;
