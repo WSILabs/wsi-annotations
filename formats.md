@@ -67,9 +67,12 @@ The rest are still to research. Every row is to be confirmed against corpus file
 
 A `FeatureCollection` with the canonical features; the property bag goes through as-is.
 
-- **Dropped on write:** layers and the class list. Features of every layer go out in
-  layer order. **Open:** add an optional `layer` property (layer id or name) so a round
-  trip can rebuild layers?
+- **Written** by the library (format `"geojson"`, a `.geojson` file in Python), one writer
+  for plain and QuPath GeoJSON, since they're the same file.
+- **Dropped on write,** and reported: layers (a layer's name and style), the class list, the
+  slide block, and document and layer properties. Features of every layer go out in layer
+  order, their properties as they are (format blocks included). **Open:** add an optional
+  `layer` property (layer id or name) so a round trip can rebuild layers?
 - **Added on write:** `objectType: "annotation"` when missing, and the layer's color as
   the feature's `color` when it has no class or color of its own (what openscope-qt does,
   so QuPath and others keep the look).
