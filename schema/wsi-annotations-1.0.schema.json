@@ -197,7 +197,7 @@
         "markerShape": { "enum": ["circle", "square", "diamond", "cross"] },
         "markerSize": { "type": "number", "minimum": 4, "maximum": 24 },
         "radius": { "type": "number", "exclusiveMinimum": 0 },
-        "shape": { "enum": ["square", "ellipse"] }
+        "shape": { "enum": ["square", "ellipse", "spline"] }
       }
     }
   }

@@ -352,6 +352,8 @@ FormatWriteResult writeAperio(const Document& doc) {
             if (f.geometry.parts.size() > 1)
                 drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate regions");
             if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
+            if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
+            if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
             if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
 
             const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
@@ -622,6 +624,8 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 }
                 case Kind::Freehand: {
                     if (!lines && hint == "ellipse") drop(f.id, "shape hint", "NDPA has no ellipse: written as a freehand polygon");
+                    if (!lines && hint == "spline")
+                        drop(f.id, "shape hint", "NDPA has no spline: written as the polygon through its points");
                     if (lines && (type == "arrow" || type == "measure"))
                         drop(f.id, "line type", "a " + type + " of " + std::to_string(path.size()) + " points is a freehand line in NDPA");
                     if (!lines && part.size() > 1) drop(f.id, "holes", "NDPA has no holes: the outer ring only");

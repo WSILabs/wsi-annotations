@@ -1,0 +1,912 @@
+{
+  "wsiAnnotations": {
+    "version": "1.0"
+  },
+  "slide": {
+    "width": 2220,
+    "height": 2967,
+    "mppX": 0.499,
+    "mppY": 0.499
+  },
+  "layers": [
+    {
+      "id": "asap_group_1",
+      "name": "Annotation Group 0",
+      "color": "#64fe2e",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "asap": {
+        "attributes": {
+          "Name": "Annotation Group 0",
+          "PartOfGroup": "None",
+          "Color": "#64FE2E"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_1",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                683.959351,
+                790.353027
+              ]
+            },
+            "properties": {
+              "name": "Annotation 0",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 0",
+                  "Type": "Dot",
+                  "PartOfGroup": "Annotation Group 0",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_2",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1109.53406,
+                1018.33948
+              ]
+            },
+            "properties": {
+              "name": "Annotation 1",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 1",
+                  "Type": "Dot",
+                  "PartOfGroup": "Annotation Group 0",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_3",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1056.33716,
+                1147.53174
+              ]
+            },
+            "properties": {
+              "name": "Annotation 2",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 2",
+                  "Type": "Dot",
+                  "PartOfGroup": "Annotation Group 0",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_4",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                953.743286,
+                1231.12683
+              ]
+            },
+            "properties": {
+              "name": "Annotation 3",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 3",
+                  "Type": "Dot",
+                  "PartOfGroup": "Annotation Group 0",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_5",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1101.93445,
+                1310.922
+              ]
+            },
+            "properties": {
+              "name": "Annotation 4",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 4",
+                  "Type": "Dot",
+                  "PartOfGroup": "Annotation Group 0",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "asap_group_2",
+      "name": "pink group",
+      "color": "#ff00ff",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "asap": {
+        "attributes": {
+          "Name": "pink group",
+          "PartOfGroup": "None",
+          "Color": "#ff00ff"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_9",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1094.33496,
+                866.348511
+              ]
+            },
+            "properties": {
+              "name": "Annotation 8",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 8",
+                  "Type": "Dot",
+                  "PartOfGroup": "pink group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_11",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    866.34845,
+                    182.38916
+                  ],
+                  [
+                    1056.33716,
+                    182.38916
+                  ],
+                  [
+                    1056.33716,
+                    425.574707
+                  ],
+                  [
+                    866.34845,
+                    425.574707
+                  ],
+                  [
+                    866.34845,
+                    182.38916
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 10",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 10",
+                  "Type": "Rectangle",
+                  "PartOfGroup": "pink group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_12",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    775.153931,
+                    315.381287
+                  ],
+                  [
+                    949.943542,
+                    315.381287
+                  ],
+                  [
+                    949.943542,
+                    566.166382
+                  ],
+                  [
+                    775.153931,
+                    566.166382
+                  ],
+                  [
+                    775.153931,
+                    315.381287
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 11",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 11",
+                  "Type": "Rectangle",
+                  "PartOfGroup": "pink group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_13",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    414.175385,
+                    471.171997
+                  ],
+                  [
+                    490.170837,
+                    471.171997
+                  ],
+                  [
+                    490.170837,
+                    767.554321
+                  ],
+                  [
+                    414.175385,
+                    767.554321
+                  ],
+                  [
+                    414.175385,
+                    471.171997
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 12",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 12",
+                  "Type": "Rectangle",
+                  "PartOfGroup": "pink group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "asap_group_3",
+      "name": "Annotation Group 2",
+      "color": "#64fe2e",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "asap": {
+        "attributes": {
+          "Name": "Annotation Group 2",
+          "PartOfGroup": "None",
+          "Color": "#64FE2E"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_20",
+            "geometry": {
+              "type": "MultiPoint",
+              "coordinates": [
+                [
+                  1457.11121,
+                  920.871826
+                ],
+                [
+                  1437.4585,
+                  918.064331
+                ],
+                [
+                  1367.27014,
+                  934.909546
+                ],
+                [
+                  1364.46252,
+                  982.637634
+                ],
+                [
+                  1406.57556,
+                  954.562256
+                ],
+                [
+                  1389.73035,
+                  875.951294
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 19",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 19",
+                  "Type": "PointSet",
+                  "PartOfGroup": "Annotation Group 2",
+                  "Color": "#0055ff"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "asap_group_4",
+      "name": "spline group",
+      "color": "#64fe2e",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "asap": {
+        "attributes": {
+          "Name": "spline group",
+          "PartOfGroup": "None",
+          "Color": "#64FE2E"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_15",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    888.567261,
+                    1924.36804
+                  ],
+                  [
+                    873.06897,
+                    1974.73743
+                  ],
+                  [
+                    851.113098,
+                    2022.52368
+                  ],
+                  [
+                    835.614868,
+                    2072.89307
+                  ],
+                  [
+                    812.367432,
+                    2120.67944
+                  ],
+                  [
+                    795.577637,
+                    2171.04883
+                  ],
+                  [
+                    783.953979,
+                    2222.70972
+                  ],
+                  [
+                    780.079407,
+                    2274.37061
+                  ],
+                  [
+                    778.787842,
+                    2326.03149
+                  ],
+                  [
+                    773.621765,
+                    2377.69238
+                  ],
+                  [
+                    805.909851,
+                    2419.021
+                  ],
+                  [
+                    1047.54761,
+                    2516.37622
+                  ],
+                  [
+                    1075.94641,
+                    2293.33081
+                  ],
+                  [
+                    880.818115,
+                    2280.82812
+                  ],
+                  [
+                    1068.67651,
+                    2168.91626
+                  ],
+                  [
+                    922.13092,
+                    2183.94824
+                  ],
+                  [
+                    1046.49756,
+                    2023.75635
+                  ],
+                  [
+                    909.263367,
+                    2093.68433
+                  ],
+                  [
+                    922.146851,
+                    2031.56433
+                  ],
+                  [
+                    924.729858,
+                    1979.90344
+                  ],
+                  [
+                    947.977295,
+                    1933.40869
+                  ],
+                  [
+                    947.977295,
+                    1880.4563
+                  ],
+                  [
+                    898.899414,
+                    1898.5376
+                  ],
+                  [
+                    888.567261,
+                    1924.36804
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 14",
+              "shape": "spline",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 14",
+                  "Type": "Spline",
+                  "PartOfGroup": "spline group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "asap_group_5",
+      "name": "polygon group",
+      "color": "#64fe2e",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "asap": {
+        "attributes": {
+          "Name": "polygon group",
+          "PartOfGroup": "None",
+          "Color": "#64FE2E"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_14",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    1110.32336,
+                    1650.31958
+                  ],
+                  [
+                    1078.1886,
+                    1833.97168
+                  ],
+                  [
+                    1098.13477,
+                    1987.28186
+                  ],
+                  [
+                    1124.73315,
+                    2139.27271
+                  ],
+                  [
+                    1147.53174,
+                    2291.26367
+                  ],
+                  [
+                    1170.33044,
+                    2443.25464
+                  ],
+                  [
+                    1293.14417,
+                    2280.51611
+                  ],
+                  [
+                    1341.32019,
+                    2192.46973
+                  ],
+                  [
+                    1384.14917,
+                    2048.07812
+                  ],
+                  [
+                    1419.37817,
+                    1824.35474
+                  ],
+                  [
+                    1519.39331,
+                    1757.04272
+                  ],
+                  [
+                    1573.10645,
+                    1622.50354
+                  ],
+                  [
+                    1706.09851,
+                    1535.10876
+                  ],
+                  [
+                    1782.09399,
+                    1402.11658
+                  ],
+                  [
+                    1633.90283,
+                    1451.51367
+                  ],
+                  [
+                    1546.50806,
+                    1576.90625
+                  ],
+                  [
+                    1474.31238,
+                    1717.49792
+                  ],
+                  [
+                    1367.9187,
+                    1827.69128
+                  ],
+                  [
+                    1323.31384,
+                    1853.27527
+                  ],
+                  [
+                    1110.32336,
+                    1650.31958
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 13",
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 13",
+                  "Type": "Polygon",
+                  "PartOfGroup": "polygon group",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "asap_ungrouped",
+      "name": "Ungrouped",
+      "color": "#f4fa58",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "asap_6",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1238.72632,
+                1238.72632
+              ]
+            },
+            "properties": {
+              "name": "Annotation 5",
+              "color": [
+                0,
+                0,
+                127
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 5",
+                  "Type": "Dot",
+                  "PartOfGroup": "None",
+                  "Color": "#00007f"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_7",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1253.92542,
+                1079.13586
+              ]
+            },
+            "properties": {
+              "name": "Annotation 6",
+              "color": [
+                244,
+                250,
+                88
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 6",
+                  "Type": "Dot",
+                  "PartOfGroup": "None",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_8",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                1234.92651,
+                934.744446
+              ]
+            },
+            "properties": {
+              "name": "Annotation 7",
+              "color": [
+                244,
+                250,
+                88
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 7",
+                  "Type": "Dot",
+                  "PartOfGroup": "None",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_10",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                965.142639,
+                835.950317
+              ]
+            },
+            "properties": {
+              "name": "Annotation 9",
+              "color": [
+                244,
+                250,
+                88
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 9",
+                  "Type": "Dot",
+                  "PartOfGroup": "None",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_16",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  1723.82715,
+                  707.499084
+                ],
+                [
+                  1751.90259,
+                  816.992981
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 15",
+              "type": "measure",
+              "color": [
+                0,
+                0,
+                0
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 15",
+                  "Type": "Measurement",
+                  "PartOfGroup": "None",
+                  "Color": "#000000"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_17",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  1805.24573,
+                  968.599976
+                ],
+                [
+                  1841.74365,
+                  1078.09387
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 16",
+              "type": "measure",
+              "color": [
+                0,
+                0,
+                0
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 16",
+                  "Type": "Measurement",
+                  "PartOfGroup": "None",
+                  "Color": "#000000"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_18",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  1625.56335,
+                  1167.93506
+                ],
+                [
+                  1751.90259,
+                  1167.93506
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 17",
+              "type": "measure",
+              "color": [
+                0,
+                0,
+                0
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 17",
+                  "Type": "Measurement",
+                  "PartOfGroup": "None",
+                  "Color": "#000000"
+                }
+              }
+            }
+          },
+          {
+            "type": "Feature",
+            "id": "asap_19",
+            "geometry": {
+              "type": "MultiPoint",
+              "coordinates": [
+                [
+                  1459.9187,
+                  960.177124
+                ],
+                [
+                  1448.6886,
+                  1050.01855
+                ],
+                [
+                  1412.19067,
+                  1038.78833
+                ],
+                [
+                  1423.42065,
+                  993.867798
+                ]
+              ]
+            },
+            "properties": {
+              "name": "Annotation 18",
+              "color": [
+                244,
+                250,
+                88
+              ],
+              "asap": {
+                "attributes": {
+                  "Name": "Annotation 18",
+                  "Type": "PointSet",
+                  "PartOfGroup": "None",
+                  "Color": "#F4FA58"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

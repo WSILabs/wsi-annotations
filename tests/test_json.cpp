@@ -388,3 +388,41 @@ TEST_CASE("Writers write coordinates as plain decimals, never with an exponent")
     CHECK(xml.find("e-") == std::string::npos);
     CHECK(xml.find("e+") == std::string::npos);
 }
+
+TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined group is ungrouped") {
+    const std::string xml = R"(<?xml version="1.0"?>
+<ASAP_Annotations>
+  <Annotations>
+    <Annotation Name="in child" Type="Spline" PartOfGroup="child" Color="#123456">
+      <Coordinates><Coordinate Order="2" X="10" Y="10"/><Coordinate Order="0" X="0" Y="0"/><Coordinate Order="1" X="10" Y="0"/></Coordinates>
+    </Annotation>
+    <Annotation Name="lost" Type="Dot" PartOfGroup="nowhere" Color="#00ff00">
+      <Coordinates><Coordinate Order="0" X="5" Y="5"/></Coordinates>
+    </Annotation>
+  </Annotations>
+  <AnnotationGroups>
+    <Group Name="child" PartOfGroup="parent" Color="#0000ff"><Attributes/></Group>
+    <Group Name="parent" PartOfGroup="None" Color="#ff0000"><Attributes/></Group>
+  </AnnotationGroups>
+</ASAP_Annotations>)";
+    CHECK(detectFormat(xml) == Format::Asap);
+    const ReadResult r = readAnnotations(xml);
+    REQUIRE(r.document.layers.size() == 3);  // child, parent, ungrouped
+    const Layer& child = r.document.layers[0];
+    CHECK(child.name == "child");
+    CHECK((child.color.r == 255 && child.color.g == 0 && child.color.b == 0));  // the root group's red
+    REQUIRE(child.features.size() == 1);
+    const Feature& spline = child.features[0];
+    CHECK(spline.geometry.type == GeometryType::Polygon);
+    CHECK(spline.geometry.parts[0][0][1].x == 10);  // by Order, not document order
+    CHECK(spline.geometry.parts[0][0][1].y == 0);
+    CHECK(spline.properties.find(R"("shape":"spline")") != std::string::npos);
+    CHECK(spline.properties.find(R"("color")") == std::string::npos);  // drawn in the group's color
+    const Layer& ungrouped = r.document.layers[2];
+    CHECK(ungrouped.id == "asap_ungrouped");
+    REQUIRE(ungrouped.features.size() == 1);
+    CHECK(ungrouped.features[0].properties.find(R"("color":[0,255,0])") != std::string::npos);
+    bool warned = false;
+    for (const Issue& i : r.issues) warned = warned || i.code == "unknown-group";
+    CHECK(warned);
+}

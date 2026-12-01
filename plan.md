@@ -273,7 +273,8 @@ apps.
    attributes, negative regions read back as holes, NDPA points as plain pins). **Output
    schemas done** (2026-11-30): `schema/aperio.xsd` and `schema/ndpa.xsd`; every file the
    writers produce from the corpus fits them, and so does every file the viewers wrote.
-2. ASAP/CAMELYON XML; HALO XML (reading first). **HALO reading done** (2026-11-30), from
+2. ASAP/CAMELYON XML; HALO XML (reading first). **ASAP reading done** (2026-11-30), from
+   ASAP 2.2 files and ASAP's source; splines read with the new `spline` shape hint. **HALO reading done** (2026-11-30), from
    one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON.
 4. DICOM Microscopy Bulk Simple Annotations.

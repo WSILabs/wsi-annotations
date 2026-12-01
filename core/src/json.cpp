@@ -142,7 +142,7 @@ const PropertyRule kPropertyRules[] = {
     {"markerShape", Kind::Enum, 0, 0, {"circle", "square", "diamond", "cross"}, "not circle, square, diamond or cross"},
     {"markerSize", Kind::Range, 4, 24, {}, "not a number"},
     {"radius", Kind::Positive, 0, 0, {}, "not a positive number"},
-    {"shape", Kind::Enum, 0, 0, {"square", "ellipse"}, "not square or ellipse"},
+    {"shape", Kind::Enum, 0, 0, {"square", "ellipse", "spline"}, "not square, ellipse or spline"},
 };
 
 std::string jsonString(const std::string& s) {
@@ -902,7 +902,7 @@ private:
             } else if (ellipseRing(geom)) {
                 repaired(false, "shape", shape, "\"ellipse\"");
             } else {
-                dropped(false, "shape", shape, "not square or ellipse, and the ring isn't a model circle");
+                dropped(false, "shape", shape, "not square, ellipse or spline, and the ring isn't a model circle");
             }
         }
 
