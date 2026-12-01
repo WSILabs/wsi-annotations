@@ -550,8 +550,10 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
             report("PASS", name, "read");
 
             // Written back to its own format: nothing dropped, and it reads the same.
+            const std::string format = file.parent_path().filename().string();
+            if (format != "aperio" && format != "ndpa") return;  // no writer for it yet
             const Document doc = readAnnotations(slurp(file), o).document;
-            const bool ndpa = file.parent_path().filename() == "ndpa";
+            const bool ndpa = format == "ndpa";
             const FormatWriteResult w = ndpa ? writeNdpa(doc) : writeAperio(doc);
             // What it drops must be what drops.json says (for a vendor's own sample, nothing).
             const fs::path dropsFile = file.parent_path() / (stem + "." + kase + ".drops.json");
@@ -598,7 +600,7 @@ int main(int argc, char** argv) {
     for (const auto& p : files(root / "corpus/formats", ".expected.json")) canonical(p, root);
     for (const auto& p : files(root / "schema/tests/invalid", ".json")) invalid(p, root);
     const auto slides = slideGeometry(root);
-    for (const char* ext : {".xml", ".ndpa"})
+    for (const char* ext : {".xml", ".ndpa", ".annotations"})
         for (const auto& p : files(root / "corpus/formats", ext)) formatSample(p, root, slides);
     for (const auto& p : files(root / "corpus/geometry", ".json")) fixture(p, root);
     std::printf("%d failed\n", failures);

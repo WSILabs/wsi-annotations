@@ -346,3 +346,34 @@ TEST_CASE("NDPA writing needs the slide's geometry") {
     d.layers.push_back(Layer{});
     CHECK_THROWS_AS(writeNdpa(d), ReadError);
 }
+
+TEST_CASE("HALO and Aperio XML share <Annotations>; their vertices tell them apart") {
+    CHECK(detectFormat("<Annotations><Annotation><Regions><Region><Vertices><V X=\"1\" Y=\"2\"/>") == Format::Halo);
+    CHECK(detectFormat("<Annotations><Annotation><Regions><Region><Vertices><Vertex X=\"1\" Y=\"2\"/>") ==
+          Format::Aperio);
+    CHECK(detectFormat("<Annotations MicronsPerPixel=\"0.5\"/>") == Format::Aperio);
+    CHECK(std::string(formatName(Format::Halo)) == "halo");
+}
+
+TEST_CASE("HALO: an unclosed Polygon is a line; a closed one an area; numbered ids") {
+    const std::string xml = R"(<Annotations>
+  <Annotation Name="" Visible="False" LineColor="65280"><Regions>
+    <Region Type="Polygon" HasEndcaps="0" NegativeROA="0"><Vertices>
+      <V X="0" Y="0"/><V X="10" Y="0"/><V X="10" Y="10"/><V X="0" Y="0"/></Vertices></Region>
+    <Region Type="Polygon" HasEndcaps="0" NegativeROA="0"><Vertices>
+      <V X="0" Y="0"/><V X="10" Y="0"/><V X="10" Y="10"/></Vertices></Region>
+    <Region Type="Pin" HasEndcaps="0" NegativeROA="0"><Vertices><V X="3" Y="4"/></Vertices></Region>
+  </Regions></Annotation></Annotations>)";
+    const ReadResult r = readAnnotations(xml);
+    REQUIRE(r.document.layers.size() == 1);
+    const Layer& l = r.document.layers[0];
+    CHECK(l.id == "halo_1");
+    CHECK(l.name == "Layer 1");
+    CHECK_FALSE(l.visible);
+    CHECK(l.color.g == 255);
+    REQUIRE(l.features.size() == 3);
+    CHECK(l.features[0].geometry.type == GeometryType::Polygon);
+    CHECK(l.features[1].geometry.type == GeometryType::LineString);
+    CHECK(l.features[2].geometry.type == GeometryType::Point);
+    CHECK(l.features[2].id == "halo_1_3");
+}

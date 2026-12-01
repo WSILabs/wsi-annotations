@@ -272,7 +272,8 @@ apps.
    open questions in formats.md are decided (a feature's color and class as Aperio region
    attributes, negative regions read back as holes, NDPA points as plain pins). Still to
    come for these formats: their output schemas (XSD), below.
-2. ASAP/CAMELYON XML; HALO XML (reading first).
+2. ASAP/CAMELYON XML; HALO XML (reading first). **HALO reading done** (2026-11-30), from
+   one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON.
 4. DICOM Microscopy Bulk Simple Annotations.
 5. Old BioImagene XML (close to Aperio's). Current Roche/VENTANA software only if it

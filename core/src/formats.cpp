@@ -243,7 +243,15 @@ Format detectFormat(std::string_view data) {
         while (end < data.size() && (std::isalnum(static_cast<unsigned char>(data[end])) || data[end] == '_' || data[end] == ':'))
             ++end;
         const std::string_view root = data.substr(lt + 1, end - lt - 1);
-        if (root == "Annotations") return Format::Aperio;
+        if (root == "Annotations") {
+            // Aperio's vertices are <Vertex>, HALO's <V>: whichever comes first.
+            for (size_t p = data.find("<V", end); p != std::string_view::npos; p = data.find("<V", p + 2)) {
+                const char next = p + 2 < data.size() ? data[p + 2] : '\0';
+                if (next == '/' || next == '>' || std::isspace(static_cast<unsigned char>(next))) return Format::Halo;
+                if (data.substr(p, 7) == "<Vertex") return Format::Aperio;
+            }
+            return Format::Aperio;
+        }
         if (root == "annotations") return Format::Ndpa;
         return Format::Unknown;
     }
@@ -255,6 +263,7 @@ const char* formatName(Format f) {
     case Format::Json: return "json";
     case Format::Aperio: return "aperio";
     case Format::Ndpa: return "ndpa";
+    case Format::Halo: return "halo";
     default: return "unknown";
     }
 }
@@ -268,11 +277,106 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     }
     case Format::Aperio: return readAperio(data, options);
     case Format::Ndpa: return readNdpa(data, options);
+    case Format::Halo: return readHalo(data, options);
     default:
-        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML or NDPA",
+        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML, HALO XML or NDPA",
                         "unknown-format");
     }
 }
+
+// ---- shared by the Aperio and HALO readers -------------------------------------------------
+
+namespace {
+
+// A region, before negative regions have found their hosts.
+struct Pending {
+    Feature f;
+    std::string name, hint;  // its text, and "shape":"ellipse" when it was one
+    Obj props;               // type, classification, color, ...
+    Obj vendor;              // what the format keeps, under its key
+    std::vector<std::string> holes;
+    bool negative = false;
+};
+
+// Windows COLORREF, 0x00BBGGRR, as a decimal integer; red when unreadable.
+Rgb colorref(const char* text, const std::string& lid, const std::string& lpath, std::vector<Issue>* issues) {
+    char* end = nullptr;
+    errno = 0;
+    long long ref = std::strtoll(text, &end, 10);
+    if (end == text || errno == ERANGE) {
+        warn(issues, "bad-color", "layer " + lid + " has an unreadable LineColor " + text + "; red used", lpath);
+        ref = 255;
+    }
+    return Rgb{uint8_t(ref & 0xFF), uint8_t((ref >> 8) & 0xFF), uint8_t((ref >> 16) & 0xFF)};
+}
+
+// Even-odd point in ring; the ring's own vertices count as inside.
+bool insideRing(const geometry::Point& p, const geometry::Ring& ring) {
+    bool hit = false;
+    for (size_t i = 0, n = ring.size(); i < n; ++i) {
+        const geometry::Point& a = ring[i];
+        const geometry::Point& b = ring[(i + 1) % n];
+        if (a == p) return true;
+        if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
+    }
+    return hit;
+}
+
+// A negative region wholly inside a positive polygon of its layer (every vertex, even-odd) is
+// a hole of the smallest such polygon; its own details go with it, under "holes". Then the
+// features, in order, with their properties: name, shape, the rest, and the format's own.
+void assemble(std::vector<Pending>& pending, const char* key, Layer* layer) {
+    std::vector<bool> absorbed(pending.size(), false);
+    for (size_t i = 0; i < pending.size(); ++i) {
+        Pending& neg = pending[i];
+        if (!neg.negative || neg.f.geometry.type != GeometryType::Polygon) continue;
+        const geometry::Ring& ring = neg.f.geometry.parts[0][0];
+        size_t host = pending.size();
+        double hostArea = 0;
+        for (size_t j = 0; j < pending.size(); ++j) {
+            const Pending& h = pending[j];
+            if (j == i || h.negative || absorbed[j] || h.f.geometry.type != GeometryType::Polygon) continue;
+            const geometry::Ring& outer = h.f.geometry.parts[0][0];
+            bool all = true;
+            for (const geometry::Point& p : ring) all = all && insideRing(p, outer);
+            const double outerArea = std::abs(geometry::ringArea(outer));
+            if (all && (host == pending.size() || outerArea < hostArea)) {
+                host = j;
+                hostArea = outerArea;
+            }
+        }
+        if (host == pending.size()) continue;
+        pending[host].f.geometry.parts[0].push_back(ring);
+        Obj hole = neg.vendor;
+        if (!neg.name.empty()) hole.str("name", neg.name);
+        if (!neg.hint.empty()) hole.str("shape", neg.hint);
+        pending[host].holes.push_back(hole.json());
+        absorbed[i] = true;
+    }
+
+    for (size_t i = 0; i < pending.size(); ++i) {
+        if (absorbed[i]) continue;
+        Pending& pf = pending[i];
+        Obj props;
+        if (!pf.name.empty()) props.str("name", pf.name);
+        if (!pf.hint.empty()) props.str("shape", pf.hint);
+        const std::string extra = pf.props.json();
+        Obj vendor = pf.vendor;
+        if (!pf.holes.empty()) {
+            std::string list = "[";
+            for (size_t k = 0; k < pf.holes.size(); ++k) list += (k ? "," : "") + pf.holes[k];
+            vendor.add("holes", list + "]");
+        }
+        std::string json = props.json();
+        if (extra.size() > 2) json = json.size() > 2 ? json.substr(0, json.size() - 1) + "," + extra.substr(1) : extra;
+        const std::string tail = std::string("\"") + key + "\":" + vendor.json() + "}";
+        json = json.size() > 2 ? json.substr(0, json.size() - 1) + "," + tail : "{" + tail;
+        pf.f.properties = json;
+        layer->features.push_back(std::move(pf.f));
+    }
+}
+
+}  // namespace
 
 // ---- Aperio ImageScope XML ----------------------------------------------------------------
 
@@ -302,17 +406,8 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         const std::string lid = a.attribute("Id").value();
         const std::string lpath = "/Annotations/Annotation/" + std::to_string(li++);
         const std::string name = a.attribute("Name").value();
-        // LineColor is a Windows COLORREF, 0x00BBGGRR, as a decimal integer.
-        const char* colorText = a.attribute("LineColor").as_string("255");
-        char* colorEnd = nullptr;
-        errno = 0;
-        long long ref = std::strtoll(colorText, &colorEnd, 10);
-        if (colorEnd == colorText || errno == ERANGE) {
-            warn(&r.issues, "bad-color", "layer " + lid + " has an unreadable LineColor " + colorText + "; red used", lpath);
-            ref = 255;
-        }
         Layer layer = makeLayer("aperio_" + lid, name.empty() ? "Layer " + lid : name,
-                                Rgb{uint8_t(ref & 0xFF), uint8_t((ref >> 8) & 0xFF), uint8_t((ref >> 16) & 0xFF)});
+                                colorref(a.attribute("LineColor").as_string("255"), lid, lpath, &r.issues));
         layer.visible = std::string(a.attribute("Visible").as_string("1")) != "0";
         layer.locked = std::string(a.attribute("ReadOnly").value()) == "1";
 
@@ -332,14 +427,6 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
             columns[h.attribute("Id").value()] = h.attribute("Name").value();
 
         // Features are assembled at the end, once negative regions have found their hosts.
-        struct Pending {
-            Feature f;
-            std::string name, hint;  // Text, and "shape":"ellipse" when it was one
-            Obj props;               // classification, color, type, ...
-            Obj aperio;              // attributes, Attributes
-            std::vector<std::string> holes;
-            bool negative = false;
-        };
         std::vector<Pending> pending;
         for (const pugi::xml_node reg : regions.children("Region")) {
             const std::string fid = "aperio_" + lid + "_" + reg.attribute("Id").value();
@@ -355,9 +442,9 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
             }
             Pending pf;
             pf.name = reg.attribute("Text").value();
-            pf.aperio.add("attributes", attributes(reg));
+            pf.vendor.add("attributes", attributes(reg));
             if (const pugi::xml_node at = reg.child("Attributes"); at && hasElementChildren(at))
-                pf.aperio.add("Attributes", attributeList(at));
+                pf.vendor.add("Attributes", attributeList(at));
             pf.negative = std::string(reg.attribute("NegativeROA").value()) == "1";
             const std::string kind = reg.attribute("Type").value();
             Feature& f = pf.f;
@@ -397,67 +484,78 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
             pending.push_back(std::move(pf));
         }
 
-        // A negative region wholly inside a positive polygon of its layer (every vertex, even-odd)
-        // is a hole of the smallest such polygon; its own details go with it, under "holes".
-        auto inside = [](const geometry::Point& p, const geometry::Ring& ring) {
-            bool hit = false;
-            for (size_t i = 0, n = ring.size(); i < n; ++i) {
-                const geometry::Point& a = ring[i];
-                const geometry::Point& b = ring[(i + 1) % n];
-                if (a == p) return true;
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
-            }
-            return hit;
-        };
-        std::vector<bool> absorbed(pending.size(), false);
-        for (size_t i = 0; i < pending.size(); ++i) {
-            Pending& neg = pending[i];
-            if (!neg.negative || neg.f.geometry.type != GeometryType::Polygon) continue;
-            const geometry::Ring& ring = neg.f.geometry.parts[0][0];
-            size_t host = pending.size();
-            double hostArea = 0;
-            for (size_t j = 0; j < pending.size(); ++j) {
-                const Pending& h = pending[j];
-                if (j == i || h.negative || absorbed[j] || h.f.geometry.type != GeometryType::Polygon) continue;
-                const geometry::Ring& outer = h.f.geometry.parts[0][0];
-                bool all = true;
-                for (const geometry::Point& p : ring) all = all && inside(p, outer);
-                const double outerArea = std::abs(geometry::ringArea(outer));
-                if (all && (host == pending.size() || outerArea < hostArea)) {
-                    host = j;
-                    hostArea = outerArea;
-                }
-            }
-            if (host == pending.size()) continue;
-            pending[host].f.geometry.parts[0].push_back(ring);
-            Obj hole = neg.aperio;
-            if (!neg.name.empty()) hole.str("name", neg.name);
-            if (!neg.hint.empty()) hole.str("shape", neg.hint);
-            pending[host].holes.push_back(hole.json());
-            absorbed[i] = true;
-        }
+        assemble(pending, "aperio", &layer);
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
 
-        for (size_t i = 0; i < pending.size(); ++i) {
-            if (absorbed[i]) continue;
-            Pending& pf = pending[i];
-            Obj props;
-            if (!pf.name.empty()) props.str("name", pf.name);
-            if (!pf.hint.empty()) props.str("shape", pf.hint);
-            // the type/class/color properties, in the order they were found
-            std::string extra = pf.props.json();
-            Obj aperioProps = pf.aperio;
-            if (!pf.holes.empty()) {
-                std::string list = "[";
-                for (size_t k = 0; k < pf.holes.size(); ++k) list += (k ? "," : "") + pf.holes[k];
-                aperioProps.add("holes", list + "]");
+// ---- HALO XML --------------------------------------------------------------------------------
+
+ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("Annotations");
+    if (!root) throw ReadError("not HALO XML: no <Annotations>", "not-a-document");
+    ReadResult r;
+    Document& doc = r.document;
+    if (root.first_attribute()) doc.extra.push_back({"halo", Obj().add("attributes", attributes(root)).json()});
+    applySlide(&doc, options, &r.issues);
+
+    // HALO's layers and regions have no ids: they're numbered from 1, in order.
+    size_t li = 0;
+    for (const pugi::xml_node a : root.children("Annotation")) {
+        const std::string lid = std::to_string(++li);
+        const std::string lpath = "/Annotations/Annotation/" + std::to_string(li - 1);
+        const std::string name = a.attribute("Name").value();
+        Layer layer = makeLayer("halo_" + lid, name.empty() ? "Layer " + lid : name,
+                                colorref(a.attribute("LineColor").as_string("255"), lid, lpath, &r.issues));
+        const std::string visible = a.attribute("Visible").as_string("True");
+        layer.visible = visible != "False" && visible != "false" && visible != "0";
+        layer.extra.push_back({"halo", Obj().add("attributes", attributes(a)).json()});
+
+        std::vector<Pending> pending;
+        size_t ri = 0;
+        for (const pugi::xml_node reg : a.child("Regions").children("Region")) {
+            const std::string fid = "halo_" + lid + "_" + std::to_string(++ri);
+            geometry::Ring v;
+            for (const pugi::xml_node vx : reg.child("Vertices").children("V")) {
+                bool okx = false, oky = false;
+                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                if (okx && oky) v.push_back({px, py});
             }
-            std::string json = props.json();
-            if (extra.size() > 2) json = json.size() > 2 ? json.substr(0, json.size() - 1) + "," + extra.substr(1) : extra;
-            json = json.size() > 2 ? json.substr(0, json.size() - 1) + ",\"aperio\":" + aperioProps.json() + "}"
-                                   : "{\"aperio\":" + aperioProps.json() + "}";
-            pf.f.properties = json;
-            layer.features.push_back(std::move(pf.f));
+            if (v.empty()) {
+                warn(&r.issues, "feature-skipped", "region " + fid + " has no vertices; skipped", lpath);
+                continue;
+            }
+            Pending pf;
+            pf.vendor.add("attributes", attributes(reg));
+            pf.negative = std::string(reg.attribute("NegativeROA").value()) == "1";
+            const std::string kind = reg.attribute("Type").value();
+            Feature& f = pf.f;
+            f.id = fid;
+            const bool closedPath = v.size() >= 4 && v.front() == v.back();
+            if (kind == "Ellipse" && v.size() >= 2) {  // two corners of its box
+                pf.hint = "ellipse";
+                f.geometry = makeGeometry(GeometryType::Polygon,
+                                          {ellipseRing((v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2,
+                                                       std::abs(v[1].x - v[0].x) / 2, std::abs(v[1].y - v[0].y) / 2)});
+            } else if (kind == "Ruler" && v.size() >= 2) {
+                pf.props.str("type", "measure");
+                f.geometry = makeGeometry(GeometryType::LineString, {v});
+            } else if (kind == "Pin" || v.size() == 1) {
+                f.geometry = makeGeometry(GeometryType::Point, {{v[0]}});
+            } else if (kind == "Rectangle" && v.size() >= 3) {
+                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
+            } else {
+                if (kind != "Polygon")
+                    warn(&r.issues, "unknown-type", "region " + fid + " has unknown Type " + kind + "; read by its vertices", lpath);
+                // Closed (last vertex the first) is an area; open is a line, as HALO draws it.
+                f.geometry = closedPath ? makeGeometry(GeometryType::Polygon, {v}) : makeGeometry(GeometryType::LineString, {v});
+            }
+            pending.push_back(std::move(pf));
         }
+        assemble(pending, "halo", &layer);
         doc.layers.push_back(std::move(layer));
     }
     uniqueIds(&r);

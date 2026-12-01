@@ -204,25 +204,67 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 - Coordinates may fall outside the image (annotations made on the macro view). That's
   valid: readers keep them.
 
+## HALO XML
+
+Indica Labs HALO's `.annotations` export: common in pharma and core facilities. No public
+spec; what follows is from one export (`corpus/formats/halo/`) checked against HALO's own
+rendering of it. It looks like Aperio's XML, simplified:
+
+```xml
+<Annotations>
+  <Annotation Name="Layer 1" Visible="True" LineColor="5634047">   <!-- a layer; COLORREF -->
+    <Regions>
+      <Region Type="Polygon" HasEndcaps="0" NegativeROA="0">
+        <Vertices><V X="-661" Y="1332" /> ...</Vertices>
+      </Region>
+```
+
+### Reading
+
+- **Detection:** the root is `<Annotations>`, as in Aperio; HALO's vertices are `<V>`,
+  Aperio's `<Vertex>`.
+- **Coordinates:** level-0 pixels, origin top-left, as integers. They may fall outside the
+  image.
+- **Layers:** `<Annotation>`, with `Name`, `Visible` (`True`/`False`) and `LineColor` (a
+  COLORREF, as Aperio). No ids: layers are `halo_<n>` and regions `halo_<n>_<m>`, numbered
+  from 1 in order.
+- **Region types:**
+  - `Polygon`: an area when its last vertex repeats its first; otherwise an **open line**.
+    HALO draws it open (its freehand line tool saves as `Polygon` too).
+  - `Rectangle`: 5 vertices, closed.
+  - `Ellipse`: two corners of its box; read as the 128-segment ring with the ellipse hint.
+  - `Ruler`: two vertices; a line with `"type": "measure"`.
+  - `Pin`: one vertex; a point.
+- **Negative regions** (`NegativeROA="1"`): holes by the Aperio rule (a closed negative
+  region wholly inside a positive polygon of its layer is a hole of the smallest one);
+  anything else stays a feature with `NegativeROA` kept. HALO lets an exclusion be an open
+  line, and those stay lines.
+- **Kept under `halo`:** every attribute of the root (if any), layer and region
+  (`HasEndcaps`'s meaning is unknown: the sample's ruler has `0` and is drawn with end caps).
+- Regions have no text, class or color of their own in this export.
+
+### Writing
+
+Not yet: reading first (plan.md). A writer would follow Aperio's: holes as negative
+regions, everything kept under `halo` restored.
+
 ## Not yet researched
 
 In rough priority order:
 
 1. **ASAP XML**: CAMELYON16/17 and many datasets that followed. Free viewer, so we can
    make our own samples.
-2. **HALO XML** (`.annotations`): common in pharma and core facilities. Samples have to
-   be made on a HALO license.
-3. **HistomicsTK / Digital Slide Archive JSON**: Kitware's annotation schema, used by
+2. **HistomicsTK / Digital Slide Archive JSON**: Kitware's annotation schema, used by
    DSA deployments and datasets such as NuCLS.
-4. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
+3. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
    writes it.
-5. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
+4. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
    the VENTANA Image Viewer 3.x built from it, which saves and exports annotations and
    counters as XML (its 2012 reference guide). Derived from Aperio's XML (region types as
    enum names, COLORREF colors, plus voice notes, a grid map and counters); one sample in
    the corpus.
-6. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+5. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-7. **COCO and masks**: export for ML.
-8. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+6. **COCO and masks**: export for ML.
+7. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

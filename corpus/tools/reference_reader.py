@@ -108,6 +108,38 @@ def inside(point, ring):
     return hit
 
 
+def absorb_negatives(features, key):
+    """A negative region wholly inside a positive polygon of its layer (every vertex) is a
+    hole of the smallest such polygon; its own details go with it, under "holes"."""
+    def is_negative(f):
+        return f["properties"][key]["attributes"].get("NegativeROA") == "1"
+
+    def ring_area(ring):
+        return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
+
+    kept = []
+    for f in features:
+        g = f["geometry"]
+        if is_negative(f) and g["type"] == "Polygon":
+            ring = g["coordinates"][0]
+            hosts = [h for h in features if h is not f and not is_negative(h) and h["geometry"]["type"] == "Polygon"
+                     and not h.get("_absorbed")
+                     and all(inside(v, h["geometry"]["coordinates"][0]) for v in ring)]
+            if hosts:
+                host = min(hosts, key=lambda h: ring_area(h["geometry"]["coordinates"][0]))
+                host["geometry"]["coordinates"].append(ring)
+                hole = dict(f["properties"][key])
+                if f["properties"].get("name"):
+                    hole["name"] = f["properties"]["name"]
+                if f["properties"].get("shape"):
+                    hole["shape"] = f["properties"]["shape"]
+                host["properties"][key].setdefault("holes", []).append(hole)
+                f["_absorbed"] = True
+                continue
+        kept.append(f)
+    return kept
+
+
 def scalar_children(element, skip=()):
     """An element's leaf children as {tag: text}; a repeated tag becomes a list."""
     out = {}
@@ -195,33 +227,7 @@ def read_aperio(path, slide):
             props["aperio"] = region_props
             features.append(feature(fid, geom[0], geom[1], props))
 
-        # A negative region wholly inside a positive polygon of its layer (every vertex) is a
-        # hole of the smallest such polygon; its own details go with it, under "holes".
-        def is_negative(f):
-            return f["properties"]["aperio"]["attributes"].get("NegativeROA") == "1"
-
-        def ring_area(ring):
-            return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
-
-        kept = []
-        for f in features:
-            g = f["geometry"]
-            if is_negative(f) and g["type"] == "Polygon":
-                ring = g["coordinates"][0]
-                hosts = [h for h in features if h is not f and not is_negative(h) and h["geometry"]["type"] == "Polygon"
-                         and all(inside(v, h["geometry"]["coordinates"][0]) for v in ring)]
-                if hosts:
-                    host = min(hosts, key=lambda h: ring_area(h["geometry"]["coordinates"][0]))
-                    host["geometry"]["coordinates"].append(ring)
-                    hole = dict(f["properties"]["aperio"])
-                    if f["properties"].get("name"):
-                        hole["name"] = f["properties"]["name"]
-                    if f["properties"].get("shape"):
-                        hole["shape"] = f["properties"]["shape"]
-                    host["properties"]["aperio"].setdefault("holes", []).append(hole)
-                    continue
-            kept.append(f)
-        features = kept
+        features = absorb_negatives(features, "aperio")
 
         layers.append(layer(
             f"aperio_{lid}",
@@ -233,6 +239,59 @@ def read_aperio(path, slide):
             locked=a.get("ReadOnly") == "1",
         ))
     return document(geometry, layers, {"aperio": {"attributes": dict(root.attrib)}}), warnings
+
+
+# ---- HALO XML ------------------------------------------------------------------
+
+def read_halo(path, slide):
+    """formats.md, "HALO XML". Layers and regions have no ids: numbered from 1."""
+    root = ET.parse(path).getroot()
+    warnings = []
+    layers = []
+    for li, a in enumerate(root.findall("Annotation"), 1):
+        features = []
+        regions = a.find("Regions")
+        for ri, r in enumerate(regions.findall("Region") if regions is not None else [], 1):
+            fid = f"halo_{li}_{ri}"
+            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.find("Vertices")]
+            if not vertices:
+                warnings.append(f"region {fid} has no vertices; skipped")
+                continue
+            props = {}
+            kind = r.get("Type")
+            if kind == "Ellipse" and len(vertices) >= 2:     # two corners of its box
+                (x0, y0), (x1, y1) = vertices[0], vertices[1]
+                props["shape"] = "ellipse"
+                geom = ("Polygon", [ellipse_ring((x0 + x1) / 2, (y0 + y1) / 2, abs(x1 - x0) / 2, abs(y1 - y0) / 2)])
+            elif kind == "Ruler" and len(vertices) >= 2:
+                props["type"] = "measure"
+                geom = ("LineString", vertices)
+            elif kind == "Pin" or len(vertices) == 1:
+                geom = ("Point", vertices[0])
+            elif kind == "Rectangle" and len(vertices) >= 3:
+                geom = ("Polygon", [closed(vertices)])
+            else:
+                if kind != "Polygon":
+                    warnings.append(f"region {fid} has unknown Type {kind}; read by its vertices")
+                # Closed (last vertex the first) is an area; open is a line, as HALO draws it.
+                if len(vertices) >= 4 and vertices[0] == vertices[-1]:
+                    geom = ("Polygon", [vertices])
+                else:
+                    geom = ("LineString", vertices)
+            props["halo"] = {"attributes": dict(r.attrib)}
+            features.append(feature(fid, geom[0], geom[1], props))
+        features = absorb_negatives(features, "halo")
+        visible = a.get("Visible", "True")
+        layers.append(layer(
+            f"halo_{li}",
+            a.get("Name") or f"Layer {li}",
+            colorref_to_hex(a.get("LineColor", "255")),
+            features,
+            {"halo": {"attributes": dict(a.attrib)}},
+            visible=visible not in ("False", "false", "0"),
+        ))
+    extra = {"halo": {"attributes": dict(root.attrib)}} if root.attrib else None
+    return document(dict(slide or {}), layers, extra), warnings
 
 
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
@@ -310,7 +369,7 @@ def read_ndpa(path, slide):
 
 # ---- driver -------------------------------------------------------------------------
 
-READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa)}
+READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

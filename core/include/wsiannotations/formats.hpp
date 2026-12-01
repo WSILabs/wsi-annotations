@@ -12,12 +12,13 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa };
+enum class Format { Unknown, Json, Aperio, Ndpa, Halo };
 
 // What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
-// (<Annotations>), or Hamamatsu NDPA (<annotations> of <ndpviewstate>).
+// (<Annotations> with <Vertex> vertices), HALO XML (<Annotations> with <V> vertices), or
+// Hamamatsu NDPA (<annotations> of <ndpviewstate>).
 Format detectFormat(std::string_view data);
-const char* formatName(Format f);  // "json", "aperio", "ndpa", "unknown"
+const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
@@ -27,6 +28,12 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options = {
 // from <Region> (freehand and rectangles as polygons, ellipses as 128-segment rings with
 // the ellipse hint, rulers and arrows as lines, counter marks as points).
 ReadResult readAperio(std::string_view xml, const ReadOptions& options = {});
+
+// Indica Labs HALO XML (formats.md, "HALO XML"): layers from <Annotation>, features from
+// <Region> by Type (Polygon, Rectangle, Ellipse, Ruler, Pin). A Polygon whose last vertex
+// isn't its first is an open line, as HALO draws it. Negative regions become holes as in
+// Aperio.
+ReadResult readHalo(std::string_view xml, const ReadOptions& options = {});
 
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
 // centre, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
