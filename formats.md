@@ -120,6 +120,11 @@ implements and the corpus's expected JSON follows.
 
 - **Layers:** `<Annotation>` elements, each with its own `Name`, `LineColor` (a COLORREF)
   and `Visible`. Colors are per layer only.
+- **Attributes** are ImageScope's full set, in its order, for layers and regions alike:
+  the file's own values where it has them, else ImageScope's defaults. A layer without
+  columns gets ImageScope's five (`Region`, `Length`, `Area`, `Text`, `Description`).
+  Coordinates are plain decimals, never with an exponent. `schema/aperio.xsd` has the
+  shape.
 - **A feature's color and class** (decided 2026-11-30): region attributes, in columns
   named `Color` (`#rrggbb`) and `Class` (the class's name) of the layer's
   `RegionAttributeHeaders`, added when needed. The layers stay as the document has them;
@@ -197,7 +202,13 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
   whose ring is round in nm (on a slide whose pixels aren't square, a circle is a slight
   ellipse in pixels, and readers mark it so). Other ellipses are written as freehand
   polygons.
-- **Rectangles:** freehand with `specialtype=rectangle` (written twice, as NDP.view does).
+- **Rectangles:** freehand with `specialtype=rectangle` (written twice, as NDP.view does):
+  one the file marked, or four axis-aligned corners.
+- **Pins** get an icon, as NDP.view's always have: the file's own, else `pinred`.
+- **The view state** (`coordformat`, `lens`, `x`, `y`, `z`, `showtitle`, `showhistogram`,
+  `showlineprofile`) is written in full, as NDP.view does: the file's own, else the view
+  centred on the annotation at lens 1, nothing shown.
+- **Element order** is NDP.view's, per type (`schema/ndpa.xsd` has it).
 - **Text:** `title` (our `name`) and `details` (our `description`).
 - **Kept only as properties:** the view state (`lens`, `x`, `y`, `z`), `showtitle`,
   `showhistogram`, `showlineprofile`, `measuretype`.

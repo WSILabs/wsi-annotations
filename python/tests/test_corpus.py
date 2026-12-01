@@ -294,3 +294,42 @@ def test_geometry_fixture(path):
         assert sum(len(p) - 1 for p in polys) == want["holes"]
     if "vertices" in want:
         assert vertices == want["vertices"]
+
+
+# ---- written vendor files fit our schemas of what the viewers write (schema/*.xsd) ----
+
+WRITER_INPUTS = DOCUMENTS + _cases("corpus/formats/aperio/*.one-of-each.xml", "corpus/formats/ndpa/*.ndpa",
+                                   "corpus/formats/halo/*.one-of-each.annotations")
+
+
+def _slide_for(path):
+    for stem, slide in SLIDES.items():
+        if path.name.startswith(stem + "."):
+            return slide
+    return None
+
+
+@pytest.mark.parametrize("path", WRITER_INPUTS, ids=_id)
+@pytest.mark.parametrize("fmt", ["aperio", "ndpa"])
+def test_written_files_fit_the_vendor_schemas(path, fmt):
+    pytest.importorskip("xmlschema")
+    sys.path.insert(0, str(ROOT / "schema"))
+    import validate_xml
+
+    doc = wa.Document.read(path, slide=_slide_for(path))
+    try:
+        text, _ = doc.to_format(fmt)
+    except wa.WsiAnnotationsError as e:
+        if e.kind != "needs slide geometry":
+            raise
+        text, _ = doc.to_format(fmt, slide=SLIDES["CMU-1"])  # any slide will do for the shape of the file
+    assert validate_xml.errors(text, "written." + ("xml" if fmt == "aperio" else "ndpa")) == []
+
+
+def test_viewers_own_files_fit_the_vendor_schemas():
+    pytest.importorskip("xmlschema")
+    sys.path.insert(0, str(ROOT / "schema"))
+    import validate_xml
+
+    for f in validate_xml.corpus_samples():
+        assert validate_xml.errors(str(f), f.name) == [], f.name

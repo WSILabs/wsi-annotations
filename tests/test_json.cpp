@@ -377,3 +377,14 @@ TEST_CASE("HALO: an unclosed Polygon is a line; a closed one an area; numbered i
     CHECK(l.features[2].geometry.type == GeometryType::Point);
     CHECK(l.features[2].id == "halo_1_3");
 }
+
+TEST_CASE("Writers write coordinates as plain decimals, never with an exponent") {
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"
+                                  R"("geometry":{"type":"LineString","coordinates":[[1e-7,2.5e20],[3,4]]},"properties":{}}]}]})")
+                             .document;
+    const std::string xml = writeAperio(doc).text;
+    CHECK(xml.find("X=\"0.0000001\"") != std::string::npos);
+    CHECK(xml.find("Y=\"250000000000000000000\"") != std::string::npos);
+    CHECK(xml.find("e-") == std::string::npos);
+    CHECK(xml.find("e+") == std::string::npos);
+}

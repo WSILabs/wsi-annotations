@@ -39,10 +39,10 @@ const Extra* extraOf(const std::vector<Extra>& ex, const char* key) {
     return nullptr;
 }
 
-// Shortest round-trip text for a coordinate.
+// Shortest round-trip text for a coordinate, as a plain decimal (no exponent).
 std::string num(double v) {
-    char buf[32];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v);
+    char buf[400];
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::fixed);
     return std::string(buf, r.ptr);
 }
 
@@ -60,6 +60,23 @@ void restoreAttributes(pugi::xml_node n, yyjson_val* attrs) {
     size_t i, max;
     yyjson_val *k, *v;
     yyjson_obj_foreach(attrs, i, max, k, v) n.append_attribute(yyjson_get_str(k)) = str(v).c_str();
+}
+
+// A viewer's full attribute set, in its order: the kept value where there is one, else the
+// default; then any other kept attributes.
+void orderedAttributes(pugi::xml_node n, const std::vector<std::pair<const char*, std::string>>& defaults,
+                       yyjson_val* kept) {
+    for (const auto& [k, v] : defaults) {
+        yyjson_val* was = yyjson_is_obj(kept) ? yyjson_obj_get(kept, k) : nullptr;
+        n.append_attribute(k) = (yyjson_is_str(was) ? str(was) : v).c_str();
+    }
+    if (!yyjson_is_obj(kept)) return;
+    size_t i, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(kept, i, max, k, v) {
+        const char* name = yyjson_get_str(k);
+        if (!n.attribute(name)) n.append_attribute(name) = str(v).c_str();
+    }
 }
 
 void setAttribute(pugi::xml_node n, const char* name, const std::string& value) {
@@ -187,17 +204,16 @@ FormatWriteResult writeAperio(const Document& doc) {
         const Json aperio(la ? la->json : "{}");
 
         pugi::xml_node a = root.append_child("Annotation");
-        if (la) {
-            restoreAttributes(a, aperio.get("attributes"));
-        } else {
+        {
+            // A layer of only points is a counter layer (Type 9), as ImageScope makes them.
             bool allPoints = !l.features.empty();
             for (const Feature& f : l.features)
                 allPoints = allPoints && (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint);
-            for (const auto& [k, v] : std::vector<std::pair<const char*, std::string>>{
-                     {"Id", id}, {"Name", ""}, {"ReadOnly", "0"}, {"NameReadOnly", "0"}, {"LineColorReadOnly", "0"},
-                     {"Incremental", "0"}, {"Type", allPoints ? "9" : "4"}, {"LineColor", ""}, {"Visible", "1"},
-                     {"Selected", "0"}, {"MarkupImagePath", ""}, {"MacroName", ""}})
-                a.append_attribute(k) = v.c_str();
+            orderedAttributes(a,
+                              {{"Id", id}, {"Name", ""}, {"ReadOnly", "0"}, {"NameReadOnly", "0"}, {"LineColorReadOnly", "0"},
+                               {"Incremental", "0"}, {"Type", allPoints ? "9" : "4"}, {"LineColor", ""}, {"Visible", "1"},
+                               {"Selected", "0"}, {"MarkupImagePath", ""}, {"MacroName", ""}},
+                              aperio.get("attributes"));
         }
         setAttribute(a, "Id", id);
         // The reader names an unnamed layer "Layer <Id>"; keep it unnamed.
@@ -210,21 +226,32 @@ FormatWriteResult writeAperio(const Document& doc) {
         for (const Extra& e : l.extra)
             if (e.key != "aperio") drop(l.id, "properties", "layer key " + e.key);
 
+        // ImageScope's order: InputAnnotationId (when it has one), Attributes, Regions, Plots.
+        restoreScalars(a, aperio.root, {"attributes", "Attributes", "RegionAttributeHeaders"});
         pugi::xml_node attrs = a.append_child("Attributes");
         if (yyjson_val* list = aperio.get("Attributes"); yyjson_is_arr(list)) {
             size_t i, m;
             yyjson_val* e;
             yyjson_arr_foreach(list, i, m, e) restoreAttributes(attrs.append_child("Attribute"), e);
         }
-        restoreScalars(a, aperio.root, {"attributes", "Attributes", "RegionAttributeHeaders"});
 
         pugi::xml_node regions = a.append_child("Regions");
         // Columns: the layer's own, plus Class and Color when a feature needs them.
         std::map<std::string, std::string> columnId;  // name -> id
         int maxColumn = 0;
-        pugi::xml_node headers;
-        if (yyjson_val* list = aperio.get("RegionAttributeHeaders"); yyjson_is_arr(list)) {
-            headers = regions.append_child("RegionAttributeHeaders");
+        pugi::xml_node headers = regions.append_child("RegionAttributeHeaders");
+        if (yyjson_val* list = aperio.get("RegionAttributeHeaders"); !yyjson_is_arr(list)) {
+            // ImageScope's own, on every layer it writes.
+            for (const auto& [hid, name] : std::vector<std::pair<const char*, const char*>>{
+                     {"9999", "Region"}, {"9997", "Length"}, {"9996", "Area"}, {"9998", "Text"}, {"1", "Description"}}) {
+                pugi::xml_node h = headers.append_child("AttributeHeader");
+                h.append_attribute("Id") = hid;
+                h.append_attribute("Name") = name;
+                h.append_attribute("ColumnWidth") = "-1";
+                columnId[name] = hid;
+            }
+            maxColumn = 1;
+        } else {
             size_t i, m;
             yyjson_val* e;
             yyjson_arr_foreach(list, i, m, e) {
@@ -238,7 +265,6 @@ FormatWriteResult writeAperio(const Document& doc) {
         }
         auto column = [&](const std::string& name) {
             if (auto it = columnId.find(name); it != columnId.end()) return it->second;
-            if (!headers) headers = regions.prepend_child("RegionAttributeHeaders");
             const std::string hid = std::to_string(++maxColumn);
             pugi::xml_node h = headers.append_child("AttributeHeader");
             h.append_attribute("Id") = hid.c_str();
@@ -267,16 +293,12 @@ FormatWriteResult writeAperio(const Document& doc) {
             pugi::xml_node r = regions.append_child("Region");
             yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
             ++display;
-            if (keptAttrs) {
-                restoreAttributes(r, keptAttrs);
-            } else {
-                for (const auto& [k, v] : std::vector<std::pair<const char*, std::string>>{
-                         {"Id", ""}, {"Type", ""}, {"Zoom", "1"}, {"Selected", "0"}, {"ImageLocation", ""},
-                         {"ImageFocus", "-1"}, {"Length", ""}, {"Area", ""}, {"LengthMicrons", ""}, {"AreaMicrons", ""},
-                         {"Text", ""}, {"NegativeROA", "0"}, {"InputRegionId", "0"}, {"Analyze", "1"},
-                         {"DisplayId", std::to_string(display)}})
-                    r.append_attribute(k) = v.c_str();
-            }
+            orderedAttributes(r,
+                              {{"Id", ""}, {"Type", ""}, {"Zoom", "1"}, {"Selected", "0"}, {"ImageLocation", ""},
+                               {"ImageFocus", "-1"}, {"Length", ""}, {"Area", ""}, {"LengthMicrons", ""}, {"AreaMicrons", ""},
+                               {"Text", ""}, {"NegativeROA", "0"}, {"InputRegionId", "0"}, {"Analyze", "1"},
+                               {"DisplayId", std::to_string(display)}},
+                              keptAttrs);
             setAttribute(r, "Id", regionId(keptAttrs ? str(yyjson_obj_get(keptAttrs, "Id")) : want));
             setAttribute(r, "Type", type);
             setAttribute(r, "Text", text);
@@ -470,7 +492,6 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 ids.insert(id);
                 restoreAttributes(vs, yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr);
                 setAttribute(vs, "id", id);
-                // title and details first, then the rest of the view state as it was.
                 // The text as it was, when the reader's trimmed value is still the same.
                 auto keptText = [&](const char* tag, const std::string& now) {
                     const std::string was = str(yyjson_is_obj(kept) ? yyjson_obj_get(kept, tag) : nullptr);
@@ -481,71 +502,147 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 };
                 vs.append_child("title").text() = keptText("title", str(props.get("name"))).c_str();
                 vs.append_child("details").text() = keptText("details", str(props.get("description"))).c_str();
-                if (yyjson_is_obj(kept)) {
-                    restoreScalars(vs, kept, {"attributes", "annotation", "title", "details"});
-                } else {
-                    vs.append_child("coordformat").text() = "nanometers";
+                // The rest of the view state, in NDP.view's order: as the file had it, or defaults
+                // (the view centred on the annotation, at lens 1); anything else it had, after.
+                double bx0 = HUGE_VAL, by0 = HUGE_VAL, bx1 = -HUGE_VAL, by1 = -HUGE_VAL;
+                for (const auto& ring : part)
+                    for (const geometry::Point& p : ring) {
+                        bx0 = std::min(bx0, p.x);
+                        by0 = std::min(by0, p.y);
+                        bx1 = std::max(bx1, p.x);
+                        by1 = std::max(by1, p.y);
+                    }
+                const auto [vx, vy] = nm({(bx0 + bx1) / 2, (by0 + by1) / 2});
+                for (const auto& [tag, fallback] : std::vector<std::pair<const char*, std::string>>{
+                         {"coordformat", "nanometers"}, {"lens", "1.000000"}, {"x", vx}, {"y", vy}, {"z", "0"},
+                         {"showtitle", "0"}, {"showhistogram", "0"}, {"showlineprofile", "0"}}) {
+                    yyjson_val* k = yyjson_is_obj(kept) ? yyjson_obj_get(kept, tag) : nullptr;
+                    vs.append_child(tag).text() = (yyjson_is_str(k) ? str(k) : fallback).c_str();
                 }
-                pugi::xml_node ann = vs.append_child("annotation");
-                restoreAttributes(ann, yyjson_is_obj(keptAnn) ? yyjson_obj_get(keptAnn, "attributes") : nullptr);
-                setAttribute(ann, "color", hexColor(color));
+                restoreScalars(vs, kept, {"attributes", "annotation", "title", "details", "coordformat", "lens", "x", "y",
+                                          "z", "showtitle", "showhistogram", "showlineprofile"});
 
-                if (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint) {
-                    setAttribute(ann, "type", "pin");
-                    if (!ann.attribute("displayname")) setAttribute(ann, "displayname", "AnnotatePin");
-                    restoreScalars(ann, keptAnn, {"attributes", "closed"});
-                    const auto [px, py] = nm(part[0][0]);
-                    ann.append_child("x").text() = px.c_str();
-                    ann.append_child("y").text() = py.c_str();
-                    continue;
-                }
+                // What it is in NDPA.
+                enum class Kind { Pin, Ruler, Pointer, Circle, Freehand };
                 const bool lines = f.geometry.type == GeometryType::LineString || f.geometry.type == GeometryType::MultiLineString;
                 const geometry::Ring& path = part[0];
-                if (lines && path.size() == 2 && (type == "arrow" || type == "measure")) {
-                    setAttribute(ann, "type", type == "arrow" ? "pointer" : "linearmeasure");
-                    if (!ann.attribute("displayname")) setAttribute(ann, "displayname", type == "arrow" ? "AnnotatePointer" : "AnnotateRuler");
-                    restoreScalars(ann, keptAnn, {"attributes", "closed"});
-                    const auto [x1, y1] = nm(path[0]);
-                    const auto [x2, y2] = nm(path[1]);
-                    for (const auto& [tag, v] : {std::pair{"x1", x1}, {"y1", y1}, {"x2", x2}, {"y2", y2}})
-                        ann.append_child(tag).text() = v.c_str();
-                    continue;
-                }
-                // A circle in nm: the radius hint, or an ellipse hint whose ring is round in nm (on a
-                // slide with non-square pixels a circle is a slight ellipse in pixels, and the reader
-                // marks it so). Centre and radius from the ring's box (the ring is area-scaled).
-                if (!lines && (circle || hint == "ellipse") && !path.empty()) {
+                Kind kind = Kind::Freehand;
+                geometry::Point centre{0, 0};
+                double radiusNm = 0;
+                if (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint) {
+                    kind = Kind::Pin;
+                } else if (lines && path.size() == 2 && (type == "arrow" || type == "measure")) {
+                    kind = type == "arrow" ? Kind::Pointer : Kind::Ruler;
+                } else if (!lines && (circle || hint == "ellipse") && !path.empty()) {
+                    // A circle in nm: the radius hint, or an ellipse hint whose ring is round in nm (on
+                    // a slide with non-square pixels a circle is a slight ellipse in pixels, and the
+                    // reader marks it so). Centre and radius from the ring's box (it's area-scaled).
                     geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{path}}});
                     const double k = ellipseScale();
                     const double rxn = (b.x1 - b.x0) / 2 / k * nx, ryn = (b.y1 - b.y0) / 2 / k * ny;
                     if (std::abs(rxn - ryn) <= 1e-4 * std::max(rxn, ryn)) {
-                        setAttribute(ann, "type", "circle");
-                        if (!ann.attribute("displayname")) setAttribute(ann, "displayname", "AnnotateCircle");
-                        restoreScalars(ann, keptAnn, {"attributes", "closed"});
-                        const auto [cx, cy] = nm({(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2});
-                        ann.append_child("x").text() = cx.c_str();
-                        ann.append_child("y").text() = cy.c_str();
-                        ann.append_child("radius").text() = std::to_string(std::llround((rxn + ryn) / 2)).c_str();
-                        if (part.size() > 1) drop(f.id, "holes", "NDPA has no holes");
-                        continue;
+                        kind = Kind::Circle;
+                        centre = {(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
+                        radiusNm = (rxn + ryn) / 2;
                     }
                 }
-                // Everything else: freehand, closed for areas.
-                setAttribute(ann, "type", "freehand");
-                if (!ann.attribute("displayname")) setAttribute(ann, "displayname", lines ? "AnnotateFreehandLine" : "AnnotateFreehand");
-                if (!lines && hint == "ellipse") drop(f.id, "shape hint", "NDPA has no ellipse: written as a freehand polygon");
-                if (lines && (type == "arrow" || type == "measure"))
-                    drop(f.id, "line type", "a " + type + " of " + std::to_string(path.size()) + " points is a freehand line in NDPA");
-                if (!lines && part.size() > 1) drop(f.id, "holes", "NDPA has no holes: the outer ring only");
-                restoreScalars(ann, keptAnn, {"attributes", "closed"});
-                ann.append_child("closed").text() = lines ? "0" : "1";
-                pugi::xml_node pl = ann.append_child("pointlist");
-                for (const geometry::Point& p : lines ? path : openRing(path)) {
-                    const auto [px, py] = nm(p);
-                    pugi::xml_node pt = pl.append_child("point");
-                    pt.append_child("x").text() = px.c_str();
-                    pt.append_child("y").text() = py.c_str();
+                const geometry::Ring outline = lines ? path : openRing(path);
+                // A rectangle: one the file marked (NDP.view's own, axis-aligned in nm, comes back only
+                // nearly so in pixels), or four axis-aligned corners.
+                const bool marked = yyjson_is_obj(keptAnn) && yyjson_obj_get(keptAnn, "specialtype");
+                bool rectangle = !lines && kind == Kind::Freehand && outline.size() == 4;
+                for (size_t i = 0; rectangle && !marked && i < 4; ++i) {
+                    const geometry::Point& p = outline[i];
+                    const geometry::Point& q = outline[(i + 1) % 4];
+                    rectangle = p.x == q.x || p.y == q.y;
                 }
+
+                // Attributes: type, displayname, color, then any others the file had.
+                pugi::xml_node ann = vs.append_child("annotation");
+                const char* typeName = kind == Kind::Pin       ? "pin"
+                                       : kind == Kind::Ruler   ? "linearmeasure"
+                                       : kind == Kind::Pointer ? "pointer"
+                                       : kind == Kind::Circle  ? "circle"
+                                                               : "freehand";
+                const char* display = kind == Kind::Pin       ? "AnnotatePin"
+                                      : kind == Kind::Ruler   ? "AnnotateRuler"
+                                      : kind == Kind::Pointer ? "AnnotatePointer"
+                                      : kind == Kind::Circle  ? "AnnotateCircle"
+                                      : lines                 ? "AnnotateFreehandLine"
+                                      : rectangle             ? "AnnotateRectangle"
+                                                              : "AnnotateFreehand";
+                ann.append_attribute("type") = typeName;
+                ann.append_attribute("displayname") = display;
+                ann.append_attribute("color") = hexColor(color).c_str();
+                if (yyjson_val* ka = yyjson_is_obj(keptAnn) ? yyjson_obj_get(keptAnn, "attributes") : nullptr; yyjson_is_obj(ka)) {
+                    size_t i, max;
+                    yyjson_val *k, *v;
+                    yyjson_obj_foreach(ka, i, max, k, v) {
+                        const std::string name = yyjson_get_str(k);
+                        if (name != "type" && name != "displayname" && name != "color")
+                            ann.append_attribute(name.c_str()) = str(v).c_str();
+                    }
+                }
+
+                // Children, in NDP.view's order for each kind; kept values where the file had them.
+                auto keptOr = [&](const char* tag, const std::string& fallback) {
+                    yyjson_val* k = yyjson_is_obj(keptAnn) ? yyjson_obj_get(keptAnn, tag) : nullptr;
+                    if (yyjson_is_arr(k)) k = yyjson_arr_get_first(k);
+                    return yyjson_is_str(k) ? str(k) : fallback;
+                };
+                auto add = [&](const char* tag, const std::string& v) { ann.append_child(tag).text() = v.c_str(); };
+                switch (kind) {
+                case Kind::Pin: {
+                    const auto [px, py] = nm(part[0][0]);
+                    add("x", px);
+                    add("y", py);
+                    const std::string icon = keptOr("icon", "pinred");
+                    add("icon", icon);
+                    add("stricon", keptOr("stricon", "icon" + icon));
+                    break;
+                }
+                case Kind::Ruler:
+                case Kind::Pointer: {
+                    const auto [x1, y1] = nm(path[0]);
+                    const auto [x2, y2] = nm(path[1]);
+                    add("x1", x1);
+                    add("y1", y1);
+                    add("x2", x2);
+                    add("y2", y2);
+                    break;
+                }
+                case Kind::Circle: {
+                    const auto [cx, cy] = nm(centre);
+                    add("x", cx);
+                    add("y", cy);
+                    add("radius", std::to_string(std::llround(radiusNm)));
+                    add("measuretype", keptOr("measuretype", "0"));
+                    if (part.size() > 1) drop(f.id, "holes", "NDPA has no holes");
+                    break;
+                }
+                case Kind::Freehand: {
+                    if (!lines && hint == "ellipse") drop(f.id, "shape hint", "NDPA has no ellipse: written as a freehand polygon");
+                    if (lines && (type == "arrow" || type == "measure"))
+                        drop(f.id, "line type", "a " + type + " of " + std::to_string(path.size()) + " points is a freehand line in NDPA");
+                    if (!lines && part.size() > 1) drop(f.id, "holes", "NDPA has no holes: the outer ring only");
+                    add("measuretype", keptOr("measuretype", "0"));
+                    add("closed", lines ? "0" : "1");
+                    pugi::xml_node pl = ann.append_child("pointlist");
+                    for (const geometry::Point& p : outline) {
+                        const auto [px, py] = nm(p);
+                        pugi::xml_node pt = pl.append_child("point");
+                        pt.append_child("x").text() = px.c_str();
+                        pt.append_child("y").text() = py.c_str();
+                    }
+                    if (rectangle) {  // NDP.view writes it twice
+                        add("specialtype", "rectangle");
+                        add("specialtype", "rectangle");
+                    }
+                    break;
+                }
+                }
+                restoreScalars(ann, keptAnn, {"attributes", "closed", "measuretype", "icon", "stricon", "specialtype", "x", "y",
+                                              "x1", "y1", "x2", "y2", "radius", "pointlist"});
             }
         }
     }

@@ -56,3 +56,26 @@ optional keys and values, so it starts as a copy of the previous schema.
   a missing or wrong version, a numeric id, an open or short ring, a 3D position, a
   one-position line, `GeometryCollection`, null geometry, wrong color forms, a bare
   feature array, out-of-range values, an unknown hint, and duplicate ids and names.
+
+## Vendor output schemas
+
+[`aperio.xsd`](aperio.xsd) and [`ndpa.xsd`](ndpa.xsd) are the shape of what ImageScope and
+NDP.view write: which elements, in what order, with which attributes and values. They're
+ours (the vendors publish none), derived from the format docs and the files the viewers
+wrote, and they **check this library's writers only**. Readers never use them: a file
+from another viewer version that fails them is still read.
+
+```
+python schema/validate_xml.py                 # the corpus's vendor samples
+python schema/validate_xml.py FILE [FILE...]  # these files (.xml Aperio, .ndpa NDPA)
+```
+
+It needs the `xmlschema` package (`pip install xmlschema`). The Python tests write every
+corpus document to both formats and check the output, and check that every file the
+viewers wrote passes too.
+
+They follow the current viewers (ImageScope 12, NDP.view 2). Older files differ, and fail
+them, in known ways: older ImageScope leaves out vertices' `Z`; an older NDP.view wrote
+colors by name (`blue`, `red 1 (red)`), `closed` as `True`, and an empty
+`showlineprofile`. A file passing them doesn't prove the viewer opens it: each writer's
+output is also opened in the viewer once (plan.md, "Output schemas").
