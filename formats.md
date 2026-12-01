@@ -272,21 +272,23 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
   COLORREF, as Aperio). No ids: layers are `halo_<n>` and regions `halo_<n>_<m>`, numbered
   from 1 in order.
 - **Region types:**
-  - `Polygon`: an area when its last vertex repeats its first; otherwise an **open line**.
-    HALO draws it open (its freehand line tool saves as `Polygon` too).
+  - `Polygon`: an **area**, closed by the reader when its last vertex isn't its first. HALO
+    draws an unclosed one open, but measures it closed: its area is the closed polygon's,
+    its length the open path's (settled 2026-12-01 against HALO's region table: three open
+    shapes, ends 2.5 to 127 µm apart, each with the closed polygon's area to 0.01 µm²). Its
+    freehand line tool saves as `Polygon` too, so a "line" drawn with it is an area as well.
+    Fewer than 3 distinct vertices: a line.
   - `Rectangle`: 5 vertices, closed.
   - `Ellipse`: two corners of its box; read as the 128-segment ring with the ellipse hint.
   - `Ruler`: two vertices; a line with `"type": "measure"`.
   - `Pin`: one vertex; a point.
 - **Negative regions** (`NegativeROA="1"`): holes by the Aperio rule (a closed negative
   region wholly inside a positive polygon of its layer is a hole of the smallest one);
-  anything else stays a feature with `"negative": true` (and `NegativeROA` kept). HALO lets
-  an exclusion be an open line, and those stay lines.
-- **Open:** whether HALO *analyzes* an unclosed `Polygon` as an area, though it draws it
-  open. The sample's two small exclusion loops (layers 7 and 8) end 7 and 16 px short of
-  their starts, so they read as lines; if HALO closes them for analysis, readers should
-  too (closing any unclosed negative `Polygon`, or those whose gap is small). To settle in
-  HALO: whether those regions show an area, or exclude tissue from an analysis.
+  anything else stays a feature with `"negative": true` (and `NegativeROA` kept). An
+  unclosed exclusion is an area like any `Polygon` (the sample's small loops in layers 7
+  and 8).
+- **Measurements** (HALO's region table, not in the export): area of the closed polygon;
+  length of the open path (as Aperio's `Length`).
 - **Kept under `halo`:** every attribute of the root (if any), layer and region
   (`HasEndcaps`'s meaning is unknown: the sample's ruler has `0` and is drawn with end caps).
 - Regions have no text, class or color of their own in this export.

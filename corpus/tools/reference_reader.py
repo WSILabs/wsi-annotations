@@ -276,10 +276,13 @@ def read_halo(path, slide):
                 geom = ("Point", vertices[0])
             elif kind == "Rectangle" and len(vertices) >= 3:
                 geom = ("Polygon", [closed(vertices)])
+            elif kind == "Polygon" and len(closed(vertices)) >= 4:
+                # An area, closed or not: HALO measures the closed polygon (formats.md).
+                geom = ("Polygon", [closed(vertices)])
             else:
                 if kind != "Polygon":
                     warnings.append(f"region {fid} has unknown Type {kind}; read by its vertices")
-                # Closed (last vertex the first) is an area; open is a line, as HALO draws it.
+                # Closed (last vertex the first) is an area; else a line (a 2-point Polygon too).
                 if len(vertices) >= 4 and vertices[0] == vertices[-1]:
                     geom = ("Polygon", [vertices])
                 else:
