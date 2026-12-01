@@ -385,19 +385,44 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
 
 Not yet: reading first (plan.md).
 
+## BioImagene / VENTANA Image Viewer 3.x XML
+
+The annotation XML of BioImagene's viewer and, very likely, of the VENTANA Image Viewer
+3.x built from it. Aperio's structure (corpus/formats/bioimagene/README.md has more), with
+region types by name and text and areas as child elements. From one file saved by
+BioImagene's viewer in 2011 (40 freehand regions).
+
+### Reading
+
+- **Detection:** `<Annotations>` as in Aperio, with `rt…` region types, a
+  `<SlideAnnotation>` or a `<GridMap>`.
+- **Coordinates:** level-0 pixels of the image `file` names: the stored `<Area Value>`
+  (px²) matches each region's vertices within 3% (pixel counting); the µm² to px² ratio
+  is constant (0.2162, so 0.465 µm/px for that scan). The file doesn't give the slide's
+  size or resolution, so the slide block comes from the caller.
+- **Layers:** `<Annotation>` (no id or name: `bioimagene_<n>`, "Layer <n>"), `LineColor`
+  a COLORREF.
+- **Regions:** `rtPolyline` a polygon; `rtNegativePen` a negative region, made a hole by
+  the Aperio rule; `rtRuler` a line from its first vertex to its last, `"type": "measure"`.
+  Other types (VENTANA Image Viewer 3.1 has rectangles, ellipses and arrows; their names
+  are unseen) are read by vertex count and reported. `<Text Value>` is the name.
+- **Kept under `bioimagene`:** the root's attributes (`file`), its `<SlideAnnotation>` and
+  `<Counters>` attributes and `<GridMap>` factors; each layer's and region's attributes,
+  and a region's child elements but its vertices (`Text`, `Voice`, `Area` with `Value`
+  and `Microns`).
+
+### Writing
+
+Not yet.
+
 ## Not yet researched
 
 In rough priority order:
 
 1. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
    writes it.
-2. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
-   the VENTANA Image Viewer 3.x built from it, which saves and exports annotations and
-   counters as XML (its 2012 reference guide). Derived from Aperio's XML (region types as
-   enum names, COLORREF colors, plus voice notes, a grid map and counters); one sample in
-   the corpus.
-3. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+2. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-4. **COCO and masks**: export for ML.
-5. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+3. **COCO and masks**: export for ML.
+4. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

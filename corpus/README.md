@@ -59,6 +59,9 @@ come out equal (see [Comparing documents](#comparing-documents)). The cases cove
 **Format reading.** Each format file reads as its `expected.json`, and every
 `expected.json` is a valid document ([schema/](../schema/README.md)).
 
+A sample of a slide that isn't public (its name's first part isn't in `slides.json`) is
+read without slide geometry, and its `expected.json` has no slide block.
+
 **Format writing.** Writing `expected.json` to the format, then reading it back, gives
 `expected.json` minus what the format can't hold. The writer's report of what it dropped
 must match `drops.json` (for a vendor's own sample, `[]`: nothing). Values a writer

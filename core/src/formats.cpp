@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <set>
@@ -258,6 +259,10 @@ Format detectFormat(std::string_view data) {
             ++end;
         const std::string_view root = data.substr(lt + 1, end - lt - 1);
         if (root == "Annotations") {
+            // BioImagene names its region types (rtPolyline) and has a slide note and grid map.
+            if (data.find("Type=\"rt", end) != std::string_view::npos || data.find("<SlideAnnotation", end) != std::string_view::npos ||
+                data.find("<GridMap", end) != std::string_view::npos)
+                return Format::Bioimagene;
             // Aperio's vertices are <Vertex>, HALO's <V>: whichever comes first.
             for (size_t p = data.find("<V", end); p != std::string_view::npos; p = data.find("<V", p + 2)) {
                 const char next = p + 2 < data.size() ? data[p + 2] : '\0';
@@ -281,6 +286,7 @@ const char* formatName(Format f) {
     case Format::Halo: return "halo";
     case Format::Asap: return "asap";
     case Format::Histomicstk: return "histomicstk";
+    case Format::Bioimagene: return "bioimagene";
     default: return "unknown";
     }
 }
@@ -297,9 +303,10 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     case Format::Halo: return readHalo(data, options);
     case Format::Asap: return readAsap(data, options);
     case Format::Histomicstk: return readHistomicstk(data, options);
+    case Format::Bioimagene: return readBioimagene(data, options);
     default:
-        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, HistomicsTK JSON, Aperio XML, HALO XML, "
-                        "ASAP XML or NDPA",
+        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, HistomicsTK JSON, Aperio XML, "
+                        "BioImagene XML, HALO XML, ASAP XML or NDPA",
                         "unknown-format");
     }
 }
@@ -1018,6 +1025,103 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
             extra.add("elements", list + "]");
         }
         if (extra.json().size() > 2) layer.extra.push_back({"histomicstk", extra.json()});
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
+
+// ---- BioImagene / VENTANA Image Viewer 3.x XML ------------------------------------------------
+
+namespace {
+
+// An element's children but `skip`, as {tag: {attribute: value}}, same-tag children's
+// attributes merged (BioImagene's two <Area>s: Value and Microns).
+std::string childAttributes(const pugi::xml_node& n, std::initializer_list<const char*> skip) {
+    std::vector<std::pair<std::string, Obj>> tags;
+    for (const pugi::xml_node c : n.children()) {
+        if (c.type() != pugi::node_element) continue;
+        bool skipped = false;
+        for (const char* s : skip) skipped = skipped || std::strcmp(c.name(), s) == 0;
+        if (skipped) continue;
+        auto it = std::find_if(tags.begin(), tags.end(), [&](const auto& t) { return t.first == c.name(); });
+        if (it == tags.end()) {
+            tags.push_back({c.name(), Obj()});
+            it = tags.end() - 1;
+        }
+        for (const pugi::xml_attribute& a : c.attributes()) it->second.str(a.name(), a.value());
+    }
+    Obj out;
+    for (auto& [tag, o] : tags) out.add(tag, o.json());
+    return out.json();
+}
+
+}  // namespace
+
+ReadResult readBioimagene(std::string_view xml, const ReadOptions& options) {
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("Annotations");
+    if (!root) throw ReadError("not BioImagene XML: no <Annotations>", "not-a-document");
+    ReadResult r;
+    Document& doc = r.document;
+    {
+        Obj kept;
+        kept.add("attributes", attributes(root));
+        const std::string children = childAttributes(root, {"Annotation", "GridMap"});
+        if (children.size() > 2) kept.add("children", children);
+        std::string mags = "[";
+        for (const pugi::xml_node m : root.child("GridMap").children("Mag"))
+            mags += std::string(mags.size() > 1 ? "," : "") + quote(m.attribute("Factor").value());
+        if (root.child("GridMap")) kept.add("GridMap", mags + "]");
+        doc.extra.push_back({"bioimagene", kept.json()});
+    }
+    applySlide(&doc, options, &r.issues);
+
+    size_t li = 0;
+    for (const pugi::xml_node a : root.children("Annotation")) {
+        const std::string lid = std::to_string(++li);
+        const std::string lpath = "/Annotations/Annotation/" + std::to_string(li - 1);
+        Layer layer = makeLayer("bioimagene_" + lid, "Layer " + lid,
+                                colorref(a.attribute("LineColor").as_string("255"), lid, lpath, &r.issues));
+        layer.extra.push_back({"bioimagene", Obj().add("attributes", attributes(a)).json()});
+
+        std::vector<Pending> pending;
+        size_t ri = 0;
+        for (const pugi::xml_node reg : a.child("Regions").children("Region")) {
+            const std::string fid = "bioimagene_" + lid + "_" + std::to_string(++ri);
+            geometry::Ring v;
+            for (const pugi::xml_node vx : reg.child("Vertices").children("Vertex")) {
+                bool okx = false, oky = false;
+                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                if (okx && oky) v.push_back({px, py});
+            }
+            if (v.empty()) {
+                warn(&r.issues, "feature-skipped", "region " + fid + " has no vertices; skipped", lpath);
+                continue;
+            }
+            Pending pf;
+            pf.f.id = fid;
+            pf.name = reg.child("Text").attribute("Value").value();
+            pf.vendor.add("attributes", attributes(reg));
+            pf.vendor.add("children", childAttributes(reg, {"Vertices"}));
+            const std::string kind = reg.attribute("Type").value();
+            pf.negative = kind == "rtNegativePen";
+            Feature& f = pf.f;
+            if (kind == "rtRuler" && v.size() >= 2) {
+                pf.props.str("type", "measure");
+                f.geometry = makeGeometry(GeometryType::LineString, {{v.front(), v.back()}});
+            } else if ((kind == "rtPolyline" || kind == "rtNegativePen") && v.size() >= 3) {
+                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
+            } else {
+                warn(&r.issues, "unknown-type",
+                     "region " + fid + " (Type " + kind + ", " + std::to_string(v.size()) + " vertices) read by its vertices", lpath);
+                f.geometry = v.size() == 1   ? makeGeometry(GeometryType::Point, {{v[0]}})
+                             : v.size() == 2 ? makeGeometry(GeometryType::LineString, {v})
+                                             : makeGeometry(GeometryType::Polygon, {closedRing(v)});
+            }
+            pending.push_back(std::move(pf));
+        }
+        assemble(pending, "bioimagene", &layer);
         doc.layers.push_back(std::move(layer));
     }
     uniqueIds(&r);

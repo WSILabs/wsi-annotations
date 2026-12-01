@@ -489,3 +489,28 @@ TEST_CASE("HistomicsTK: a rotated rectangle turns as large_image turns it (y dow
     CHECK(ring[0].y == doctest::Approx(-1));
     CHECK(r.document.layers[0].features[0].properties.find("shape") == std::string::npos);  // not axis-aligned
 }
+
+TEST_CASE("BioImagene: detected apart from Aperio; a negative pen inside a region is its hole; rulers measure") {
+    const std::string xml = R"(<?xml version="1.0"?>
+<Annotations file="slide.jp2">
+  <SlideAnnotation Text="" Voice=""></SlideAnnotation>
+  <Annotation LineColor="255"><Regions>
+    <Region Type="rtPolyline" regSelected="FALSE"><Text Value="outer"/><Voice Path=""/><Area Value="900"/><Area Microns="1"/>
+      <Vertices><Vertex X="0" Y="0"/><Vertex X="30" Y="0"/><Vertex X="30" Y="30"/><Vertex X="0" Y="30"/></Vertices></Region>
+    <Region Type="rtNegativePen" regSelected="FALSE"><Text Value="hole"/><Voice Path=""/>
+      <Vertices><Vertex X="10" Y="10"/><Vertex X="20" Y="10"/><Vertex X="20" Y="20"/></Vertices></Region>
+    <Region Type="rtRuler" regSelected="FALSE"><Text Value=""/><Voice Path=""/>
+      <Vertices><Vertex X="0" Y="40"/><Vertex X="50" Y="40"/></Vertices></Region>
+  </Regions></Annotation>
+</Annotations>)";
+    CHECK(detectFormat(xml) == Format::Bioimagene);
+    const ReadResult r = readAnnotations(xml);
+    REQUIRE(r.document.layers.size() == 1);
+    const auto& fs = r.document.layers[0].features;
+    REQUIRE(fs.size() == 2);
+    CHECK(fs[0].geometry.parts[0].size() == 2);  // the hole
+    CHECK(fs[0].properties.find(R"("name":"outer")") != std::string::npos);
+    CHECK(fs[0].properties.find(R"("Area":{"Value":"900","Microns":"1"})") != std::string::npos);
+    CHECK(fs[1].geometry.type == GeometryType::LineString);
+    CHECK(fs[1].properties.find(R"("type":"measure")") != std::string::npos);
+}

@@ -47,11 +47,12 @@ def _format_samples():
     out = []
     for ext in (".xml", ".ndpa", ".annotations", ".json"):
         for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
-            for stem in SLIDES:
-                case = p.name[len(stem) + 1:-len(ext)] if p.name.startswith(stem + ".") else ""
-                if case and "." not in case and case not in ("svs", "ndpi", "bif"):
-                    if (p.parent / f"{stem}.{case}.expected.json").exists():
-                        out.append((p, stem, case))
+            # The slide it's on; a slide that isn't public (not in slides.json) has no geometry.
+            stem = next((s for s in SLIDES if p.name.startswith(s + ".")), p.name.split(".")[0])
+            case = p.name[len(stem) + 1:-len(ext)]
+            if case and "." not in case and case not in ("svs", "ndpi", "bif"):
+                if (p.parent / f"{stem}.{case}.expected.json").exists():
+                    out.append((p, stem, case))
     return out
 
 
@@ -74,7 +75,7 @@ def _same(a, b, tol, path=""):
 @pytest.mark.parametrize("sample", _format_samples(), ids=lambda s: s[0].relative_to(ROOT).as_posix())
 def test_format_sample_reads_as_expected(sample):
     path, stem, case = sample
-    doc = wa.Document.read(path, slide=SLIDES[stem])
+    doc = wa.Document.read(path, slide=SLIDES.get(stem))
     assert doc.format == path.parent.name
     ours = json.loads(doc.to_json())
     expected = json.loads((path.parent / f"{stem}.{case}.expected.json").read_text(encoding="utf-8"))
@@ -89,12 +90,12 @@ def test_format_sample_writes_back(sample, tmp_path):
     path, stem, case = sample
     if path.parent.name not in ("aperio", "ndpa", "asap"):
         pytest.skip("no writer for this format yet")
-    doc = wa.Document.read(path, slide=SLIDES[stem])
+    doc = wa.Document.read(path, slide=SLIDES.get(stem))
     out = tmp_path / path.name
     drops = doc.write(out, format=path.parent.name)
     assert drops == json.loads((path.parent / f"{stem}.{case}.drops.json").read_text(encoding="utf-8"))
     first = json.loads(doc.to_json())
-    again = json.loads(wa.Document.read(out, slide=SLIDES[stem]).to_json())
+    again = json.loads(wa.Document.read(out, slide=SLIDES.get(stem)).to_json())
 
     def measured(a, b, p=""):
         if isinstance(a, dict):

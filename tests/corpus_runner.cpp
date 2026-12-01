@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -528,8 +529,13 @@ std::map<std::string, Slide> slideGeometry(const fs::path& root) {
 // Viewers' working sidecars (<slide>.xml, <slide>.ndpi.ndpa) aren't samples.
 void formatSample(const fs::path& file, const fs::path& root, const std::map<std::string, Slide>& slides) {
     const std::string fname = file.filename().string(), ext = file.extension().string();
-    for (const auto& [stem, slide] : slides) {
-        if (fname.rfind(stem + ".", 0) != 0) continue;
+    std::vector<std::pair<std::string, std::optional<Slide>>> candidates;
+    for (const auto& [stem, slide] : slides)
+        if (fname.rfind(stem + ".", 0) == 0) candidates.push_back({stem, slide});
+    // A sample of a slide that isn't public (not in slides.json) is read without its geometry.
+    if (candidates.empty() && fname.find('.') != std::string::npos)
+        candidates.push_back({fname.substr(0, fname.find('.')), std::nullopt});
+    for (const auto& [stem, slide] : candidates) {
         if (fname.size() <= stem.size() + 1 + ext.size()) return;  // <slide><ext>: a working sidecar
         const std::string kase = fname.substr(stem.size() + 1, fname.size() - stem.size() - 1 - ext.size());
         if (kase.empty() || kase.find('.') != std::string::npos || kase == "svs" || kase == "ndpi" || kase == "bif") return;

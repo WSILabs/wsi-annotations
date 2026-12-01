@@ -280,7 +280,8 @@ apps.
 3. HistomicsTK / Digital Slide Archive JSON. **Reading done** (2026-11-30), from
    large_image's schema and HistomicsTK's code, with a hand-written sample.
 4. DICOM Microscopy Bulk Simple Annotations.
-5. Old BioImagene XML (close to Aperio's). Current Roche/VENTANA software only if it
+5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
+   sample. Current Roche/VENTANA software only if it
    turns out to export portable files.
 6. COCO and mask export for ML.
 
