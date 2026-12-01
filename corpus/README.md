@@ -61,7 +61,9 @@ come out equal (see [Comparing documents](#comparing-documents)). The cases cove
 
 **Format writing.** Writing `expected.json` to the format, then reading it back, gives
 `expected.json` minus what the format can't hold. The writer's report of what it dropped
-must match `drops.json`. Real-world files aren't required to come back byte for byte.
+must match `drops.json` (for a vendor's own sample, `[]`: nothing). Values a writer
+recomputes, such as Aperio's stored `Length` and `Area`, are compared within 1%. Real-world
+files aren't required to come back byte for byte.
 
 **Bad input.** Files under `formats/<format>/bad/` must load what's valid and report the
 rest, without crashing: features with no or broken geometry, unsupported types such as

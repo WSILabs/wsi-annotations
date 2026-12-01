@@ -1,0 +1,556 @@
+// Aperio and NDPA writers (formats.md, "Writing"). What the readers kept under "aperio" /
+// "ndpa" is restored, so a vendor file read and written back is the same file in substance;
+// what a format can't hold is reported as a Drop.
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <map>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "pugixml.hpp"
+#include "wsiannotations/formats.hpp"
+#include "yyjson.h"
+
+namespace wsiannotations {
+
+namespace {
+
+// ---- JSON access to properties and format extras ---------------------------------------
+
+struct Json {
+    std::shared_ptr<yyjson_doc> doc;
+    yyjson_val* root = nullptr;
+    explicit Json(const std::string& text) {
+        doc.reset(yyjson_read(text.data(), text.size(), 0), yyjson_doc_free);
+        root = doc ? yyjson_doc_get_root(doc.get()) : nullptr;
+    }
+    yyjson_val* get(const char* key) const { return yyjson_is_obj(root) ? yyjson_obj_get(root, key) : nullptr; }
+};
+
+std::string str(yyjson_val* v) { return yyjson_is_str(v) ? std::string(yyjson_get_str(v), yyjson_get_len(v)) : ""; }
+
+const Extra* extraOf(const std::vector<Extra>& ex, const char* key) {
+    for (const Extra& e : ex)
+        if (e.key == key) return &e;
+    return nullptr;
+}
+
+// Shortest round-trip text for a coordinate.
+std::string num(double v) {
+    char buf[32];
+    const auto r = std::to_chars(buf, buf + sizeof buf, v);
+    return std::string(buf, r.ptr);
+}
+
+std::string fixed(double v, int digits) {
+    std::ostringstream o;
+    o.setf(std::ios::fixed);
+    o.precision(digits);
+    o << v;
+    return o.str();
+}
+
+// Copies a {"name": "value"} object onto an element's attributes, in order.
+void restoreAttributes(pugi::xml_node n, yyjson_val* attrs) {
+    if (!yyjson_is_obj(attrs)) return;
+    size_t i, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(attrs, i, max, k, v) n.append_attribute(yyjson_get_str(k)) = str(v).c_str();
+}
+
+void setAttribute(pugi::xml_node n, const char* name, const std::string& value) {
+    pugi::xml_attribute a = n.attribute(name);
+    if (!a) a = n.append_attribute(name);
+    a = value.c_str();
+}
+
+// Leaf children a reader kept (tag: text, or tag: [texts]), except the keys named.
+void restoreScalars(pugi::xml_node n, yyjson_val* obj, std::initializer_list<const char*> skip) {
+    if (!yyjson_is_obj(obj)) return;
+    size_t i, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(obj, i, max, k, v) {
+        const std::string key = yyjson_get_str(k);
+        bool skipped = false;
+        for (const char* s : skip) skipped = skipped || key == s;
+        if (skipped) continue;
+        if (yyjson_is_str(v)) {
+            n.append_child(key.c_str()).text() = str(v).c_str();
+        } else if (yyjson_is_arr(v)) {
+            size_t j, m;
+            yyjson_val* e;
+            yyjson_arr_foreach(v, j, m, e) n.append_child(key.c_str()).text() = str(e).c_str();
+        }
+    }
+}
+
+std::string save(const pugi::xml_document& x, bool declaration) {
+    std::ostringstream o;
+    x.save(o, "\t", declaration ? pugi::format_default : pugi::format_default | pugi::format_no_declaration,
+           pugi::encoding_utf8);
+    return o.str();
+}
+
+std::string hexColor(Rgb c) {
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "#%02x%02x%02x", c.r, c.g, c.b);
+    return buf;
+}
+
+bool rgbOf(yyjson_val* v, Rgb* out) {
+    if (!yyjson_is_arr(v) || yyjson_arr_size(v) < 3) return false;
+    *out = {uint8_t(yyjson_get_num(yyjson_arr_get(v, 0))), uint8_t(yyjson_get_num(yyjson_arr_get(v, 1))),
+            uint8_t(yyjson_get_num(yyjson_arr_get(v, 2)))};
+    return true;
+}
+
+// openscope-qt's ellipse ring is scaled so its area is the ellipse's: its box is this much
+// larger than the ellipse's.
+double ellipseScale() {
+    const double pi = 3.14159265358979323846, n = 128;
+    return std::sqrt(2 * pi / (n * std::sin(2 * pi / n)));
+}
+
+geometry::Ring openRing(geometry::Ring r) {
+    if (r.size() > 1 && r.front() == r.back()) r.pop_back();
+    return r;
+}
+
+double openLength(const geometry::Ring& r) {
+    double l = 0;
+    for (size_t i = 1; i < r.size(); ++i) l += std::hypot(r[i].x - r[i - 1].x, r[i].y - r[i - 1].y);
+    return l;
+}
+
+// Properties every writer understands; the rest are reported when a format can't hold them.
+bool known(const std::string& key, std::initializer_list<const char*> more) {
+    for (const char* k : {"name", "description", "classification", "color", "type", "shape", "radius"})
+        if (key == k) return true;
+    for (const char* k : more)
+        if (key == k) return true;
+    return false;
+}
+
+std::vector<std::string> otherProperties(const Json& props, std::initializer_list<const char*> more) {
+    std::vector<std::string> out;
+    if (!yyjson_is_obj(props.root)) return out;
+    size_t i, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(props.root, i, max, k, v) {
+        const std::string key = yyjson_get_str(k);
+        if (!known(key, more)) out.push_back(key);
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string>& v) {
+    std::string s;
+    for (const auto& e : v) s += (s.empty() ? "" : ", ") + e;
+    return s;
+}
+
+}  // namespace
+
+// ---- Aperio ---------------------------------------------------------------------------------
+
+FormatWriteResult writeAperio(const Document& doc) {
+    FormatWriteResult out;
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    pugi::xml_document x;
+    pugi::xml_node root = x.append_child("Annotations");
+    const Extra* docAperio = extraOf(doc.extra, "aperio");
+    if (docAperio) restoreAttributes(root, Json(docAperio->json).get("attributes"));
+    const double mpp = doc.slide && doc.slide->mppX ? *doc.slide->mppX : 0;
+    if (mpp > 0) setAttribute(root, "MicronsPerPixel", fixed(mpp, 6));
+
+    if (!doc.classes.empty()) drop("document", "classes", "Aperio has no class list; each feature's class is a region attribute");
+    for (const Extra& e : doc.extra)
+        if (e.key != "aperio") drop("document", "properties", "document key " + e.key);
+
+    std::set<std::string> layerIds;
+    int nextLayer = 1;
+    for (const Layer& l : doc.layers) {
+        // Ids: ours were "aperio_<Id>"; otherwise the next free number.
+        std::string id = l.id.rfind("aperio_", 0) == 0 ? l.id.substr(7) : "";
+        if (id.empty() || layerIds.count(id) || id.find_first_not_of("0123456789") != std::string::npos) {
+            while (layerIds.count(std::to_string(nextLayer))) ++nextLayer;
+            id = std::to_string(nextLayer);
+        }
+        layerIds.insert(id);
+        const Extra* la = extraOf(l.extra, "aperio");
+        const Json aperio(la ? la->json : "{}");
+
+        pugi::xml_node a = root.append_child("Annotation");
+        if (la) {
+            restoreAttributes(a, aperio.get("attributes"));
+        } else {
+            bool allPoints = !l.features.empty();
+            for (const Feature& f : l.features)
+                allPoints = allPoints && (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint);
+            for (const auto& [k, v] : std::vector<std::pair<const char*, std::string>>{
+                     {"Id", id}, {"Name", ""}, {"ReadOnly", "0"}, {"NameReadOnly", "0"}, {"LineColorReadOnly", "0"},
+                     {"Incremental", "0"}, {"Type", allPoints ? "9" : "4"}, {"LineColor", ""}, {"Visible", "1"},
+                     {"Selected", "0"}, {"MarkupImagePath", ""}, {"MacroName", ""}})
+                a.append_attribute(k) = v.c_str();
+        }
+        setAttribute(a, "Id", id);
+        // The reader names an unnamed layer "Layer <Id>"; keep it unnamed.
+        setAttribute(a, "Name", l.name == "Layer " + id ? std::string(a.attribute("Name").value()) : l.name);
+        setAttribute(a, "LineColor", std::to_string(l.color.r | (l.color.g << 8) | (l.color.b << 16)));
+        setAttribute(a, "Visible", l.visible ? "1" : "0");
+        setAttribute(a, "ReadOnly", l.locked ? "1" : "0");
+        if (l.fillOpacity != 0 || l.strokeWidth != 2 || l.opacity != 1 || l.type != "canvas")
+            drop(l.id, "layer style", "fillOpacity, strokeWidth, opacity and type aren't in Aperio");
+        for (const Extra& e : l.extra)
+            if (e.key != "aperio") drop(l.id, "properties", "layer key " + e.key);
+
+        pugi::xml_node attrs = a.append_child("Attributes");
+        if (yyjson_val* list = aperio.get("Attributes"); yyjson_is_arr(list)) {
+            size_t i, m;
+            yyjson_val* e;
+            yyjson_arr_foreach(list, i, m, e) restoreAttributes(attrs.append_child("Attribute"), e);
+        }
+        restoreScalars(a, aperio.root, {"attributes", "Attributes", "RegionAttributeHeaders"});
+
+        pugi::xml_node regions = a.append_child("Regions");
+        // Columns: the layer's own, plus Class and Color when a feature needs them.
+        std::map<std::string, std::string> columnId;  // name -> id
+        int maxColumn = 0;
+        pugi::xml_node headers;
+        if (yyjson_val* list = aperio.get("RegionAttributeHeaders"); yyjson_is_arr(list)) {
+            headers = regions.append_child("RegionAttributeHeaders");
+            size_t i, m;
+            yyjson_val* e;
+            yyjson_arr_foreach(list, i, m, e) {
+                restoreAttributes(headers.append_child("AttributeHeader"), e);
+                const std::string hid = str(yyjson_obj_get(e, "Id"));
+                columnId[str(yyjson_obj_get(e, "Name"))] = hid;
+                int n = 0;
+                std::from_chars(hid.data(), hid.data() + hid.size(), n);
+                if (n < 9000) maxColumn = std::max(maxColumn, n);
+            }
+        }
+        auto column = [&](const std::string& name) {
+            if (auto it = columnId.find(name); it != columnId.end()) return it->second;
+            if (!headers) headers = regions.prepend_child("RegionAttributeHeaders");
+            const std::string hid = std::to_string(++maxColumn);
+            pugi::xml_node h = headers.append_child("AttributeHeader");
+            h.append_attribute("Id") = hid.c_str();
+            h.append_attribute("Name") = name.c_str();
+            h.append_attribute("ColumnWidth") = "-1";
+            columnId[name] = hid;
+            return hid;
+        };
+
+        std::set<std::string> regionIds;
+        int nextRegion = 1, display = 0;
+        auto regionId = [&](const std::string& want) {
+            if (!want.empty() && !regionIds.count(want) && want.find_first_not_of("0123456789") == std::string::npos) {
+                regionIds.insert(want);
+                return want;
+            }
+            while (regionIds.count(std::to_string(nextRegion))) ++nextRegion;
+            regionIds.insert(std::to_string(nextRegion));
+            return std::to_string(nextRegion);
+        };
+
+        // One <Region>: attributes restored from what the reader kept, then ours over them.
+        auto region = [&](yyjson_val* kept, const std::string& want, const std::string& type, const std::string& text,
+                          bool negative, const geometry::Ring& vertices, double length, double area,
+                          const std::vector<std::pair<std::string, std::string>>& extraAttributes) {
+            pugi::xml_node r = regions.append_child("Region");
+            yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
+            ++display;
+            if (keptAttrs) {
+                restoreAttributes(r, keptAttrs);
+            } else {
+                for (const auto& [k, v] : std::vector<std::pair<const char*, std::string>>{
+                         {"Id", ""}, {"Type", ""}, {"Zoom", "1"}, {"Selected", "0"}, {"ImageLocation", ""},
+                         {"ImageFocus", "-1"}, {"Length", ""}, {"Area", ""}, {"LengthMicrons", ""}, {"AreaMicrons", ""},
+                         {"Text", ""}, {"NegativeROA", "0"}, {"InputRegionId", "0"}, {"Analyze", "1"},
+                         {"DisplayId", std::to_string(display)}})
+                    r.append_attribute(k) = v.c_str();
+            }
+            setAttribute(r, "Id", regionId(keptAttrs ? str(yyjson_obj_get(keptAttrs, "Id")) : want));
+            setAttribute(r, "Type", type);
+            setAttribute(r, "Text", text);
+            setAttribute(r, "NegativeROA", negative ? "1" : "0");
+            setAttribute(r, "Length", fixed(length, 1));
+            setAttribute(r, "Area", fixed(area, 1));
+            setAttribute(r, "LengthMicrons", fixed(length * mpp, 1));
+            setAttribute(r, "AreaMicrons", fixed(area * mpp * mpp, 1));
+            pugi::xml_node ra = r.append_child("Attributes");
+            const std::set<std::string> ours{columnId.count("Class") ? columnId["Class"] : "",
+                                             columnId.count("Color") ? columnId["Color"] : ""};
+            if (yyjson_val* list = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "Attributes") : nullptr; yyjson_is_arr(list)) {
+                size_t i, m;
+                yyjson_val* e;
+                yyjson_arr_foreach(list, i, m, e) {
+                    const std::string name = str(yyjson_obj_get(e, "Name"));
+                    bool replaced = false;
+                    for (const auto& [col, value] : extraAttributes) replaced = replaced || column(col) == name;
+                    if (!replaced) restoreAttributes(ra.append_child("Attribute"), e);
+                }
+            }
+            for (const auto& [col, value] : extraAttributes) {
+                pugi::xml_node at = ra.append_child("Attribute");
+                at.append_attribute("Name") = column(col).c_str();
+                at.append_attribute("Id") = "0";
+                at.append_attribute("Value") = value.c_str();
+            }
+            pugi::xml_node vs = r.append_child("Vertices");
+            for (const geometry::Point& p : vertices) {
+                pugi::xml_node v = vs.append_child("Vertex");
+                v.append_attribute("X") = num(p.x).c_str();
+                v.append_attribute("Y") = num(p.y).c_str();
+                v.append_attribute("Z") = "0";
+            }
+        };
+
+        for (const Feature& f : l.features) {
+            const Json props(f.properties);
+            yyjson_val* kept = props.get("aperio");
+            const std::string name = str(props.get("name"));
+            const std::string type = str(props.get("type"));
+            const std::string hint = str(props.get("shape"));
+            const bool circle = yyjson_is_num(props.get("radius"));
+            std::vector<std::pair<std::string, std::string>> extra;
+            if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
+                extra.push_back({"Class", str(yyjson_obj_get(c, "name"))});
+            if (Rgb c; rgbOf(props.get("color"), &c)) extra.push_back({"Color", hexColor(c)});
+            if (const auto others = otherProperties(props, {"aperio"}); !others.empty())
+                drop(f.id, "properties", "not in Aperio: " + joined(others));
+            for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
+            if (f.geometry.parts.size() > 1)
+                drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate regions");
+            if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
+            if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
+
+            const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
+            yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
+            const std::string keptType = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "Type") : nullptr);
+            // A negative region the reader couldn't place in a host stays one.
+            const bool negative = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "NegativeROA") : nullptr) == "1";
+            switch (f.geometry.type) {
+            case GeometryType::Point:
+            case GeometryType::MultiPoint:
+                for (const auto& part : f.geometry.parts) region(kept, want, "5", name, false, {part[0][0]}, 0, 0, extra);
+                break;
+            case GeometryType::LineString:
+            case GeometryType::MultiLineString:
+                for (const auto& part : f.geometry.parts) {
+                    const geometry::Ring& line = part[0];
+                    if (line.size() == 2 && type == "arrow") {
+                        region(kept, want, "3", name, false, {line[1], line[0]}, openLength(line), 0, extra);
+                    } else if (line.size() == 2 && type == "measure") {
+                        region(kept, want, "4", name, false, line, openLength(line), 0, extra);
+                    } else {
+                        if (line.size() > 2)
+                            drop(f.id, "open line", "Aperio freehand regions are closed: a line of " +
+                                                        std::to_string(line.size()) + " points reads back as a polygon");
+                        region(kept, want, "0", name, false, line, openLength(line), 0, extra);
+                    }
+                }
+                break;
+            default: {
+                yyjson_val* holes = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "holes") : nullptr;
+                size_t holeIndex = 0;
+                for (const auto& part : f.geometry.parts) {
+                    const geometry::Ring outer = openRing(part[0]);
+                    const double area = std::abs(geometry::ringArea(outer));
+                    if ((hint == "ellipse" || circle) && outer.size() >= 3) {
+                        // Type 2, two corners of the ellipse's box.
+                        geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{outer}}});
+                        const double k = ellipseScale(), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+                        const double rx = (b.x1 - b.x0) / 2 / k, ry = (b.y1 - b.y0) / 2 / k;
+                        const double pi = 3.14159265358979323846;
+                        const double perimeter = pi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry)));
+                        region(kept, want, "2", name, negative, {{cx - rx, cy - ry}, {cx + rx, cy + ry}}, perimeter, pi * rx * ry, extra);
+                    } else {
+                        const bool rect = outer.size() == 4 && [&] {
+                            for (size_t i = 0; i < 4; ++i) {
+                                const auto& p = outer[i];
+                                const auto& q = outer[(i + 1) % 4];
+                                if (p.x != q.x && p.y != q.y) return false;
+                            }
+                            return true;
+                        }();
+                        // The type it was read with, when that still fits; else rectangle or freehand.
+                        const std::string t = keptType == "0" || (keptType == "1" && rect) ? keptType : rect ? "1" : "0";
+                        geometry::Ring closedOuter = outer;
+                        closedOuter.push_back(outer.front());
+                        region(kept, want, t, name, negative, outer, t == "1" ? openLength(closedOuter) : openLength(outer),
+                               area, extra);
+                    }
+                    // Holes as negative regions, with what the reader kept of each.
+                    for (size_t h = 1; h < part.size(); ++h, ++holeIndex) {
+                        yyjson_val* hk = yyjson_is_arr(holes) ? yyjson_arr_get(holes, holeIndex) : nullptr;
+                        const geometry::Ring ring = openRing(part[h]);
+                        const std::string holeName = yyjson_is_obj(hk) ? str(yyjson_obj_get(hk, "name")) : "";
+                        if (yyjson_is_obj(hk) && str(yyjson_obj_get(hk, "shape")) == "ellipse") {
+                            geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{ring}}});
+                            const double k = ellipseScale(), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+                            const double rx = (b.x1 - b.x0) / 2 / k, ry = (b.y1 - b.y0) / 2 / k, pi = 3.14159265358979323846;
+                            region(hk, "", "2", holeName, true, {{cx - rx, cy - ry}, {cx + rx, cy + ry}},
+                                   pi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry))), pi * rx * ry, {});
+                        } else {
+                            region(hk, "", "0", holeName, true, ring, openLength(ring), std::abs(geometry::ringArea(ring)), {});
+                        }
+                    }
+                }
+            }
+            }
+        }
+        a.append_child("Plots");
+    }
+    out.text = save(x, false);
+    return out;
+}
+
+// ---- NDPA ----------------------------------------------------------------------------------
+
+FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slideOverride) {
+    FormatWriteResult out;
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    const Slide s = slideOverride ? *slideOverride : doc.slide.value_or(Slide{});
+    std::string missing;
+    for (const auto& [v, name] : {std::pair{s.width, "width"}, {s.height, "height"}, {s.mppX, "mppX"}, {s.mppY, "mppY"},
+                                  {s.offsetXnm, "offsetXnm"}, {s.offsetYnm, "offsetYnm"}})
+        if (!v) missing += (missing.empty() ? "" : ", ") + std::string(name);
+    if (!missing.empty())
+        throw ReadError("NDPA is in nm from the slide's centre, so writing it needs the slide's geometry; missing " + missing,
+                        "needs-slide");
+    const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm, oy = *s.offsetYnm;
+    auto nm = [&](const geometry::Point& p) {
+        return std::pair<std::string, std::string>{std::to_string(std::llround((p.x - w / 2) * nx + ox)),
+                                                    std::to_string(std::llround((p.y - h / 2) * ny + oy))};
+    };
+
+    if (!doc.classes.empty()) drop("document", "classes", "NDPA has no classes");
+    if (doc.layers.size() > 1) drop("document", "layers", "NDPA has no layers: " + std::to_string(doc.layers.size()) + " merged");
+    for (const Extra& e : doc.extra) drop("document", "properties", "document key " + e.key);
+
+    pugi::xml_document x;
+    pugi::xml_node root = x.append_child("annotations");
+    std::set<std::string> ids;
+    int nextId = 1;
+    for (const Layer& l : doc.layers) {
+        for (const Extra& e : l.extra) drop(l.id, "properties", "layer key " + e.key);
+        for (const Feature& f : l.features) {
+            const Json props(f.properties);
+            yyjson_val* kept = props.get("ndpa");
+            yyjson_val* keptAnn = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "annotation") : nullptr;
+            const std::string type = str(props.get("type"));
+            const std::string hint = str(props.get("shape"));
+            const bool circle = yyjson_is_num(props.get("radius"));
+            Rgb color = l.color;
+            rgbOf(props.get("color"), &color);
+            if (const auto others = otherProperties(props, {"ndpa"}); !others.empty())
+                drop(f.id, "properties", "not in NDPA: " + joined(others));
+            if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c)) drop(f.id, "classification", "NDPA has no classes");
+            if (f.geometry.parts.size() > 1)
+                drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate annotations");
+
+            for (size_t pi = 0; pi < f.geometry.parts.size(); ++pi) {
+                const auto& part = f.geometry.parts[pi];
+                pugi::xml_node vs = root.append_child("ndpviewstate");
+                std::string id = f.id.rfind("ndpa_", 0) == 0 && pi == 0 ? f.id.substr(5) : "";
+                if (id.empty() || ids.count(id)) {
+                    while (ids.count(std::to_string(nextId))) ++nextId;
+                    id = std::to_string(nextId);
+                }
+                ids.insert(id);
+                restoreAttributes(vs, yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr);
+                setAttribute(vs, "id", id);
+                // title and details first, then the rest of the view state as it was.
+                // The text as it was, when the reader's trimmed value is still the same.
+                auto keptText = [&](const char* tag, const std::string& now) {
+                    const std::string was = str(yyjson_is_obj(kept) ? yyjson_obj_get(kept, tag) : nullptr);
+                    const char* space = " \t\r\n";
+                    const size_t a = was.find_first_not_of(space), b = was.find_last_not_of(space);
+                    const std::string trimmed = a == std::string::npos ? "" : was.substr(a, b - a + 1);
+                    return trimmed == now ? was : now;
+                };
+                vs.append_child("title").text() = keptText("title", str(props.get("name"))).c_str();
+                vs.append_child("details").text() = keptText("details", str(props.get("description"))).c_str();
+                if (yyjson_is_obj(kept)) {
+                    restoreScalars(vs, kept, {"attributes", "annotation", "title", "details"});
+                } else {
+                    vs.append_child("coordformat").text() = "nanometers";
+                }
+                pugi::xml_node ann = vs.append_child("annotation");
+                restoreAttributes(ann, yyjson_is_obj(keptAnn) ? yyjson_obj_get(keptAnn, "attributes") : nullptr);
+                setAttribute(ann, "color", hexColor(color));
+
+                if (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint) {
+                    setAttribute(ann, "type", "pin");
+                    if (!ann.attribute("displayname")) setAttribute(ann, "displayname", "AnnotatePin");
+                    restoreScalars(ann, keptAnn, {"attributes", "closed"});
+                    const auto [px, py] = nm(part[0][0]);
+                    ann.append_child("x").text() = px.c_str();
+                    ann.append_child("y").text() = py.c_str();
+                    continue;
+                }
+                const bool lines = f.geometry.type == GeometryType::LineString || f.geometry.type == GeometryType::MultiLineString;
+                const geometry::Ring& path = part[0];
+                if (lines && path.size() == 2 && (type == "arrow" || type == "measure")) {
+                    setAttribute(ann, "type", type == "arrow" ? "pointer" : "linearmeasure");
+                    if (!ann.attribute("displayname")) setAttribute(ann, "displayname", type == "arrow" ? "AnnotatePointer" : "AnnotateRuler");
+                    restoreScalars(ann, keptAnn, {"attributes", "closed"});
+                    const auto [x1, y1] = nm(path[0]);
+                    const auto [x2, y2] = nm(path[1]);
+                    for (const auto& [tag, v] : {std::pair{"x1", x1}, {"y1", y1}, {"x2", x2}, {"y2", y2}})
+                        ann.append_child(tag).text() = v.c_str();
+                    continue;
+                }
+                // A circle in nm: the radius hint, or an ellipse hint whose ring is round in nm (on a
+                // slide with non-square pixels a circle is a slight ellipse in pixels, and the reader
+                // marks it so). Centre and radius from the ring's box (the ring is area-scaled).
+                if (!lines && (circle || hint == "ellipse") && !path.empty()) {
+                    geometry::Bounds b = geometry::bounds(geometry::Shape{{}, {}, {{path}}});
+                    const double k = ellipseScale();
+                    const double rxn = (b.x1 - b.x0) / 2 / k * nx, ryn = (b.y1 - b.y0) / 2 / k * ny;
+                    if (std::abs(rxn - ryn) <= 1e-4 * std::max(rxn, ryn)) {
+                        setAttribute(ann, "type", "circle");
+                        if (!ann.attribute("displayname")) setAttribute(ann, "displayname", "AnnotateCircle");
+                        restoreScalars(ann, keptAnn, {"attributes", "closed"});
+                        const auto [cx, cy] = nm({(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2});
+                        ann.append_child("x").text() = cx.c_str();
+                        ann.append_child("y").text() = cy.c_str();
+                        ann.append_child("radius").text() = std::to_string(std::llround((rxn + ryn) / 2)).c_str();
+                        if (part.size() > 1) drop(f.id, "holes", "NDPA has no holes");
+                        continue;
+                    }
+                }
+                // Everything else: freehand, closed for areas.
+                setAttribute(ann, "type", "freehand");
+                if (!ann.attribute("displayname")) setAttribute(ann, "displayname", lines ? "AnnotateFreehandLine" : "AnnotateFreehand");
+                if (!lines && hint == "ellipse") drop(f.id, "shape hint", "NDPA has no ellipse: written as a freehand polygon");
+                if (lines && (type == "arrow" || type == "measure"))
+                    drop(f.id, "line type", "a " + type + " of " + std::to_string(path.size()) + " points is a freehand line in NDPA");
+                if (!lines && part.size() > 1) drop(f.id, "holes", "NDPA has no holes: the outer ring only");
+                restoreScalars(ann, keptAnn, {"attributes", "closed"});
+                ann.append_child("closed").text() = lines ? "0" : "1";
+                pugi::xml_node pl = ann.append_child("pointlist");
+                for (const geometry::Point& p : lines ? path : openRing(path)) {
+                    const auto [px, py] = nm(p);
+                    pugi::xml_node pt = pl.append_child("point");
+                    pt.append_child("x").text() = px.c_str();
+                    pt.append_child("y").text() = py.c_str();
+                }
+            }
+        }
+    }
+    out.text = save(x, true);
+    return out;
+}
+
+}  // namespace wsiannotations

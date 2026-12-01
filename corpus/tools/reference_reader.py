@@ -96,6 +96,18 @@ def document(slide, layers, extra=None):
     return doc
 
 
+def inside(point, ring):
+    """Even-odd point in ring (the ring's own vertices count as inside)."""
+    x, y = point
+    if point in ring:
+        return True
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            hit = not hit
+    return hit
+
+
 def scalar_children(element, skip=()):
     """An element's leaf children as {tag: text}; a repeated tag becomes a list."""
     out = {}
@@ -137,6 +149,9 @@ def read_aperio(path, slide):
             aperio["RegionAttributeHeaders"] = [dict(h.attrib) for h in headers]
         aperio.update(scalar_children(a, skip=("Attributes", "Regions", "Plots")))
 
+        # Columns this library writes (formats.md, Aperio "Writing"): a feature's class and color.
+        columns = {h.get("Id"): h.get("Name") for h in (headers if headers is not None else [])}
+
         features = []
         for r in (regions.findall("Region") if regions is not None else []):
             rid = r.get("Id")
@@ -171,8 +186,42 @@ def read_aperio(path, slide):
                 if kind not in ("0", "1"):
                     warnings.append(f"region {fid} has unknown Type {kind}; read as a polygon")
                 geom = ("Polygon", [closed(vertices)])
+            for at in (region_attributes if region_attributes is not None else []):
+                column = columns.get(at.get("Name"))
+                if column == "Class" and at.get("Value"):
+                    props["classification"] = {"name": at.get("Value")}
+                elif column == "Color" and len(at.get("Value") or "") == 7:
+                    props["color"] = hex_to_rgb(at.get("Value"))
             props["aperio"] = region_props
             features.append(feature(fid, geom[0], geom[1], props))
+
+        # A negative region wholly inside a positive polygon of its layer (every vertex) is a
+        # hole of the smallest such polygon; its own details go with it, under "holes".
+        def is_negative(f):
+            return f["properties"]["aperio"]["attributes"].get("NegativeROA") == "1"
+
+        def ring_area(ring):
+            return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
+
+        kept = []
+        for f in features:
+            g = f["geometry"]
+            if is_negative(f) and g["type"] == "Polygon":
+                ring = g["coordinates"][0]
+                hosts = [h for h in features if h is not f and not is_negative(h) and h["geometry"]["type"] == "Polygon"
+                         and all(inside(v, h["geometry"]["coordinates"][0]) for v in ring)]
+                if hosts:
+                    host = min(hosts, key=lambda h: ring_area(h["geometry"]["coordinates"][0]))
+                    host["geometry"]["coordinates"].append(ring)
+                    hole = dict(f["properties"]["aperio"])
+                    if f["properties"].get("name"):
+                        hole["name"] = f["properties"]["name"]
+                    if f["properties"].get("shape"):
+                        hole["shape"] = f["properties"]["shape"]
+                    host["properties"]["aperio"].setdefault("holes", []).append(hole)
+                    continue
+            kept.append(f)
+        features = kept
 
         layers.append(layer(
             f"aperio_{lid}",

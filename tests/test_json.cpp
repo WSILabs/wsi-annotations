@@ -1,5 +1,8 @@
 // The reader's leniency and the writer's form, rule by rule from model.md.
 #include <cmath>
+#include <fstream>
+#include <set>
+#include <sstream>
 #include <string>
 
 #include "doctest.h"
@@ -282,4 +285,64 @@ TEST_CASE("Aperio: a LineColor out of range is reported, not undefined (found by
     CHECK(r.document.layers[0].color == Rgb{255, 0, 0});
     CHECK(r.issues.size() == 1);
     CHECK(r.issues[0].code == "bad-color");
+}
+
+// ---- vendor writers ----
+
+namespace {
+
+std::string slurpFile(const char* path) {
+    std::ifstream f(path, std::ios::binary);
+    REQUIRE(f.good());
+    std::ostringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+
+std::set<std::string> dropKinds(const FormatWriteResult& w) {
+    std::set<std::string> out;
+    for (const Drop& d : w.drops) out.insert(d.where + ":" + d.what);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("Aperio: holes go out as negative regions and come back as holes; class and color as columns") {
+    const std::string in = R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"donut",)"
+                           R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[30,0],[30,30],[0,30],[0,0]],[[10,10],[20,10],[20,20],[10,20],[10,10]]]},)"
+                           R"("properties":{"name":"tumour","classification":{"name":"Tumor"},"color":[200,50,50]}}]}]})";
+    const Document doc = readJson(in).document;
+    const FormatWriteResult w = writeAperio(doc);
+    CHECK(w.text.find("NegativeROA=\"1\"") != std::string::npos);
+    CHECK(w.text.find("Name=\"Class\"") != std::string::npos);
+    const ReadResult back = readAperio(w.text);
+    REQUIRE(back.document.layers.size() == 1);
+    REQUIRE(back.document.layers[0].features.size() == 1);
+    const Feature& f = back.document.layers[0].features[0];
+    CHECK(f.geometry.parts[0].size() == 2);  // the hole is back
+    CHECK(f.properties.find(R"("classification":{"name":"Tumor"})") != std::string::npos);
+    CHECK(f.properties.find(R"("color":[200,50,50])") != std::string::npos);
+    CHECK(f.properties.find(R"("name":"tumour")") != std::string::npos);
+}
+
+TEST_CASE("Writers report what each format can't hold: the every-key document") {
+    const Document doc = readJson(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/schema/tests/valid/every-key.json")).document;
+    const std::set<std::string> aperio = dropKinds(writeAperio(doc));
+    CHECK(aperio.count("document:classes"));
+    CHECK(aperio.count("document:properties"));  // the "openscope" key
+    CHECK(aperio.count("polygon_1:properties"));  // description, created, isLocked, ...
+    CHECK(aperio.count("square_1:shape hint"));
+    CHECK(aperio.count("circle_1:shape hint"));
+    for (const auto& d : aperio) MESSAGE(d);
+    const std::set<std::string> ndpa = dropKinds(writeNdpa(doc));
+    CHECK(ndpa.count("document:classes"));
+    CHECK(ndpa.count("document:layers"));
+    CHECK(ndpa.count("polygon_1:holes"));
+    for (const auto& d : ndpa) MESSAGE(d);
+}
+
+TEST_CASE("NDPA writing needs the slide's geometry") {
+    Document d;
+    d.layers.push_back(Layer{});
+    CHECK_THROWS_AS(writeNdpa(d), ReadError);
 }

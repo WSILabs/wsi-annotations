@@ -35,6 +35,19 @@ namespace {
 
 int failures = 0;
 double coordinateTolerance = 1e-6;  // corpus/README.md: 1e-3 px for formats in physical units (NDPA)
+// Aperio's stored measurements, which writers recompute (formats.md): compared as numbers,
+// within 1%, when comparing a file read, written and read again.
+bool recomputedMeasures = false;
+
+bool isMeasure(const std::string& path) {
+    for (const char* k : {"/Length", "/Area", "/LengthMicrons", "/AreaMicrons"}) {
+        const std::string key = k;
+        if (path.size() > key.size() && path.compare(path.size() - key.size(), key.size(), key) == 0 &&
+            path.find("/aperio/") != std::string::npos)
+            return true;
+    }
+    return false;
+}
 
 void report(const char* verdict, const std::string& name, const std::string& what, const std::string& why = "") {
     std::printf("%s %s %s%s%s\n", verdict, name.c_str(), what.c_str(), why.empty() ? "" : ": ", why.c_str());
@@ -133,6 +146,12 @@ bool equalValues(yyjson_val* a, yyjson_val* b, const std::string& path, std::str
             if (!equalValues(yyjson_arr_get(a, i), yyjson_arr_get(b, i), path + "/" + std::to_string(i), why))
                 return false;
         return true;
+    }
+    if (recomputedMeasures && yyjson_is_str(a) && yyjson_is_str(b) && isMeasure(path)) {
+        const double x = std::atof(yyjson_get_str(a)), y = std::atof(yyjson_get_str(b));
+        if (std::abs(x - y) <= 0.01 * std::max(std::abs(x), 1.0)) return true;
+        *why = "measure differs by more than 1% at " + path + ": " + yyjson_get_str(a) + " vs " + yyjson_get_str(b);
+        return false;
     }
     if (!yyjson_equals(a, b)) {
         *why = "value differs at " + path;
@@ -529,6 +548,28 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
             coordinateTolerance = 1e-6;
             if (!same) return report("FAIL", name, "read", why);
             report("PASS", name, "read");
+
+            // Written back to its own format: nothing dropped, and it reads the same.
+            const Document doc = readAnnotations(slurp(file), o).document;
+            const bool ndpa = file.parent_path().filename() == "ndpa";
+            const FormatWriteResult w = ndpa ? writeNdpa(doc) : writeAperio(doc);
+            // What it drops must be what drops.json says (for a vendor's own sample, nothing).
+            const fs::path dropsFile = file.parent_path() / (stem + "." + kase + ".drops.json");
+            size_t expectedDrops = 0;
+            if (fs::exists(dropsFile)) expectedDrops = yyjson_arr_size(Doc(slurp(dropsFile)).root());
+            if (w.drops.size() != expectedDrops)
+                return report("FAIL", name, "write", std::to_string(w.drops.size()) + " drops, want " +
+                                                         std::to_string(expectedDrops) +
+                                                         (w.drops.empty() ? "" : "; e.g. " + w.drops[0].what + " at " +
+                                                                                      w.drops[0].where + ": " + w.drops[0].detail));
+            Doc first(writeJson(doc)), again(writeJson(readAnnotations(w.text, o).document));
+            coordinateTolerance = ndpa ? 1e-3 : 1e-6;
+            recomputedMeasures = true;
+            const bool kept = equalValues(first.root(), again.root(), "", &why);
+            recomputedMeasures = false;
+            coordinateTolerance = 1e-6;
+            if (!kept) return report("FAIL", name, "write", why);
+            report("PASS", name, "write");
         } catch (const std::exception& e) {
             report("FAIL", name, "read", e.what());
         }
