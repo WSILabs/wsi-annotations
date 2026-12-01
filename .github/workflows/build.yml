@@ -71,7 +71,7 @@ jobs:
       - name: Fuzz for two minutes, seeded with the corpus
         run: |
           mkdir -p fuzz-corpus
-          cp corpus/formats/*/*.xml corpus/formats/*/*.ndpa corpus/formats/*/*.expected.json schema/tests/*/*.json fuzz-corpus/
+          for f in corpus/formats/*/*.xml corpus/formats/*/*.ndpa corpus/formats/*/*.annotations corpus/formats/*/*.expected.json schema/tests/*/*.json; do cp "$f" "fuzz-corpus/$(echo "$f" | tr / _)"; done
           if [ -d fuzz/regressions ]; then cp fuzz/regressions/* fuzz-corpus/; fi
           build-fuzz/fuzz/fuzz_read fuzz-corpus -max_total_time=120 -timeout=10 -rss_limit_mb=2048
       - uses: actions/upload-artifact@v4

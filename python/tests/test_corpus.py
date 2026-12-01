@@ -44,7 +44,7 @@ SLIDES = {
 def _format_samples():
     """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
     out = []
-    for ext in (".xml", ".ndpa"):
+    for ext in (".xml", ".ndpa", ".annotations"):
         for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
             for stem in SLIDES:
                 case = p.name[len(stem) + 1:-len(ext)] if p.name.startswith(stem + ".") else ""
@@ -86,6 +86,8 @@ def test_format_sample_writes_back(sample, tmp_path):
     """Written back to its own format: drops.json's drops (for a vendor's sample, none), and
     it reads the same, but for Aperio's stored measurements, which are recomputed (within 1%)."""
     path, stem, case = sample
+    if path.parent.name not in ("aperio", "ndpa"):
+        pytest.skip("no writer for this format yet")
     doc = wa.Document.read(path, slide=SLIDES[stem])
     out = tmp_path / path.name
     drops = doc.write(out)

@@ -671,7 +671,7 @@ class Document:
 
     def __init__(self, handle: int, format: str = "json"):
         self._h = handle
-        self.format = format  # what it was read from: "json", "aperio" or "ndpa"
+        self.format = format  # what it was read from: "json", "aperio", "ndpa" or "halo"
 
     def __del__(self):
         h, self._h = getattr(self, "_h", None), None

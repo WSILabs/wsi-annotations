@@ -8,8 +8,12 @@ UBSan, seeded with the corpus's files.
 ```
 CC=clang CXX=clang++ cmake -S . -B build-fuzz -DWSIANNOTATIONS_FUZZ=ON -DWSIANNOTATIONS_SANITIZE=ON
 cmake --build build-fuzz --target fuzz_read
-mkdir -p fuzz-corpus && cp corpus/formats/*/*.xml corpus/formats/*/*.ndpa corpus/formats/*/*.expected.json \
-  schema/tests/*/*.json fuzz-corpus/
+mkdir -p fuzz-corpus
+# each under its path, since samples for the same slide share file names
+for f in corpus/formats/*/*.xml corpus/formats/*/*.ndpa corpus/formats/*/*.annotations \
+         corpus/formats/*/*.expected.json schema/tests/*/*.json; do
+  cp "$f" "fuzz-corpus/$(echo "$f" | tr / _)"
+done
 build-fuzz/fuzz/fuzz_read fuzz-corpus -max_total_time=60
 ```
 
