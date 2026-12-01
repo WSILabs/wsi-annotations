@@ -250,8 +250,11 @@ Steps:
       fixture (`split/band-along-its-line`).
 - [ ] Go bindings, when a Go service needs them.
 - [ ] Before the first release: macOS back in pull-request CI (since 2026-11-30 it runs on
-      master and on demand only, as its runners kept queueing until canceled), and wheels
-      built for every platform (cibuildwheel).
+      master and on demand only, as its runners kept queueing until canceled).
+- [x] Wheels built for every platform (2026-11-30, `.github/workflows/wheels.yml`,
+      cibuildwheel): Linux x86_64 and aarch64 (manylinux_2_28), Windows AMD64 (C++ runtime
+      linked in), macOS arm64 and x86_64 (13.3 and later), each tested against the corpus,
+      plus the sdist. Built on tags and on demand; nothing is published yet.
 - [ ] Passes the whole corpus in CI on every platform and target.
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the

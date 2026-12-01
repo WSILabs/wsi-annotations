@@ -1,0 +1,42 @@
+name: wheels
+
+# Wheels for every platform (cibuildwheel) and the sdist, each wheel tested against the
+# corpus. Built, never published: publishing waits for the first release (plan.md,
+# "Waiting on the maintainer").
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/wheels.yml", "pyproject.toml", "CMakeLists.txt"]
+
+jobs:
+  wheels:
+    name: Wheels (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux x86_64 and aarch64, Windows AMD64, macOS arm64 and x86_64 (from one arm64
+        # runner; pyproject.toml has the details).
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v2.23.3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: pipx run build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz

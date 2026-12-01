@@ -19,6 +19,26 @@ wheel.packages = ["python/wsiannotations"]
 cmake.build-type = "Release"
 cmake.define.WSIANNOTATIONS_TESTS = "OFF"
 sdist.exclude = ["spike", "corpus/formats/**/*.svs", "corpus/formats/**/*.ndpi", "corpus/formats/**/*.bif"]
+# Windows: the C++ runtime linked in, since Python doesn't ship msvcp140.dll and the wheel
+# mustn't need the Visual C++ redistributable. (Ignored by other compilers.)
+cmake.define.CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+
+# Wheels for every platform (.github/workflows/wheels.yml). The library is loaded with
+# ctypes, so one wheel per platform (py3-none) serves every Python 3: built once, with 3.12.
+[tool.cibuildwheel]
+build = "cp312-*"
+skip = "*-musllinux_*"
+archs = ["auto64"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+test-requires = ["pytest", "jsonschema", "shapely", "xmlschema"]
+test-command = "pytest {project}/python/tests -q"
+
+[tool.cibuildwheel.macos]
+# Both architectures from an arm64 runner (x86_64 tested under Rosetta). 13.3 is the first
+# macOS whose libc++ has std::to_chars for doubles, which the writers use.
+archs = ["arm64", "x86_64"]
+environment = { MACOSX_DEPLOYMENT_TARGET = "13.3" }
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
