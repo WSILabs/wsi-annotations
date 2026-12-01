@@ -270,8 +270,9 @@ apps.
    **Writers done** (2026-11-30): `writeAperio`, `writeNdpa`, reporting what they drop;
    each vendor sample written back to its own format drops nothing and reads the same. The
    open questions in formats.md are decided (a feature's color and class as Aperio region
-   attributes, negative regions read back as holes, NDPA points as plain pins). Still to
-   come for these formats: their output schemas (XSD), below.
+   attributes, negative regions read back as holes, NDPA points as plain pins). **Output
+   schemas done** (2026-11-30): `schema/aperio.xsd` and `schema/ndpa.xsd`; every file the
+   writers produce from the corpus fits them, and so does every file the viewers wrote.
 2. ASAP/CAMELYON XML; HALO XML (reading first). **HALO reading done** (2026-11-30), from
    one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON.

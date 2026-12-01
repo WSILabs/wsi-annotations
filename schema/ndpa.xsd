@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hamamatsu NDPA, as NDP.view writes it: the shape of this library's NDPA writer's output
+  (plan.md, "Output schemas").
+
+  Ours: Hamamatsu publishes no schema. Derived from ndpa-annotation-format.md and the files
+  NDP.view 2 wrote (corpus/formats/ndpa/ and the prior-art sample in wsi-knowledge). It
+  records what NDP.view writes, not everything it reads, so it checks our output only;
+  readers take files that fail it.
+
+  Coordinates are integer nanometres from the slide's centre, plus the scanner's offset.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:element name="annotations">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="ndpviewstate" type="ViewState" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="viewStateId">
+      <xs:selector xpath="ndpviewstate"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+  </xs:element>
+
+  <!-- One annotation, with the view it was made in. -->
+  <xs:complexType name="ViewState">
+    <xs:sequence>
+      <xs:element name="title" type="xs:string"/>
+      <xs:element name="details" type="xs:string"/>
+      <xs:element name="coordformat">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="nanometers"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+      <xs:element name="lens" type="xs:decimal"/>
+      <xs:element name="x" type="xs:integer"/>
+      <xs:element name="y" type="xs:integer"/>
+      <xs:element name="z" type="xs:integer"/>
+      <xs:element name="showtitle" type="Flag"/>
+      <xs:element name="showhistogram" type="Flag"/>
+      <xs:element name="showlineprofile" type="Flag"/>
+      <xs:element name="annotation" type="Annotation"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:positiveInteger" use="required"/>
+  </xs:complexType>
+
+  <!--
+    The children depend on the type (XSD 1.0 can't key them to the attribute):
+      freehand       measuretype closed pointlist [specialtype specialtype]
+      circle         x y radius measuretype
+      pin            x y icon stricon
+      linearmeasure  x1 y1 x2 y2   (and pointer, the arrow, the same)
+  -->
+  <xs:complexType name="Annotation">
+    <xs:choice>
+      <xs:sequence>
+        <xs:element name="measuretype" type="MeasureType"/>
+        <xs:element name="closed" type="Closed"/>
+        <xs:element name="pointlist">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="point" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="x" type="xs:integer"/>
+                    <xs:element name="y" type="xs:integer"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="specialtype" minOccurs="0" maxOccurs="2">
+          <xs:simpleType>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="rectangle"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:element>
+      </xs:sequence>
+      <xs:sequence>
+        <xs:element name="x" type="xs:integer"/>
+        <xs:element name="y" type="xs:integer"/>
+        <xs:choice>
+          <xs:sequence>
+            <xs:element name="radius" type="xs:nonNegativeInteger"/>
+            <xs:element name="measuretype" type="MeasureType"/>
+          </xs:sequence>
+          <xs:sequence>
+            <xs:element name="icon" type="xs:string"/>
+            <xs:element name="stricon" type="xs:string"/>
+          </xs:sequence>
+        </xs:choice>
+      </xs:sequence>
+      <xs:sequence>
+        <xs:element name="x1" type="xs:integer"/>
+        <xs:element name="y1" type="xs:integer"/>
+        <xs:element name="x2" type="xs:integer"/>
+        <xs:element name="y2" type="xs:integer"/>
+      </xs:sequence>
+    </xs:choice>
+    <xs:attribute name="type" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="freehand"/>
+          <xs:enumeration value="circle"/>
+          <xs:enumeration value="pin"/>
+          <xs:enumeration value="linearmeasure"/>
+          <xs:enumeration value="pointer"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="displayname" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="AnnotateFreehand"/>
+          <xs:enumeration value="AnnotateFreehandLine"/>
+          <xs:enumeration value="AnnotateRectangle"/>
+          <xs:enumeration value="AnnotateCircle"/>
+          <xs:enumeration value="AnnotatePin"/>
+          <xs:enumeration value="AnnotateRuler"/>
+          <xs:enumeration value="AnnotatePointer"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="color" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="#[0-9a-fA-F]{6}"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <!-- 0 none, 3 area shown (NDP.view's values; others unseen). -->
+  <xs:simpleType name="MeasureType">
+    <xs:restriction base="xs:nonNegativeInteger"/>
+  </xs:simpleType>
+
+  <!-- 1 an area, 0 a line. (An older NDP.view wrote True.) -->
+  <xs:simpleType name="Closed">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="0"/>
+      <xs:enumeration value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Flag">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="0"/>
+      <xs:enumeration value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

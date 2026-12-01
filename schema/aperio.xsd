@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Aperio ImageScope annotation XML, as ImageScope writes it: the shape of this library's
+  Aperio writer's output (plan.md, "Output schemas").
+
+  Ours: Leica publishes no schema. Derived from aperio-annotation-format.md and the files
+  ImageScope wrote (corpus/formats/aperio/ and the prior-art samples in wsi-knowledge).
+  It records what ImageScope writes, not everything ImageScope reads, so it checks our
+  output only; readers take files that fail it.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:element name="Annotations">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Annotation" type="Layer" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <!-- Always written by ImageScope; optional here because a document may not know it. -->
+      <xs:attribute name="MicronsPerPixel" type="Decimal"/>
+    </xs:complexType>
+    <xs:unique name="layerId">
+      <xs:selector xpath="Annotation"/>
+      <xs:field xpath="@Id"/>
+    </xs:unique>
+  </xs:element>
+
+  <!-- A layer. -->
+  <xs:complexType name="Layer">
+    <xs:sequence>
+      <xs:element name="InputAnnotationId" type="xs:integer" minOccurs="0"/>
+      <xs:element name="Attributes" type="Attributes"/>
+      <xs:element name="Regions" type="Regions">
+        <xs:unique name="regionId">
+          <xs:selector xpath="Region"/>
+          <xs:field xpath="@Id"/>
+        </xs:unique>
+        <xs:unique name="columnId">
+          <xs:selector xpath="RegionAttributeHeaders/AttributeHeader"/>
+          <xs:field xpath="@Id"/>
+        </xs:unique>
+      </xs:element>
+      <xs:element name="Plots" minOccurs="0">
+        <xs:complexType/>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="Id" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="Name" type="xs:string" use="required"/>
+    <xs:attribute name="ReadOnly" type="Flag" use="required"/>
+    <xs:attribute name="NameReadOnly" type="Flag"/>
+    <xs:attribute name="LineColorReadOnly" type="Flag"/>
+    <xs:attribute name="Incremental" type="Flag"/>
+    <!-- 4 annotation, 8 report image, 9 counter. -->
+    <xs:attribute name="Type" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="LineColor" type="Colorref" use="required"/>
+    <xs:attribute name="Visible" type="Flag" use="required"/>
+    <xs:attribute name="Selected" type="Flag" use="required"/>
+    <xs:attribute name="MarkupImagePath" type="xs:string" use="required"/>
+    <xs:attribute name="MacroName" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Attributes">
+    <xs:sequence>
+      <xs:element name="Attribute" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="Name" type="xs:string" use="required"/>
+          <xs:attribute name="Id" type="xs:integer"/>
+          <xs:attribute name="Value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Regions">
+    <xs:sequence>
+      <xs:element name="RegionAttributeHeaders">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="AttributeHeader" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="Id" type="xs:integer" use="required"/>
+                <xs:attribute name="Name" type="xs:string" use="required"/>
+                <xs:attribute name="ColumnWidth" type="xs:integer" use="required"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Region" type="Region" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- A drawn shape. -->
+  <xs:complexType name="Region">
+    <xs:sequence>
+      <!-- Values in the layer's columns: Name is a column's Id. -->
+      <xs:element name="Attributes" type="Attributes"/>
+      <xs:element name="Vertices">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Vertex" minOccurs="1" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="X" type="Decimal" use="required"/>
+                <xs:attribute name="Y" type="Decimal" use="required"/>
+                <xs:attribute name="Z" type="Decimal" use="required"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="Id" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="Type" type="RegionType" use="required"/>
+    <xs:attribute name="Zoom" type="Decimal" use="required"/>
+    <xs:attribute name="Selected" type="Flag" use="required"/>
+    <xs:attribute name="ImageLocation" type="xs:string" use="required"/>
+    <xs:attribute name="ImageFocus" type="Decimal" use="required"/>
+    <xs:attribute name="Length" type="Decimal" use="required"/>
+    <xs:attribute name="Area" type="Decimal" use="required"/>
+    <xs:attribute name="LengthMicrons" type="Decimal" use="required"/>
+    <xs:attribute name="AreaMicrons" type="Decimal" use="required"/>
+    <xs:attribute name="Text" type="xs:string" use="required"/>
+    <xs:attribute name="NegativeROA" type="Flag" use="required"/>
+    <xs:attribute name="InputRegionId" type="xs:integer"/>
+    <xs:attribute name="Analyze" type="Flag"/>
+    <xs:attribute name="DisplayId" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <!-- 0 freehand, 1 rectangle, 2 ellipse, 3 arrow, 4 ruler, 5 counter mark. -->
+  <xs:simpleType name="RegionType">
+    <xs:restriction base="xs:nonNegativeInteger">
+      <xs:maxInclusive value="5"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Flag">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="0"/>
+      <xs:enumeration value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- A Windows COLORREF, 0x00BBGGRR, in decimal. -->
+  <xs:simpleType name="Colorref">
+    <xs:restriction base="xs:nonNegativeInteger">
+      <xs:maxInclusive value="16777215"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- A plain decimal: no exponent, as ImageScope writes and reads them. -->
+  <xs:simpleType name="Decimal">
+    <xs:restriction base="xs:decimal"/>
+  </xs:simpleType>
+
+</xs:schema>

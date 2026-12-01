@@ -39,7 +39,7 @@ jobs:
       - name: Python tests and the corpus, against the installed wheel
         shell: bash
         run: |
-          pip install dist/*.whl pytest jsonschema shapely
+          pip install dist/*.whl pytest jsonschema shapely xmlschema
           pytest -v python/tests
       - uses: actions/upload-artifact@v4
         with:
