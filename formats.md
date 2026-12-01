@@ -332,21 +332,72 @@ with nothing dropped. `schema/asap.xsd` has the shape.
   holes (outer ring only), multi-part annotations (one per part), ellipse, circle or square
   hints, classes, or layer style: each reported.
 
+## HistomicsTK / Digital Slide Archive JSON
+
+Kitware's annotation JSON, used by DSA deployments and datasets such as NuCLS and BCSS.
+The schema is large_image's (`girder_annotation/.../models/annotation.py`,
+`AnnotationSchema`; Apache-2.0); what follows is from it and from HistomicsTK's own code
+(read at large_image 7cab393, HistomicsTK e9b8752).
+
+```json
+[{"_id": "…", "itemId": "…", "annotation": {
+   "name": "Regions", "description": "", "attributes": {},
+   "elements": [{"type": "polyline", "id": "…", "group": "tumor", "label": {"value": "…"},
+                 "closed": true, "points": [[x, y, 0], …], "holes": [[[x, y, 0], …]],
+                 "lineColor": "rgb(255, 0, 0)", "lineWidth": 2, "fillColor": "rgba(255, 0, 0, 0.25)"}]}}]
+```
+
+### Reading
+
+- **Shapes of a file:** one annotation, a Girder record of one (`{"_id", …, "annotation":
+  {…}}`, what DSA's `GET /annotation/item/{id}` and HistomicsTK's downloads give), or a list
+  of either. Detected by an object with an `elements` array (and no `layers` or `type`).
+- **Coordinates:** level-0 pixels, origin top-left, y down, as `[x, y, z]`; z is ignored
+  (reported if it isn't 0).
+- **Layers:** one per annotation (`histomicstk_<n>`, its `name`), black (`rgb(0,0,0)`, what
+  DSA draws without a `lineColor`), no fill.
+- **Elements:**
+  - `point`, and `text` (its `text` as the name when it has no label): points.
+  - `polyline`: `closed` true is a polygon, its `holes` the holes (rings are closed if
+    they aren't, and a repeated closing point isn't doubled); otherwise a line.
+  - `rectangle`, `rectanglegrid` (its outline): the four corners turned by `rotation`
+    (radians, default 0) about the center, as large_image turns them: in pixel coordinates,
+    so a positive rotation turns +x toward +y (clockwise on screen, though the schema says
+    counterclockwise). Unrotated and square, the square hint.
+  - `ellipse`: `width` and `height` are the full axes. The model's 128-segment ring, turned
+    by `rotation`; unrotated, the ellipse hint.
+  - `circle`: the model's circle, with the `radius` hint.
+  - `arrow`: a line with `"type": "arrow"`; DSA's first point is the head, so it's reversed.
+  - `heatmap`, `griddata`, `image`, `pixelmap` aren't shapes: kept in the layer's
+    `histomicstk.elements`, reported. So is anything unreadable or unknown.
+- **Properties:** `label.value` as `name`; `group` as the `classification` (HistomicsTK's
+  class, which its masks are made from); `lineColor` as `color`; `fillColor`'s alpha as
+  `fillOpacity`; `lineWidth` as `strokeWidth`. Colors are large_image's forms: `#rgb`,
+  `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)`, `rgba(r, g, b, a)`; anything else is
+  reported and dropped.
+- **Kept under `histomicstk`:** each element as it was but its `points` and `holes` (so
+  `user`, `label`'s display settings, colors with alpha and the like survive); on the
+  layer, the annotation but its name and elements (`description`, `attributes`,
+  `display`, `legend`), the Girder record but its annotation (`_id`, `itemId`, `created`,
+  …), and the elements not read.
+
+### Writing
+
+Not yet: reading first (plan.md).
+
 ## Not yet researched
 
 In rough priority order:
 
-1. **HistomicsTK / Digital Slide Archive JSON**: Kitware's annotation schema, used by
-   DSA deployments and datasets such as NuCLS.
-2. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
+1. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
    writes it.
-3. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
+2. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
    the VENTANA Image Viewer 3.x built from it, which saves and exports annotations and
    counters as XML (its 2012 reference guide). Derived from Aperio's XML (region types as
    enum names, COLORREF colors, plus voice notes, a grid map and counters); one sample in
    the corpus.
-4. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+3. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-5. **COCO and masks**: export for ML.
-6. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+4. **COCO and masks**: export for ML.
+5. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

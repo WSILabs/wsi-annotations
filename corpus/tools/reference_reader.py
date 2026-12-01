@@ -371,6 +371,134 @@ def read_asap(path, slide):
     return document(dict(slide or {}), layers), warnings
 
 
+# ---- HistomicsTK / Digital Slide Archive JSON ----------------------------------------
+
+RASTER = ("heatmap", "griddata", "image", "pixelmap")
+
+
+def dsa_color(text):
+    """large_image's color strings -> ([r, g, b], alpha), or None."""
+    import re
+    m = re.fullmatch(r"#([0-9a-fA-F]+)", text)
+    if m:
+        h = m.group(1)
+        if len(h) in (3, 4):
+            h = "".join(c * 2 for c in h)
+        if len(h) not in (6, 8):
+            return None
+        rgb = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+        return rgb, (int(h[6:8], 16) / 255 if len(h) == 8 else 1.0)
+    m = re.fullmatch(r"(rgba?)\((.*)\)", text)
+    if not m:
+        return None
+    try:
+        v = [float(x) for x in m.group(2).split(",")]
+    except ValueError:
+        return None
+    if len(v) != (4 if m.group(1) == "rgba" else 3):
+        return None
+    rgb = [int(round(min(255.0, max(0.0, x)))) for x in v[:3]]
+    return rgb, (min(1.0, max(0.0, v[3])) if len(v) == 4 else 1.0)
+
+
+def rotated(ring, cx, cy, rotation):
+    """large_image's rotation about the center, in pixel coordinates (y down)."""
+    if rotation == 0:
+        return ring
+    c, s = math.cos(rotation), math.sin(rotation)
+    return [[(x - cx) * c - (y - cy) * s + cx, (x - cx) * s + (y - cy) * c + cy] for x, y in ring]
+
+
+def read_histomicstk(path, slide):
+    """formats.md, "HistomicsTK". A layer per annotation, a feature per vector element."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    warnings = []
+    items = data if isinstance(data, list) else [data]
+    pairs = [(x["annotation"], x) if isinstance(x.get("annotation"), dict) else (x, None)
+             for x in items if isinstance(x, dict)]
+    layers = []
+    for li, (ann, record) in enumerate(pairs, 1):
+        features, not_drawn = [], []
+        for ei, e in enumerate(ann.get("elements", []), 1):
+            t = e.get("type")
+            fid = "histomicstk_" + (e["id"] if e.get("id") else f"{li}_{ei}")
+            props = {}
+            label = (e.get("label") or {}).get("value") or (e.get("text") if t == "text" else None)
+            if label:
+                props["name"] = label
+            if e.get("group"):
+                props["classification"] = {"name": e["group"]}
+            center = e.get("center", [0, 0])[:2]
+            rotation = e.get("rotation", 0)
+            geom = None
+            if t in ("point", "text") and "center" in e:
+                geom = ("Point", center)
+            elif t == "arrow" and len(e.get("points", [])) >= 2:
+                props["type"] = "arrow"
+                geom = ("LineString", [p[:2] for p in e["points"]][::-1])
+            elif t == "circle" and e.get("radius", -1) > 0:
+                r = e["radius"]
+                geom = ("Polygon", [ellipse_ring(center[0], center[1], r, r)])
+                props["radius"] = r
+            elif t in ("rectangle", "rectanglegrid") and e.get("width", -1) > 0 and e.get("height", -1) > 0:
+                w, h = e["width"], e["height"]
+                x0, x1, y0, y1 = center[0] - w / 2, center[0] + w / 2, center[1] - h / 2, center[1] + h / 2
+                geom = ("Polygon", [rotated([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], center[0], center[1],
+                                            rotation)])
+                if rotation == 0 and w == h and t == "rectangle":
+                    props["shape"] = "square"
+            elif t == "ellipse" and e.get("width", -1) > 0 and e.get("height", -1) > 0:
+                ring = ellipse_ring(center[0], center[1], e["width"] / 2, e["height"] / 2)
+                geom = ("Polygon", [rotated(ring, center[0], center[1], rotation)])
+                if rotation == 0:
+                    props["shape"] = "ellipse"
+            elif t == "polyline" and e.get("points"):
+                pts = [p[:2] for p in e["points"]]
+                ring = closed(pts)
+                if e.get("closed") and len(ring) >= 4:
+                    rings = [ring]
+                    for hole in e.get("holes", []):
+                        hr = closed([p[:2] for p in hole])
+                        if len(hr) >= 4:
+                            rings.append(hr)
+                        else:
+                            warnings.append(f"a hole of {fid} has fewer than 3 points; skipped")
+                    geom = ("Polygon", rings)
+                else:
+                    geom = ("Point", pts[0]) if len(pts) == 1 else ("LineString", pts)
+            if geom is None:
+                not_drawn.append(e)
+                warnings.append(f"element {ei} ({t}) kept on the layer, not read")
+                continue
+            if isinstance(e.get("lineColor"), str):
+                c = dsa_color(e["lineColor"])
+                if c:
+                    props["color"] = c[0]
+                else:
+                    warnings.append(f"{fid} has an unreadable lineColor")
+            if isinstance(e.get("fillColor"), str):
+                c = dsa_color(e["fillColor"])
+                if c:
+                    props["fillOpacity"] = c[1]
+            if isinstance(e.get("lineWidth"), (int, float)) and e["lineWidth"] >= 0:
+                props["strokeWidth"] = e["lineWidth"]
+            props["histomicstk"] = {k: v for k, v in e.items() if k not in ("points", "holes")}
+            features.append(feature(fid, geom[0], geom[1], props))
+        extra = {}
+        kept = {k: v for k, v in ann.items() if k not in ("name", "elements")}
+        if kept:
+            extra["annotation"] = kept
+        if record is not None:
+            kept = {k: v for k, v in record.items() if k != "annotation"}
+            if kept:
+                extra["record"] = kept
+        if not_drawn:
+            extra["elements"] = not_drawn
+        layers.append(layer(f"histomicstk_{li}", ann.get("name") or f"Annotation {li}", "#000000", features,
+                            {"histomicstk": extra} if extra else None))
+    return document(dict(slide or {}), layers), warnings
+
+
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
 
 SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
@@ -447,7 +575,7 @@ def read_ndpa(path, slide):
 # ---- driver -------------------------------------------------------------------------
 
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
-           "asap": (".xml", read_asap)}
+           "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

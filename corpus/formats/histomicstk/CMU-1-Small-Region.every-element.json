@@ -1,0 +1,60 @@
+[
+  {
+    "_id": "6750a1b2c3d4e5f601234567",
+    "_modelType": "annotation",
+    "_version": 3,
+    "itemId": "6750a1b2c3d4e5f601230000",
+    "created": "2026-11-30T12:00:00.000000+00:00",
+    "groups": ["tumor", "stroma", "roi"],
+    "annotation": {
+      "name": "Regions",
+      "description": "every vector element type",
+      "attributes": {"reviewed": true},
+      "display": {"visible": "new"},
+      "elements": [
+        {"type": "polyline", "id": "6750a1b2c3d4e5f600000001", "group": "tumor", "label": {"value": "tumor with a hole"},
+         "closed": true, "lineColor": "rgb(255, 0, 0)", "lineWidth": 2, "fillColor": "rgba(255, 0, 0, 0.25)",
+         "points": [[900, 1700, 0], [1300, 1700, 0], [1300, 2100, 0], [900, 2100, 0]],
+         "holes": [[[1000, 1800, 0], [1100, 1800, 0], [1100, 1900, 0]]]},
+        {"type": "polyline", "id": "6750a1b2c3d4e5f600000002", "group": "stroma", "label": {"value": "stroma, closing point repeated"},
+         "closed": true, "lineColor": "#00ff00", "lineWidth": 3,
+         "points": [[400, 600, 0], [700, 650, 0], [650, 900, 0], [420, 850, 0], [400, 600, 0]]},
+        {"type": "polyline", "id": "6750a1b2c3d4e5f600000003", "label": {"value": "an open line", "visibility": "always"},
+         "lineColor": "rgb(0,0,255)", "points": [[200, 2500, 0], [600, 2400, 0], [900, 2600, 0]]},
+        {"type": "rectangle", "id": "6750a1b2c3d4e5f600000004", "group": "roi", "label": {"value": "axis-aligned square"},
+         "center": [1500, 400, 0], "width": 300, "height": 300, "rotation": 0, "normal": [0, 0, 1],
+         "lineColor": "rgb(163, 19, 186)", "lineWidth": 4.6, "fillColor": "rgba(163, 19, 186, 0.2)"},
+        {"type": "rectangle", "id": "6750a1b2c3d4e5f600000005", "group": "roi", "label": {"value": "rotated rectangle"},
+         "center": [1700, 1000, 0], "width": 400, "height": 200, "rotation": -0.5235987756,
+         "lineColor": "#a313ba"},
+        {"type": "ellipse", "id": "6750a1b2c3d4e5f600000006", "label": {"value": "ellipse"},
+         "center": [600, 1300, 0], "width": 300, "height": 160, "lineColor": "#f80"},
+        {"type": "ellipse", "id": "6750a1b2c3d4e5f600000007", "label": {"value": "rotated ellipse"},
+         "center": [1100, 2600, 0], "width": 300, "height": 120, "rotation": 0.7853981634, "lineColor": "#ff880080"},
+        {"type": "circle", "id": "6750a1b2c3d4e5f600000008", "label": {"value": "circle"},
+         "center": [1900, 2200, 0], "radius": 150, "lineColor": "rgb(0, 128, 255)", "fillColor": "rgba(0, 128, 255, .5)"},
+        {"type": "point", "id": "6750a1b2c3d4e5f600000009", "group": "tumor", "label": {"value": "a cell"},
+         "center": [1150, 1950, 0], "lineColor": "rgb(255, 0, 0)"},
+        {"type": "arrow", "id": "6750a1b2c3d4e5f60000000a", "label": {"value": "look here"},
+         "points": [[1450, 1550, 0], [1800, 1350, 0]], "lineColor": "rgb(0, 0, 0)"},
+        {"type": "text", "id": "6750a1b2c3d4e5f60000000b", "center": [300, 300, 0], "text": "a note", "fontSize": 20,
+         "lineColor": "rgb(0, 0, 0)"},
+        {"type": "rectanglegrid", "id": "6750a1b2c3d4e5f60000000c", "label": {"value": "a counting grid"},
+         "center": [1800, 2700, 0], "width": 300, "height": 200, "widthSubdivisions": 3, "heightSubdivisions": 2,
+         "lineColor": "rgb(128, 128, 128)"}
+      ]
+    }
+  },
+  {
+    "_id": "6750a1b2c3d4e5f601234568",
+    "_modelType": "annotation",
+    "itemId": "6750a1b2c3d4e5f601230000",
+    "annotation": {
+      "name": "Density",
+      "elements": [
+        {"type": "heatmap", "points": [[500, 500, 0, 1], [600, 600, 0, 2]], "radius": 25},
+        {"type": "point", "center": [2000, 300, 0], "user": {"score": 0.93, "model": "detector-v2"}}
+      ]
+    }
+  }
+]
