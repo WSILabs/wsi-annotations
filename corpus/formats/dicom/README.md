@@ -23,4 +23,8 @@ The slides are in IDC as DICOM WSI (not yet in `slides.json`), so these are read
 slide geometry for now; coordinates are level-0 pixels of the slide's total pixel matrix
 (`PixelOriginInterpretation` `VOLUME`).
 
+**Wanted:** `ANN` files written by other tools. The WG-26 connectathons (2024 on) had
+annotation creators write Supplement 222 objects for one another's viewers; the objects
+are to be made public, but aren't posted yet (plan.md, "Waiting on the maintainer").
+
 Sources, terms and changes: [../../SOURCES.md](../../SOURCES.md).
