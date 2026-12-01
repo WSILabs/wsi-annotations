@@ -337,9 +337,12 @@ tick them off here.
       (`corpus/written/README.md` says which and how).
 - [ ] **Decide how to read DICOM annotations** (next on the formats list): a dependency
       (DCMTK or GDCM, both large) or a small parser of our own for just Bulk Simple
-      Annotations (explicit VR little endian, a few tags; samples made with highdicom).
-      The second keeps the library dependency-free; the first handles every transfer
-      syntax and odd file.
+      Annotations. Samples are in `corpus/formats/dicom-ann/` (2026-12-01): highdicom's
+      and three from IDC, all explicit VR little endian, uncompressed, with nested and
+      undefined-length sequences and binary `OF`/`OD`/`OL` arrays. wsitools reads DICOM
+      through opentile-go and a fork of suyashkumar/dicom (Go, no annotation support, and
+      it reads `OF`/`OD`/`OL` as text). Recommended: our own parser, with pydicom in the
+      reference reader as the independent check.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then.
 
