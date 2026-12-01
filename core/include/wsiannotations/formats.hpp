@@ -70,4 +70,8 @@ FormatWriteResult writeAperio(const Document& doc);
 // block (all six values). What the reader kept under "ndpa" is restored.
 FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt);
 
+// ASAP XML (formats.md, ASAP "Writing"): a <Group> per layer (but the reader's "Ungrouped"
+// layer, whose annotations are in no group), annotations in their original order.
+FormatWriteResult writeAsap(const Document& doc);
+
 }  // namespace wsiannotations

@@ -1,0 +1,22 @@
+[
+  {
+    "where": "document",
+    "what": "format properties",
+    "detail": "asap's own attributes (on 20 features, 3 layers or the document), kept for writing asap again"
+  },
+  {
+    "where": "asap_20",
+    "what": "multipart",
+    "detail": "6 parts written as separate regions"
+  },
+  {
+    "where": "asap_15",
+    "what": "shape hint",
+    "detail": "Aperio has no spline: written as the polygon through its points"
+  },
+  {
+    "where": "asap_19",
+    "what": "multipart",
+    "detail": "4 parts written as separate regions"
+  }
+]

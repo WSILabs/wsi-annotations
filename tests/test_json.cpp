@@ -426,3 +426,26 @@ TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined grou
     for (const Issue& i : r.issues) warned = warned || i.code == "unknown-group";
     CHECK(warned);
 }
+
+TEST_CASE("ASAP: writing reports what ASAP can't hold") {
+    const std::string in = R"({"classes":[{"name":"Tumor","color":"#ff0000"}],"layers":[
+      {"id":"a","name":"None","color":"#00ff00","features":[
+        {"type":"Feature","id":"donut","geometry":{"type":"Polygon","coordinates":[[[0,0],[30,0],[30,30],[0,30],[0,0]],[[10,10],[20,10],[20,20],[10,20],[10,10]]]},"properties":{"color":[1,2,3]}},
+        {"type":"Feature","id":"path","geometry":{"type":"LineString","coordinates":[[0,0],[5,5],[9,1]]},"properties":{}}]},
+      {"id":"b","name":"None","color":"#0000ff","features":[]}]})";
+    const FormatWriteResult w = writeAsap(readJson(in).document);
+    std::set<std::string> kinds;
+    for (const Drop& d : w.drops) kinds.insert(d.where + ":" + d.what);
+    CHECK(kinds.count("document:classes"));
+    CHECK(kinds.count("donut:holes"));
+    CHECK(kinds.count("donut:color"));  // in a group, ASAP draws the group's color
+    CHECK(kinds.count("path:open line"));
+    CHECK(kinds.count("a:layer name"));  // "None" is ASAP's word for no group
+    CHECK(kinds.count("b:layer name"));
+    CHECK(w.text.find("Name=\"None (2)\"") != std::string::npos);
+    CHECK(w.text.find("Name=\"None (3)\"") != std::string::npos);
+    // and it reads back: two groups, the hole gone
+    const ReadResult back = readAnnotations(w.text);
+    REQUIRE(back.document.layers.size() == 2);
+    CHECK(back.document.layers[0].features[0].geometry.parts[0].size() == 1);
+}

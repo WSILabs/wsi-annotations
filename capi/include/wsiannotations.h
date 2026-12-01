@@ -142,8 +142,8 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write_json(
 
 WSIANNOTATIONS_API void wsiannotations_document_free(wsiannotations_document* doc);
 
-/* Writes the document in a format: "json" (canonical; flags as write_json), "aperio" or
- * "ndpa" (which needs the slide's geometry: slide, or else the document's slide block).
+/* Writes the document in a format: "json" (canonical; flags as write_json), "aperio",
+ * "asap" or "ndpa" (which needs the slide's geometry: slide, or else the document's slide block).
  * *drops (if not null) gets a JSON array of what the format couldn't hold, each
  * {"where", "what", "detail"} (always "[]" for json). Free *out and *drops with
  * wsiannotations_free. */

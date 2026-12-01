@@ -671,7 +671,7 @@ class Document:
 
     def __init__(self, handle: int, format: str = "json"):
         self._h = handle
-        self.format = format  # what it was read from: "json", "aperio", "ndpa" or "halo"
+        self.format = format  # what it was read from: "json", "aperio", "ndpa", "halo" or "asap"
 
     def __del__(self):
         h, self._h = getattr(self, "_h", None), None
@@ -715,7 +715,7 @@ class Document:
         return _capi.take_string(out.value, size.value)
 
     def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
-        """(text, drops): the document as "json", "aperio" or "ndpa" (which needs the slide's
+        """(text, drops): the document as "json", "aperio", "asap" or "ndpa" (which needs the slide's
         geometry: slide, or the document's slide block), and what that format couldn't hold,
         as a list of {"where", "what", "detail"}."""
         out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
@@ -729,7 +729,8 @@ class Document:
     def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
               pretty: bool = True) -> list:
         """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, else canonical
-        JSON) unless `format` says; returns what the format couldn't hold."""
+        JSON) unless `format` says (an ASAP file is .xml too: say format="asap"); returns what
+        the format couldn't hold."""
         if format is None:
             name = os.fspath(path).lower()
             format = "aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa") else "json"

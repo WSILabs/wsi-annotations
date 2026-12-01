@@ -1,0 +1,62 @@
+[
+  {
+    "where": "document",
+    "what": "format properties",
+    "detail": "halo's own attributes (on 38 features, 8 layers or the document), kept for writing halo again"
+  },
+  {
+    "where": "halo_1_1",
+    "what": "holes",
+    "detail": "ASAP has no holes: the outer ring only"
+  },
+  {
+    "where": "halo_1_24",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_2_1",
+    "what": "shape hint",
+    "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "halo_3_1",
+    "what": "shape hint",
+    "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "halo_4_1",
+    "what": "shape hint",
+    "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "halo_5_1",
+    "what": "shape hint",
+    "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "halo_5_6",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_5_7",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_5_8",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_7_1",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_8_1",
+    "what": "open line",
+    "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  }
+]

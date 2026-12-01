@@ -1,0 +1,37 @@
+[
+  {
+    "where": "document",
+    "what": "format properties",
+    "detail": "halo's own attributes (on 38 features, 8 layers or the document), kept for writing halo again"
+  },
+  {
+    "where": "halo_1_24",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 118 points reads back as a polygon"
+  },
+  {
+    "where": "halo_5_6",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 1041 points reads back as a polygon"
+  },
+  {
+    "where": "halo_5_7",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 14 points reads back as a polygon"
+  },
+  {
+    "where": "halo_5_8",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 69 points reads back as a polygon"
+  },
+  {
+    "where": "halo_7_1",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 38 points reads back as a polygon"
+  },
+  {
+    "where": "halo_8_1",
+    "what": "open line",
+    "detail": "Aperio freehand regions are closed: a line of 21 points reads back as a polygon"
+  }
+]

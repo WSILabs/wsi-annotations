@@ -152,6 +152,35 @@ bool known(const std::string& key, std::initializer_list<const char*> more) {
     return false;
 }
 
+// The formats' own blocks (formats.hpp): each kept for writing that format again.
+bool vendorKey(const std::string& k) { return k == "aperio" || k == "ndpa" || k == "halo" || k == "asap"; }
+
+// Another format's blocks can't go into this one; reported once per format, not per feature.
+template <class Drop>
+void foreignBlocks(const Document& doc, const char* own, Drop&& drop) {
+    std::map<std::string, std::pair<int, int>> n;  // key -> (layers and the document, features)
+    for (const Extra& e : doc.extra)
+        if (vendorKey(e.key) && e.key != own) n[e.key].first++;
+    for (const Layer& l : doc.layers) {
+        for (const Extra& e : l.extra)
+            if (vendorKey(e.key) && e.key != own) n[e.key].first++;
+        for (const Feature& f : l.features) {
+            const Json props(f.properties);
+            if (!yyjson_is_obj(props.root)) continue;
+            size_t i, max;
+            yyjson_val *k, *v;
+            yyjson_obj_foreach(props.root, i, max, k, v) {
+                const std::string key = yyjson_get_str(k);
+                if (vendorKey(key) && key != own) n[key].second++;
+            }
+        }
+    }
+    for (const auto& [key, c] : n)
+        drop("document", "format properties",
+             key + "'s own attributes (on " + std::to_string(c.second) + " features, " + std::to_string(c.first) +
+                 " layers or the document), kept for writing " + key + " again");
+}
+
 std::vector<std::string> otherProperties(const Json& props, std::initializer_list<const char*> more) {
     std::vector<std::string> out;
     if (!yyjson_is_obj(props.root)) return out;
@@ -159,7 +188,7 @@ std::vector<std::string> otherProperties(const Json& props, std::initializer_lis
     yyjson_val *k, *v;
     yyjson_obj_foreach(props.root, i, max, k, v) {
         const std::string key = yyjson_get_str(k);
-        if (!known(key, more)) out.push_back(key);
+        if (!known(key, more) && !vendorKey(key)) out.push_back(key);
     }
     return out;
 }
@@ -187,8 +216,9 @@ FormatWriteResult writeAperio(const Document& doc) {
     if (mpp > 0) setAttribute(root, "MicronsPerPixel", fixed(mpp, 6));
 
     if (!doc.classes.empty()) drop("document", "classes", "Aperio has no class list; each feature's class is a region attribute");
+    foreignBlocks(doc, "aperio", drop);
     for (const Extra& e : doc.extra)
-        if (e.key != "aperio") drop("document", "properties", "document key " + e.key);
+        if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
 
     std::set<std::string> layerIds;
     int nextLayer = 1;
@@ -224,7 +254,7 @@ FormatWriteResult writeAperio(const Document& doc) {
         if (l.fillOpacity != 0 || l.strokeWidth != 2 || l.opacity != 1 || l.type != "canvas")
             drop(l.id, "layer style", "fillOpacity, strokeWidth, opacity and type aren't in Aperio");
         for (const Extra& e : l.extra)
-            if (e.key != "aperio") drop(l.id, "properties", "layer key " + e.key);
+            if (!vendorKey(e.key)) drop(l.id, "properties", "layer key " + e.key);
 
         // ImageScope's order: InputAnnotationId (when it has one), Attributes, Regions, Plots.
         restoreScalars(a, aperio.root, {"attributes", "Attributes", "RegionAttributeHeaders"});
@@ -353,7 +383,6 @@ FormatWriteResult writeAperio(const Document& doc) {
                 drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate regions");
             if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
             if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
-            if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
             if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
 
             const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
@@ -458,16 +487,19 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                                                     std::to_string(std::llround((p.y - h / 2) * ny + oy))};
     };
 
+    foreignBlocks(doc, "ndpa", drop);
     if (!doc.classes.empty()) drop("document", "classes", "NDPA has no classes");
     if (doc.layers.size() > 1) drop("document", "layers", "NDPA has no layers: " + std::to_string(doc.layers.size()) + " merged");
-    for (const Extra& e : doc.extra) drop("document", "properties", "document key " + e.key);
+    for (const Extra& e : doc.extra)
+        if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
 
     pugi::xml_document x;
     pugi::xml_node root = x.append_child("annotations");
     std::set<std::string> ids;
     int nextId = 1;
     for (const Layer& l : doc.layers) {
-        for (const Extra& e : l.extra) drop(l.id, "properties", "layer key " + e.key);
+        for (const Extra& e : l.extra)
+            if (!vendorKey(e.key)) drop(l.id, "properties", "layer key " + e.key);
         for (const Feature& f : l.features) {
             const Json props(f.properties);
             yyjson_val* kept = props.get("ndpa");
@@ -647,6 +679,194 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
                 }
                 restoreScalars(ann, keptAnn, {"attributes", "closed", "measuretype", "icon", "stricon", "specialtype", "x", "y",
                                               "x1", "y1", "x2", "y2", "radius", "pointlist"});
+            }
+        }
+    }
+    out.text = save(x, true);
+    return out;
+}
+
+// ---- ASAP ----------------------------------------------------------------------------------
+
+FormatWriteResult writeAsap(const Document& doc) {
+    FormatWriteResult out;
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    foreignBlocks(doc, "asap", drop);
+    if (!doc.classes.empty()) drop("document", "classes", "ASAP has no class list; its groups are the layers");
+    for (const Extra& e : doc.extra)
+        if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
+
+    pugi::xml_document x;
+    pugi::xml_node root = x.append_child("ASAP_Annotations");
+    pugi::xml_node annotations = root.append_child("Annotations");
+    pugi::xml_node groupsNode = root.append_child("AnnotationGroups");
+
+    // Groups: one per layer but the reader's ungrouped one. Names must be unique, and not
+    // "None" (ASAP's word for no group).
+    std::vector<std::string> groupOf(doc.layers.size());
+    std::set<std::string> names;
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        const Layer& l = doc.layers[li];
+        if (l.id == "asap_ungrouped") continue;
+        std::string name = l.name.empty() ? "Group " + std::to_string(li + 1) : l.name;
+        if (names.count(name) || name == "None") {
+            std::string fresh;
+            for (int n = 2; names.count(fresh = name + " (" + std::to_string(n) + ")") || fresh == "None"; ++n) {}
+            drop(l.id, "layer name", "ASAP group names are unique: " + name + " written as " + fresh);
+            name = fresh;
+        }
+        names.insert(name);
+        groupOf[li] = name;
+    }
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        const Layer& l = doc.layers[li];
+        if (l.fillOpacity != 0 || l.strokeWidth != 2 || l.opacity != 1 || l.type != "canvas" || !l.visible || l.locked)
+            drop(l.id, "layer style", "fillOpacity, strokeWidth, opacity, type, visible and locked aren't in ASAP");
+        for (const Extra& e : l.extra)
+            if (!vendorKey(e.key)) drop(l.id, "properties", "layer key " + e.key);
+        if (groupOf[li].empty()) continue;
+        const Extra* la = extraOf(l.extra, "asap");
+        const Json asap(la ? la->json : "{}");
+        yyjson_val* kept = asap.get("attributes");
+        pugi::xml_node g = groupsNode.append_child("Group");
+        // The parent it had, if it's still here; a nested group keeps its own color (ASAP draws
+        // with the root's, which is the layer's).
+        std::string parent = str(yyjson_is_obj(kept) ? yyjson_obj_get(kept, "PartOfGroup") : nullptr);
+        if (parent.empty() || !names.count(parent) || parent == groupOf[li]) parent = "None";
+        std::string color = hexColor(l.color);
+        if (parent != "None" && yyjson_is_obj(kept) && yyjson_is_str(yyjson_obj_get(kept, "Color")))
+            color = str(yyjson_obj_get(kept, "Color"));
+        else if (yyjson_is_obj(kept) && yyjson_is_str(yyjson_obj_get(kept, "Color"))) {
+            Rgb was;  // the kept spelling (ASAP writes some colors in capitals) when it's the same color
+            const std::string k = str(yyjson_obj_get(kept, "Color"));
+            if (k.size() == 7 && k[0] == '#') {
+                const unsigned long v = std::strtoul(k.c_str() + 1, nullptr, 16);
+                was = Rgb{uint8_t((v >> 16) & 255), uint8_t((v >> 8) & 255), uint8_t(v & 255)};
+                if (was.r == l.color.r && was.g == l.color.g && was.b == l.color.b) color = k;
+            }
+        }
+        orderedAttributes(g, {{"Name", groupOf[li]}, {"PartOfGroup", parent}, {"Color", color}}, nullptr);
+        pugi::xml_node attrs = g.append_child("Attributes");
+        if (yyjson_val* list = asap.get("Attributes"); yyjson_is_arr(list)) {
+            size_t i, m;
+            yyjson_val* e;
+            yyjson_arr_foreach(list, i, m, e) restoreAttributes(attrs.append_child("Attribute"), e);
+        }
+    }
+
+    // Annotations in their original order when every id is the reader's asap_<n>; else by layer.
+    struct Item {
+        size_t layer;
+        const Feature* f;
+        long order;
+    };
+    std::vector<Item> items;
+    bool numbered = true;
+    for (size_t li = 0; li < doc.layers.size(); ++li)
+        for (const Feature& f : doc.layers[li].features) {
+            long n = -1;
+            if (f.id.rfind("asap_", 0) == 0 && f.id.size() > 5 && f.id.find_first_not_of("0123456789", 5) == std::string::npos)
+                n = std::strtol(f.id.c_str() + 5, nullptr, 10);
+            numbered = numbered && n >= 0;
+            items.push_back({li, &f, n});
+        }
+    if (numbered) std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.order < b.order; });
+
+    size_t count = 0;
+    for (const Item& it : items) {
+        const Layer& l = doc.layers[it.layer];
+        const Feature& f = *it.f;
+        const Json props(f.properties);
+        yyjson_val* kept = props.get("asap");
+        yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
+        const std::string type = str(props.get("type"));
+        const std::string hint = str(props.get("shape"));
+        const std::string group = groupOf[it.layer].empty() ? "None" : groupOf[it.layer];
+        // Its color: grouped, ASAP draws the group's, so the feature's own goes in Color only to
+        // keep it (reported if it differs from the layer's); ungrouped, its own or the layer's.
+        Rgb own = l.color;
+        const bool hasOwn = rgbOf(props.get("color"), &own);
+        std::string color = hexColor(own);
+        if (group != "None") {
+            if (hasOwn && !(own.r == l.color.r && own.g == l.color.g && own.b == l.color.b))
+                drop(f.id, "color", "ASAP draws an annotation in a group in the group's color");
+            if (!hasOwn && yyjson_is_obj(keptAttrs) && yyjson_is_str(yyjson_obj_get(keptAttrs, "Color")))
+                color = str(yyjson_obj_get(keptAttrs, "Color"));
+        }
+        if (hasOwn || group != "None") {
+            // the kept spelling when it's the same color
+            const std::string k = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "Color") : nullptr);
+            if (k.size() == 7 && k[0] == '#') {
+                const unsigned long v = std::strtoul(k.c_str() + 1, nullptr, 16);
+                const Rgb was{uint8_t((v >> 16) & 255), uint8_t((v >> 8) & 255), uint8_t(v & 255)};
+                const Rgb now = hasOwn ? own : l.color;
+                if (was.r == now.r && was.g == now.g && was.b == now.b) color = k;
+            }
+        }
+        if (const auto others = otherProperties(props, {"asap"}); !others.empty())
+            drop(f.id, "properties", "not in ASAP: " + joined(others));
+        for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
+
+        // What it is in ASAP, part by part (ASAP has no multi-part annotations).
+        std::vector<std::pair<std::string, geometry::Ring>> shapes;
+        const auto& parts = f.geometry.parts;
+        switch (f.geometry.type) {
+        case GeometryType::Point: shapes.push_back({"Dot", {parts[0][0][0]}}); break;
+        case GeometryType::MultiPoint: {
+            geometry::Ring all;
+            for (const auto& p : parts) all.push_back(p[0][0]);
+            shapes.push_back({"PointSet", all});
+            break;
+        }
+        case GeometryType::LineString:
+        case GeometryType::MultiLineString:
+            for (const auto& p : parts) {
+                const geometry::Ring& line = p[0];
+                if (line.size() == 2 && type == "measure") {
+                    shapes.push_back({"Measurement", line});
+                } else {
+                    drop(f.id, "open line",
+                         line.size() == 2 ? "ASAP's only open line is a measurement: written as one"
+                                          : "ASAP has only closed outlines and 2-point measurements: written as a polygon");
+                    shapes.push_back({line.size() == 2 ? "Measurement" : "Polygon", line});
+                }
+            }
+            break;
+        default:
+            for (const auto& p : parts) {
+                const geometry::Ring outline = openRing(p[0]);
+                if (p.size() > 1) drop(f.id, "holes", "ASAP has no holes: the outer ring only");
+                bool rect = outline.size() == 4;
+                for (size_t i = 0; rect && i < 4; ++i) {
+                    const auto& a = outline[i];
+                    const auto& b = outline[(i + 1) % 4];
+                    rect = a.x == b.x || a.y == b.y;
+                }
+                const std::string was = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "Type") : nullptr);
+                std::string t = hint == "spline" ? "Spline" : rect && (was == "Rectangle" || was.empty()) ? "Rectangle" : "Polygon";
+                if (hint == "ellipse" || hint == "square" || yyjson_is_num(props.get("radius")))
+                    drop(f.id, "shape hint", "ASAP has no ellipse, circle or square: written as a polygon");
+                shapes.push_back({t, outline});
+            }
+        }
+        if (shapes.size() > 1) drop(f.id, "multipart", std::to_string(shapes.size()) + " parts written as separate annotations");
+
+        for (size_t si = 0; si < shapes.size(); ++si) {
+            ++count;
+            const auto& [t, pts] = shapes[si];
+            std::string name = str(props.get("name"));
+            if (name.empty()) name = "Annotation " + std::to_string(count - 1);
+            if (si > 0) name += " (" + std::to_string(si + 1) + ")";
+            pugi::xml_node a = annotations.append_child("Annotation");
+            orderedAttributes(a, {{"Name", name}, {"Type", t}, {"PartOfGroup", group}, {"Color", color}}, nullptr);
+            pugi::xml_node cs = a.append_child("Coordinates");
+            for (size_t i = 0; i < pts.size(); ++i) {
+                pugi::xml_node c = cs.append_child("Coordinate");
+                c.append_attribute("Order") = std::to_string(i).c_str();
+                c.append_attribute("X") = num(pts[i].x).c_str();
+                c.append_attribute("Y") = num(pts[i].y).c_str();
             }
         }
     }

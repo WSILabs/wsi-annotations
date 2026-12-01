@@ -274,7 +274,8 @@ apps.
    schemas done** (2026-11-30): `schema/aperio.xsd` and `schema/ndpa.xsd`; every file the
    writers produce from the corpus fits them, and so does every file the viewers wrote.
 2. ASAP/CAMELYON XML; HALO XML (reading first). **ASAP reading done** (2026-11-30), from
-   ASAP 2.2 files and ASAP's source; splines read with the new `spline` shape hint. **HALO reading done** (2026-11-30), from
+   ASAP 2.2 files and ASAP's source; splines read with the new `spline` shape hint.
+   **ASAP writer** (2026-11-30): ASAP's own files come back identical; `schema/asap.xsd`. **HALO reading done** (2026-11-30), from
    one export checked against HALO's rendering; formats.md "HALO XML".
 3. HistomicsTK / Digital Slide Archive JSON.
 4. DICOM Microscopy Bulk Simple Annotations.
@@ -290,7 +291,8 @@ writer, once there's output to check and corpus samples to derive it from:
 | Format | Checked with | Source |
 |--------|--------------|--------|
 | Aperio XML, NDPA | XSD | Ours: the vendors publish none. Derived from the format docs and the corpus files the viewers wrote. |
-| ASAP, HALO, BioImagene XML | XSD | Ours, the same way, once there are samples. |
+| ASAP XML | XSD | Ours (`schema/asap.xsd`), from ASAP's source and the files ASAP 2.2 wrote. |
+| HALO, BioImagene XML | XSD | Ours, the same way, once they have writers. |
 | HistomicsTK | JSON Schema | large_image's own annotation schema. |
 | Plain GeoJSON | JSON Schema | geojson.org's; QuPath's conventions as a small schema of ours on top. |
 | DICOM ANN | DICOM validation | `dciodvfy` (dicom3tools). |
@@ -308,6 +310,25 @@ writer, once there's output to check and corpus samples to derive it from:
   (WSILabs/openscope-qt#2).
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
+
+## Waiting on the maintainer
+
+Things only a person with the apps, licenses or slides can do. Kept current as work lands;
+tick them off here.
+
+- [ ] **HALO:** confirm the version that made `corpus/formats/halo/` (probably 4.4), and
+      whether HALO treats an unclosed `Polygon` as an area (do layers 7 and 8's small
+      loops show an area, or exclude tissue from an analysis?). formats.md, "HALO XML".
+- [ ] **QuPath samples** for `corpus/formats/qupath/`: a GeoJSON export from QuPath with
+      a few shapes (rectangle, ellipse, polygon with a hole, line, points), classes, and a
+      multipolygon, plus a screenshot. The reader is untested on real QuPath files.
+- [ ] **wsi-viewer samples** for `corpus/formats/wsi-viewer/`, the same way.
+- [ ] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
+      schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
+      in ImageScope, NDP.view and ASAP, with a screenshot of each
+      (`corpus/written/README.md` says which and how).
+- [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
+      GitHub releases). Nothing is published until then.
 
 ## Open questions
 

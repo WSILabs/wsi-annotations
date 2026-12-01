@@ -1,0 +1,17 @@
+[
+  {
+    "where": "document",
+    "what": "format properties",
+    "detail": "aperio's own attributes (on 33 features, 12 layers or the document), kept for writing aperio again"
+  },
+  {
+    "where": "aperio_4_1",
+    "what": "open line",
+    "detail": "ASAP's only open line is a measurement: written as one"
+  },
+  {
+    "where": "aperio_7_1",
+    "what": "shape hint",
+    "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  }
+]
