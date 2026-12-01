@@ -29,6 +29,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         (void)writeAsap(r.document);
         (void)writeGeojson(r.document);
         (void)writeHistomicstk(r.document);
+        (void)writeDicom(r.document);  // without a slide: a document read from DICOM, else needs-slide
     } catch (const ReadError&) {
         // Unreadable input is reported, not a crash.
     }

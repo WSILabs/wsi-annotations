@@ -1,7 +1,8 @@
-// A small DICOM Part 10 parser: enough for Microscopy Bulk Simple Annotations (formats.md,
-// "DICOM"). Explicit and implicit VR little endian; sequences and items of defined and
-// undefined length; values kept as views into the caller's bytes. Not a general DICOM
-// library: no big endian, no deflate, no pixel data decoding.
+// A small DICOM Part 10 parser and writer: enough for Microscopy Bulk Simple Annotations
+// (formats.md, "DICOM"). Reads explicit and implicit VR little endian, sequences and items of
+// defined and undefined length, values kept as views into the caller's bytes; writes explicit
+// VR little endian with defined lengths. Not a general DICOM library: no big endian, no
+// deflate, no pixel data decoding.
 #pragma once
 
 #include <cstdint>
@@ -35,7 +36,8 @@ constexpr uint32_t tag(uint16_t group, uint16_t element) { return uint32_t(group
 bool isPart10(std::string_view bytes);
 
 // Throws ReadError ("not-a-document", "unsupported", "parse") on anything it can't read.
-File parse(std::string_view bytes);
+// headerOnly: stops before the pixel data (7FE0,0010), so a slide's first megabytes will do.
+File parse(std::string_view bytes, bool headerOnly = false);
 
 const Element* find(const Dataset& d, uint32_t t);
 
@@ -56,5 +58,24 @@ const char* keyword(uint32_t t);
 
 // "gggg,eeee", upper-case hex.
 std::string tagText(uint32_t t);
+
+// An element of the parser's dictionary by keyword: its tag and VR. False if it isn't there.
+bool lookup(std::string_view keyword, uint32_t* tag, const char** vr);
+
+// ---- writing --------------------------------------------------------------------------------
+
+// An element to write: its value's bytes (strings unpadded; the writer pads them), or a
+// sequence's items.
+struct Out {
+    uint32_t tag = 0;
+    std::string vr;
+    std::string bytes;
+    std::vector<std::vector<Out>> items;
+};
+using OutSet = std::vector<Out>;
+
+// A Part 10 file: preamble, DICM, the meta group (with its length) and the dataset, in
+// explicit VR little endian with defined lengths, every dataset in tag order.
+std::string write(OutSet meta, OutSet data);
 
 }  // namespace wsiannotations::dicom

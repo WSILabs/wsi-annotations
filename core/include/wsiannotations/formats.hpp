@@ -93,6 +93,19 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
 // layer, whose annotations are in no group), annotations in their original order.
 FormatWriteResult writeAsap(const Document& doc);
 
+// DICOM Microscopy Bulk Simple Annotations (formats.md, DICOM "Writing"): a Part 10 file
+// (text holds its bytes) on the slide's full-resolution image. The slide's identity (study,
+// patient, the image's UIDs) comes from `slide`, the slide's DICOM file (any instance of its
+// full-resolution image; its first megabytes will do: the pixel data isn't read), or else
+// from what the reader kept of a DICOM document. An annotation group per layer, class and
+// graphic type.
+struct DicomWriteOptions {
+    std::string slide;
+    std::string sopInstanceUid, seriesInstanceUid;  // new 2.25 UIDs when empty
+    std::string contentDate, contentTime;           // now (UTC) when empty: YYYYMMDD, HHMMSS
+};
+FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& options = {});
+
 // Plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): a FeatureCollection of every
 // layer's features in order, properties as they are, with objectType "annotation" added
 // when missing and the layer's color when a feature has neither a color nor a class. What

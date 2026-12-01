@@ -167,6 +167,15 @@ std::string jsonQuote(const std::string& s) {
     return out + "\"";
 }
 
+
+// The drops as a JSON list of {where, what, detail}.
+std::string dropsJson(const std::vector<Drop>& drops) {
+    std::string list = "[";
+    for (size_t i = 0; i < drops.size(); ++i)
+        list += std::string(i ? "," : "") + "{\"where\":" + jsonQuote(drops[i].where) + ",\"what\":" +
+                jsonQuote(drops[i].what) + ",\"detail\":" + jsonQuote(drops[i].detail) + "}";
+    return list + "]";
+}
 }  // namespace
 
 extern "C" {
@@ -228,13 +237,23 @@ wsiannotations_status wsiannotations_document_write(const wsiannotations_documen
         } else {
             return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, geojson, histomicstk, aperio, ndpa or asap");
         }
-        if (drops) {
-            std::string list = "[";
-            for (size_t i = 0; i < w.drops.size(); ++i)
-                list += std::string(i ? "," : "") + "{\"where\":" + jsonQuote(w.drops[i].where) + ",\"what\":" +
-                        jsonQuote(w.drops[i].what) + ",\"detail\":" + jsonQuote(w.drops[i].detail) + "}";
-            if (auto st = giveString(list + "]", drops, nullptr)) return st;
-        }
+        if (drops)
+            if (auto st = giveString(dropsJson(w.drops), drops, nullptr)) return st;
+        return giveString(w.text, out, size);
+    });
+}
+
+wsiannotations_status wsiannotations_document_write_dicom(const wsiannotations_document* doc, const char* slide,
+                                                          size_t slide_size, char** out, size_t* size, char** drops) {
+    if (!doc || !out || !size || (!slide && slide_size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (drops) *drops = nullptr;
+    return guarded([&] {
+        DicomWriteOptions o;
+        if (slide) o.slide.assign(slide, slide_size);
+        const FormatWriteResult w = writeDicom(doc->doc, o);
+        if (drops)
+            if (auto st = giveString(dropsJson(w.drops), drops, nullptr)) return st;
         return giveString(w.text, out, size);
     });
 }

@@ -294,6 +294,8 @@ apps.
 4. DICOM Microscopy Bulk Simple Annotations. **Reading done** (2026-12-01), with our own
    small DICOM parser (pydicom in the reference reader as the check), from highdicom's
    sample, three from IDC and two synthetic ones; Supplement 255's elements kept.
+   **Writing done** (2026-12-01), on the slide's own DICOM file; read back by highdicom.
+   Not yet checked with `dciodvfy` (dicom3tools), the standard's validator.
 5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
    sample. Current Roche/VENTANA software only if it
    turns out to export portable files.

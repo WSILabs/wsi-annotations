@@ -48,6 +48,8 @@ _SIGNATURES = {
     "wsiannotations_document_write_json": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_int, c_void_pp, c_size_p]),
     "wsiannotations_document_write": (
         ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_size_p, c_void_pp]),
+    "wsiannotations_document_write_dicom": (
+        ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, c_void_pp, c_size_p, c_void_pp]),
     "wsiannotations_document_read": (
         ctypes.c_int,
         [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_char_pp]),
@@ -136,6 +138,14 @@ for _name, (_res, _args) in _SIGNATURES.items():
 
 READ_BEST_EFFORT = 1
 WRITE_PRETTY = 1
+
+
+def take_bytes(ptr, size):
+    """Copies a library-owned buffer into bytes and frees it."""
+    try:
+        return ctypes.string_at(ptr, size)
+    finally:
+        lib.wsiannotations_free(ptr)
 
 
 def take_string(ptr, size):

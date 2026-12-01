@@ -524,8 +524,31 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
 
 ### Writing
 
-Not yet. Polygons with holes and `negative: true` features can't be written in
-Supplement 222; they'd be reported as dropped (Supplement 255 would carry them).
+- **On a slide:** an annotation file joins the slide's study and refers to its
+  full-resolution image, so the writer takes the slide's DICOM file (any instance of that
+  image; only its header is read, so its first megabytes will do). It must be a whole-slide
+  image (`VL Whole Slide Microscopy Image`), its `ImageType` `VOLUME`, and, when the
+  document has the slide's size, a total pixel matrix of that size (another level's
+  coordinates would be wrong). A document read from DICOM may instead reuse what the reader
+  kept (study, patient, the image it was on). Otherwise writing refuses ("needs-slide").
+- **The file:** a new instance in a new series of the slide's study: Supplement 222, explicit
+  VR little endian, `2D`, `VOLUME`, new 2.25 UIDs, the slide's patient and study fields,
+  `ReferencedImageSequence` and `ReferencedSeriesSequence` to the image, and this library
+  as the equipment.
+- **Groups:** one per layer, class and graphic type, in order: a point `POINT`, a line
+  `POLYLINE`, a polygon `ELLIPSE` (ellipse or circle hint, or a turned ellipse the reader
+  made), `RECTANGLE` (an axis-aligned 4-corner ring, or one from a `RECTANGLE` group), else
+  `POLYGON`; a Multi* feature an annotation per part. Labeled by the layer's name (by the
+  class when a layer has several), colored by the class's color or the layer's (CIELab).
+  Codes: what the reader kept while it's still the group's class, else a local code
+  (`99WSIANN`) named after the class. Coordinates as 32-bit floats when every one is exactly
+  one, else doubles. A layer the reader made from a group gets its generation type,
+  algorithm and measurements (`dicom.measurements`, with their kept definitions) back.
+- **Reported, once per kind:** holes (Supplement 222 has none: outer rings are written),
+  `negative` regions, names, arrows and rulers (lines), splines and circles, features' own
+  colors, multi-part features, the class list, and other properties.
+- The corpus samples come back the same, but for the synthetic one's 2-point polygon, which
+  reads as a line and so goes out as one.
 
 ## Not yet researched
 

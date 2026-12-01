@@ -2,6 +2,7 @@
 // and 10 (transfer syntaxes); PS3.10 7.1 (the file meta information).
 #include "dicom.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,18 @@ struct DictEntry {
     const char* keyword;
 };
 const DictEntry kDictionary[] = {
+    {tag(0x0008, 0x0008), "CS", "ImageType"},
+    {tag(0x0008, 0x0020), "DA", "StudyDate"},
+    {tag(0x0008, 0x0030), "TM", "StudyTime"},
+    {tag(0x0008, 0x0050), "SH", "AccessionNumber"},
+    {tag(0x0008, 0x0090), "PN", "ReferringPhysicianName"},
+    {tag(0x0008, 0x0119), "UC", "LongCodeValue"},
+    {tag(0x0008, 0x1030), "LO", "StudyDescription"},
+    {tag(0x0010, 0x0030), "DA", "PatientBirthDate"},
+    {tag(0x0010, 0x0040), "CS", "PatientSex"},
+    {tag(0x0018, 0x1000), "LO", "DeviceSerialNumber"},
+    {tag(0x0048, 0x0006), "UL", "TotalPixelMatrixColumns"},
+    {tag(0x0048, 0x0007), "UL", "TotalPixelMatrixRows"},
     {tag(0x0008, 0x0005), "CS", "SpecificCharacterSet"},
     {tag(0x0008, 0x0016), "UI", "SOPClassUID"},
     {tag(0x0008, 0x0018), "UI", "SOPInstanceUID"},
@@ -109,7 +122,7 @@ bool longVr(const char* vr) {
 
 class Parser {
 public:
-    explicit Parser(std::string_view b) : b_(b) {}
+    explicit Parser(std::string_view b, bool headerOnly = false) : b_(b), headerOnly_(headerOnly) {}
 
     uint16_t u16(size_t at) const {
         return uint16_t(uint8_t(b_[at]) | uint8_t(b_[at + 1]) << 8);
@@ -201,6 +214,7 @@ public:
                 return pos + 8;
             }
             if (t == kItem || t == kSequenceEnd) fail("item or sequence delimiter out of place", pos);
+            if (headerOnly_ && depth == 0 && t >= tag(0x7FE0, 0x0010)) return end;  // the pixel data: stop
             out->emplace_back();
             pos = element(pos, end, implicit, depth, &out->back());
         }
@@ -221,6 +235,7 @@ public:
 
 private:
     std::string_view b_;
+    bool headerOnly_ = false;
 };
 
 }  // namespace
@@ -233,9 +248,9 @@ const char* keyword(uint32_t t) {
 
 bool isPart10(std::string_view bytes) { return bytes.size() >= 132 && bytes.substr(128, 4) == "DICM"; }
 
-File parse(std::string_view bytes) {
+File parse(std::string_view bytes, bool headerOnly) {
     if (!isPart10(bytes)) throw ReadError("not a DICOM file: no DICM after the 128-byte preamble", "not-a-document");
-    Parser p(bytes);
+    Parser p(bytes, headerOnly);
     File f;
     size_t pos = 132;
     while (bytes.size() - pos >= 2 && p.u16(pos) == 0x0002) {
@@ -250,6 +265,81 @@ File parse(std::string_view bytes) {
     f.implicitVr = f.transferSyntax == "1.2.840.10008.1.2";
     p.dataset(pos, bytes.size(), f.implicitVr, 0, false, &f.data);
     return f;
+}
+
+bool lookup(std::string_view keyword, uint32_t* t, const char** vr) {
+    for (const DictEntry& e : kDictionary)
+        if (keyword == e.keyword) {
+            *t = e.tag;
+            *vr = e.vr;
+            return true;
+        }
+    return false;
+}
+
+namespace {
+
+void put16(std::string* s, uint16_t v) {
+    *s += char(v & 0xFF);
+    *s += char(v >> 8);
+}
+void put32(std::string* s, uint32_t v) {
+    for (int k = 0; k < 4; ++k) *s += char((v >> (8 * k)) & 0xFF);
+}
+
+std::string encode(OutSet set);
+
+// One element, explicit VR little endian; strings padded to even length (UI with NUL).
+std::string encodeElement(const Out& e) {
+    std::string value;
+    if (e.vr == "SQ") {
+        for (const OutSet& item : e.items) {
+            const std::string body = encode(item);
+            put16(&value, 0xFFFE);
+            put16(&value, 0xE000);
+            put32(&value, uint32_t(body.size()));
+            value += body;
+        }
+    } else {
+        value = e.bytes;
+        if (value.size() % 2) value += e.vr == "UI" || e.vr == "OB" || e.vr == "UN" ? '\0' : ' ';
+    }
+    std::string out;
+    put16(&out, uint16_t(e.tag >> 16));
+    put16(&out, uint16_t(e.tag & 0xFFFF));
+    out += e.vr;
+    if (longVr(e.vr.c_str())) {
+        put16(&out, 0);
+        put32(&out, uint32_t(value.size()));
+    } else {
+        if (value.size() > 0xFFFF) throw ReadError("DICOM: a " + e.vr + " value too long to write", "write");
+        put16(&out, uint16_t(value.size()));
+    }
+    return out + value;
+}
+
+std::string encode(OutSet set) {
+    std::stable_sort(set.begin(), set.end(), [](const Out& a, const Out& b) { return a.tag < b.tag; });
+    std::string out;
+    for (const Out& e : set) out += encodeElement(e);
+    return out;
+}
+
+}  // namespace
+
+std::string write(OutSet meta, OutSet data) {
+    // The meta group's length element first, counting the rest of the group.
+    meta.erase(std::remove_if(meta.begin(), meta.end(), [](const Out& e) { return e.tag == tag(0x0002, 0x0000); }),
+               meta.end());
+    const std::string body = encode(meta);
+    std::string length;
+    put32(&length, uint32_t(body.size()));
+    std::string out(128, '\0');
+    out += "DICM";
+    out += encodeElement(Out{tag(0x0002, 0x0000), "UL", length, {}});
+    out += body;
+    out += encode(std::move(data));
+    return out;
 }
 
 const Element* find(const Dataset& d, uint32_t t) {
