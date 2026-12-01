@@ -425,7 +425,11 @@ Not yet.
 In rough priority order:
 
 1. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
-   writes it.
+   writes it. Samples in `corpus/formats/dicom-ann/`. No holes: Supplement 222 forbids
+   them (and keyholing). Supplement 255 (Microscopy Bulk Enhanced Annotations, public
+   comment draft, 2026; tags not yet assigned) adds mutual exclusivity between groups,
+   with an order that says which wins where they overlap: holes and exclusions, like
+   Aperio's and HALO's negative regions.
 2. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
 3. **COCO and masks**: export for ML.

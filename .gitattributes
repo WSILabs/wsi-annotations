@@ -2,3 +2,5 @@
 schema/**/*.json text eol=lf
 # Files the writers make: compared byte for byte with what they make now.
 corpus/written/** text eol=lf
+# DICOM files are binary.
+*.dcm binary
