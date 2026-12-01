@@ -628,3 +628,10 @@ TEST_CASE("DICOM: NaN, infinite and overflowing values are skipped or nulled, an
     CHECK(json.find("nan") == std::string::npos);
     CHECK(json.find("inf") == std::string::npos);
 }
+
+TEST_CASE("DICOM: a rectangle whose last corner is its first is read without reading past it") {
+    const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/fuzz/regressions/dicom-rectangle-closed.dcm"));
+    REQUIRE(r.document.layers.size() == 5);
+    CHECK(r.document.layers[2].features.size() == 3);
+    CHECK(r.document.layers[2].features[0].properties.find("square") == std::string::npos);
+}

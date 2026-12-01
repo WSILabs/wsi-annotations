@@ -1373,8 +1373,12 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 geometry::Bounds bb = geometry::bounds(geometry::Shape{{}, {}, {{ring}}});
                 const double w = bb.x1 - bb.x0, h = bb.y1 - bb.y0, size = std::max(w, h);
                 bool aligned = size > 0;
-                for (size_t k = 0; aligned && k < 4; ++k)
-                    aligned = level(ring[k].x - ring[k + 1].x, size) || level(ring[k].y - ring[k + 1].y, size);
+                // The 4 corners' edges, around (the ring has 4 points when the last corner is the first).
+                for (size_t k = 0; aligned && k < 4; ++k) {
+                    const geometry::Point& p = pts[k];
+                    const geometry::Point& q = pts[(k + 1) % 4];
+                    aligned = level(p.x - q.x, size) || level(p.y - q.y, size);
+                }
                 if (aligned && level(w - h, size) && std::min(w, h) > 1e-6 * size) hint = "square";
             } else if (type == "ELLIPSE") {
                 // The major axis's ends, then the minor axis's.

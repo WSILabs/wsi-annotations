@@ -769,7 +769,7 @@ def read_dicom(path, slide):
                 size = max(w, h)
                 tol = 1e-6 * size
                 aligned = size > 0 and all(abs(p[0] - q[0]) <= tol or abs(p[1] - q[1]) <= tol
-                                           for p, q in zip(ring, ring[1:]))
+                                           for p, q in zip(pts, pts[1:] + pts[:1]))
                 if aligned and abs(w - h) <= tol and min(w, h) > tol:
                     hint = "square"
             elif kind == "ELLIPSE":
