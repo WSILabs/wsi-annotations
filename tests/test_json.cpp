@@ -635,3 +635,31 @@ TEST_CASE("DICOM: a rectangle whose last corner is its first is read without rea
     CHECK(r.document.layers[2].features.size() == 3);
     CHECK(r.document.layers[2].features[0].properties.find("square") == std::string::npos);
 }
+
+TEST_CASE("GeoJSON writer: every layer's features in one collection, objectType and color added, the rest reported") {
+    const Document doc = readJson(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/schema/tests/valid/every-key.json")).document;
+    const FormatWriteResult w = writeGeojson(doc);
+    CHECK(detectFormat(w.text) == Format::Json);
+    std::set<std::string> what;
+    for (const Drop& d : w.drops) what.insert(d.what);
+    CHECK(what.count("layers") == 1);
+    CHECK(what.count("classes") == 1);
+    ReadOptions o;
+    o.name = "back";
+    const ReadResult back = readJson(w.text, o);
+    REQUIRE(back.document.layers.size() == 1);
+    size_t n = 0;
+    for (const Layer& l : doc.layers) n += l.features.size();
+    REQUIRE(back.document.layers[0].features.size() == n);
+    size_t k = 0;
+    for (const Layer& l : doc.layers)
+        for (const Feature& f : l.features) {
+            const Feature& g = back.document.layers[0].features[k++];
+            CHECK(g.id == f.id);
+            CHECK(g.geometry.parts == f.geometry.parts);
+            CHECK(g.properties.find("\"objectType\"") != std::string::npos);
+            const bool hadLook = f.properties.find("\"color\"") != std::string::npos ||
+                                 f.properties.find("\"classification\"") != std::string::npos;
+            CHECK((hadLook || g.properties.find("\"color\"") != std::string::npos));
+        }
+}

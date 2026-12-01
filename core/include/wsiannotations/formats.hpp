@@ -93,4 +93,10 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
 // layer, whose annotations are in no group), annotations in their original order.
 FormatWriteResult writeAsap(const Document& doc);
 
+// Plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): a FeatureCollection of every
+// layer's features in order, properties as they are, with objectType "annotation" added
+// when missing and the layer's color when a feature has neither a color nor a class. What
+// GeoJSON has no place for (layers, the class list, the slide block) is reported.
+FormatWriteResult writeGeojson(const Document& doc, bool pretty = false);
+
 }  // namespace wsiannotations

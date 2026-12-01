@@ -18,14 +18,15 @@ import wsiannotations as wa
 
 CORPUS = Path(__file__).resolve().parent.parent
 OUT = CORPUS / "written"
-EXT = {"aperio": ".xml", "ndpa": ".ndpa", "asap": ".xml"}
+EXT = {"aperio": ".xml", "ndpa": ".ndpa", "asap": ".xml", "geojson": ".geojson"}
 
 # (source sample, slide it belongs to, formats to write it to). Each target's slide must be the
-# one its viewer opens: Aperio and ASAP files go with CMU-1-Small-Region.svs, NDPA with CMU-1.ndpi.
+# one its viewer opens: Aperio, ASAP and GeoJSON (QuPath) files go with CMU-1-Small-Region.svs,
+# NDPA with CMU-1.ndpi.
 SOURCES = [
     ("formats/halo/CMU-1-Small-Region.one-of-each.annotations", "CMU-1-Small-Region", ["aperio", "asap"]),
     ("formats/asap/CMU-1-Small-Region.one-of-each.xml", "CMU-1-Small-Region", ["aperio"]),
-    ("formats/aperio/CMU-1-Small-Region.one-of-each.xml", "CMU-1-Small-Region", ["asap"]),
+    ("formats/aperio/CMU-1-Small-Region.one-of-each.xml", "CMU-1-Small-Region", ["asap", "geojson"]),
     ("formats/ndpa/CMU-1.one-of-each.ndpa", "CMU-1", ["ndpa"]),
 ]
 

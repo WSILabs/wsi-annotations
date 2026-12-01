@@ -1,0 +1,17 @@
+[
+  {
+    "where": "document",
+    "what": "layers",
+    "detail": "GeoJSON has no layers: 11 merged, in order"
+  },
+  {
+    "where": "document",
+    "what": "slide",
+    "detail": "GeoJSON has no slide block: the slide's size and resolution aren't written"
+  },
+  {
+    "where": "document",
+    "what": "format properties",
+    "detail": "aperio's own attributes on the document and layers (12) aren't written; features keep theirs"
+  }
+]

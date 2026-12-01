@@ -13,6 +13,7 @@
 
 #include "pugixml.hpp"
 #include "wsiannotations/formats.hpp"
+#include "wsiannotations/json.hpp"
 #include "yyjson.h"
 
 namespace wsiannotations {
@@ -884,6 +885,78 @@ FormatWriteResult writeAsap(const Document& doc) {
         }
     }
     out.text = save(x, true);
+    return out;
+}
+
+// ---- Plain and QuPath GeoJSON ----------------------------------------------------------------
+
+FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
+    FormatWriteResult out;
+    auto drop = [&](std::string where, std::string what, std::string detail) {
+        out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
+    };
+    if (doc.layers.size() > 1)
+        drop("document", "layers", "GeoJSON has no layers: " + std::to_string(doc.layers.size()) + " merged, in order");
+    else if (doc.layers.size() == 1)
+        drop("document", "layers", "GeoJSON has no layers: layer " + doc.layers[0].id + "'s name and style aren't written");
+    if (!doc.classes.empty()) drop("document", "classes", "GeoJSON has no class list; features keep their classification");
+    if (doc.slide) drop("document", "slide", "GeoJSON has no slide block: the slide's size and resolution aren't written");
+    // A format's blocks on the document and layers, once per format (features keep theirs).
+    std::map<std::string, int> blocks;
+    for (const Extra& e : doc.extra) {
+        if (vendorKey(e.key)) blocks[e.key]++;
+        else drop("document", "properties", "document key " + e.key);
+    }
+    for (const Layer& l : doc.layers)
+        for (const Extra& e : l.extra) {
+            if (vendorKey(e.key)) blocks[e.key]++;
+            else drop(l.id, "properties", "layer key " + e.key);
+        }
+    for (const auto& [key, n] : blocks)
+        drop("document", "format properties",
+             key + "'s own attributes on the document and layers (" + std::to_string(n) +
+                 ") aren't written; features keep theirs");
+
+    // The canonical writer's features, as they are, in one collection.
+    const std::string canonical = writeJson(doc);
+    std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> in(yyjson_read(canonical.data(), canonical.size(), 0), yyjson_doc_free);
+    std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_mut_doc_new(nullptr), yyjson_mut_doc_free);
+    yyjson_mut_val* root = yyjson_mut_obj(m.get());
+    yyjson_mut_doc_set_root(m.get(), root);
+    yyjson_mut_obj_add_str(m.get(), root, "type", "FeatureCollection");
+    yyjson_mut_val* features = yyjson_mut_arr(m.get());
+    yyjson_val* layers = yyjson_obj_get(yyjson_doc_get_root(in.get()), "layers");
+    size_t li = 0;
+    yyjson_val* l;
+    yyjson_arr_iter it = yyjson_arr_iter_with(layers);
+    while ((l = yyjson_arr_iter_next(&it))) {
+        const Rgb c = doc.layers[li++].color;
+        yyjson_val* fc = yyjson_obj_get(l, "features");
+        yyjson_val* f;
+        yyjson_arr_iter fit = yyjson_arr_iter_with(yyjson_obj_get(fc, "features"));
+        while ((f = yyjson_arr_iter_next(&fit))) {
+            yyjson_mut_val* mf = yyjson_val_mut_copy(m.get(), f);
+            yyjson_mut_val* props = yyjson_mut_obj_get(mf, "properties");
+            if (!yyjson_mut_is_obj(props)) {
+                props = yyjson_mut_obj(m.get());
+                yyjson_mut_obj_put(mf, yyjson_mut_str(m.get(), "properties"), props);
+            }
+            // QuPath imports only what has an objectType; plain readers keep the look.
+            if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
+            if (!yyjson_mut_obj_get(props, "color") && !yyjson_mut_obj_get(props, "classification")) {
+                yyjson_mut_val* rgb = yyjson_mut_arr(m.get());
+                for (int v : {int(c.r), int(c.g), int(c.b)}) yyjson_mut_arr_add_int(m.get(), rgb, v);
+                yyjson_mut_obj_add_val(m.get(), props, "color", rgb);
+            }
+            yyjson_mut_arr_append(features, mf);
+        }
+    }
+    yyjson_mut_obj_add_val(m.get(), root, "features", features);
+    size_t len = 0;
+    char* s = yyjson_mut_write(m.get(), pretty ? YYJSON_WRITE_PRETTY_TWO_SPACES : 0, &len);
+    if (!s) throw std::runtime_error("writing GeoJSON failed");
+    out.text.assign(s, len);
+    std::free(s);
     return out;
 }
 

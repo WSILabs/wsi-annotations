@@ -715,7 +715,8 @@ class Document:
         return _capi.take_string(out.value, size.value)
 
     def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
-        """(text, drops): the document as "json", "aperio", "asap" or "ndpa" (which needs the slide's
+        """(text, drops): the document as "json", "geojson" (plain and QuPath), "aperio", "asap" or
+        "ndpa" (which needs the slide's
         geometry: slide, or the document's slide block), and what that format couldn't hold,
         as a list of {"where", "what", "detail"}."""
         out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
@@ -728,12 +729,13 @@ class Document:
 
     def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
               pretty: bool = True) -> list:
-        """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, else canonical
-        JSON) unless `format` says (an ASAP file is .xml too: say format="asap"); returns what
-        the format couldn't hold."""
+        """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, .geojson GeoJSON,
+        else canonical JSON) unless `format` says (an ASAP file is .xml too: say format="asap");
+        returns what the format couldn't hold."""
         if format is None:
             name = os.fspath(path).lower()
-            format = "aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa") else "json"
+            format = ("aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa")
+                      else "geojson" if name.endswith(".geojson") else "json")
         text, drops = self.to_format(format, slide=slide, pretty=pretty)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text if text.endswith("\n") else text + "\n")

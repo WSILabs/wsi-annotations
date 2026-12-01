@@ -334,8 +334,8 @@ tick them off here.
       annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s
       sample is hand-written from the schema.
 - [ ] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
-      schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
-      in ImageScope, NDP.view and ASAP, with a screenshot of each
+      schema doesn't prove the viewer opens a file): the six files in `corpus/written/`
+      in ImageScope, NDP.view, ASAP and QuPath, with a screenshot of each
       (`corpus/written/README.md` says which and how).
 - [ ] **DICOM annotations from other tools** (optional): the WG-26 connectathons' `ANN`
       objects, which the 2024 requirements say are made public after each event but which
