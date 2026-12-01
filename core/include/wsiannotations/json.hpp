@@ -32,6 +32,9 @@ struct ReadOptions {
     // physical units need it (NDPA); where a file also says (a document's slide block,
     // Aperio's MicronsPerPixel), the slide wins and a mismatch is reported (model.md).
     std::optional<Slide> slide;
+    // Where generated ids (<tool>_<epoch ms>, model.md) count from: now when unset. Tests
+    // set it (0) so a file without ids reads the same every time.
+    std::optional<long long> idClock;
 };
 
 struct ReadResult {

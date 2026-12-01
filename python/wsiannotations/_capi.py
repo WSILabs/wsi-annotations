@@ -137,6 +137,7 @@ for _name, (_res, _args) in _SIGNATURES.items():
     _f.argtypes = _args
 
 READ_BEST_EFFORT = 1
+READ_REPRODUCIBLE_IDS = 2
 WRITE_PRETTY = 1
 
 

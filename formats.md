@@ -84,9 +84,13 @@ The same file as plain GeoJSON, read with QuPath's property meanings.
 
 - `classification {name, color}`, `name`, `color`, `isLocked`, `objectType`
   (`annotation`, `detection`, also `cell`, `tile`, `tma`?) have meanings in QuPath.
+- **QuPath 0.3's spellings,** `object_type` and the classification's `colorRGB` (packed
+  ARGB), are read as `objectType` and `color` (model.md). QuPath's changelog has the
+  switch to `object_type` in 0.3.0 and to `objectType` and `color` in 0.4.0; its current
+  reader still takes `object_type`, with a warning.
 - **To check:** whether QuPath keeps other properties on import and re-export; how it
   handles `MultiPoint` (its points annotations) and `LineString`; its measurement block
-  (`measurements`); older files' packed ARGB colors.
+  (`measurements`).
 
 ## wsi-viewer
 
@@ -292,6 +296,21 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
 - **Kept under `halo`:** every attribute of the root (if any), layer and region
   (`HasEndcaps`'s meaning is unknown: the sample's ruler has `0` and is drawn with end caps).
 - Regions have no text, class or color of their own in this export.
+
+### HALO's GeoJSON export
+
+HALO also exports GeoJSON (`corpus/formats/geojson/CMU-1-Small-Region.halo-one-of-each.geojson`,
+the same 52 regions). It's QuPath 0.3's form, so the library reads it as GeoJSON, but it
+loses much of what the XML has: prefer the XML.
+
+- **Exclusions are gone:** HALO warns that "all exclusion regions are converted to regular
+  annotation regions for GeoJSON compatibility", and nothing marks them.
+- **Lines and areas look the same:** every freehand `Polygon` is a `LineString`, closed or
+  not, though HALO measures them all as areas; only rectangles (closed `Polygon`s) and
+  ellipses (101-position rings, no hint) come out as polygons.
+- **Rulers** are plain 2-point `LineString`s; **pins** `Point`s.
+- **Layers** are only each feature's `classification.name` (with the layer's color as
+  `colorRGB`); `object_type` and `isLocked` as QuPath 0.3 wrote them.
 
 ### Writing
 

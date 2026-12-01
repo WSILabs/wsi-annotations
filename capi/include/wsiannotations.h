@@ -108,6 +108,7 @@ WSIANNOTATIONS_API void wsiannotations_free(void* p);
 
 /* Flags for wsiannotations_document_read_json. */
 #define WSIANNOTATIONS_READ_BEST_EFFORT 1 /* read a newer major version best effort */
+#define WSIANNOTATIONS_READ_REPRODUCIBLE_IDS 2 /* generated ids count from 0, not the clock (tests) */
 
 /* Reads a canonical document, or plain/QuPath GeoJSON (a FeatureCollection, a Feature or
  * a bare array of features, put in one layer called `name`; null means "Annotations").

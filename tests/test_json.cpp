@@ -726,3 +726,25 @@ TEST_CASE("DICOM writer: a DICOM document written back reads the same; others ne
         CHECK(e.code() == "needs-slide");
     }
 }
+
+TEST_CASE("QuPath 0.3's spellings: object_type and classification.colorRGB read as objectType and color") {
+    const std::string in = R"({"type":"FeatureCollection","features":[
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},
+       "properties":{"object_type":"annotation","classification":{"name":"Tumor","colorRGB":-2219}}},
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[3,4]},
+       "properties":{"object_type":"cell","objectType":"detection"}}]})";
+    ReadOptions o;
+    o.idClock = 0;
+    const ReadResult r = readJson(in, o);
+    const auto& fs = r.document.layers[0].features;
+    CHECK(fs[0].id == "point_0");
+    CHECK(fs[1].id == "point_1");
+    CHECK(fs[0].properties.find(R"("objectType":"annotation")") != std::string::npos);
+    CHECK(fs[0].properties.find("object_type") == std::string::npos);
+    CHECK(fs[0].properties.find(R"("color":[255,247,85])") != std::string::npos);
+    CHECK(fs[0].properties.find("colorRGB") == std::string::npos);
+    CHECK(fs[1].properties.find(R"("object_type":"cell")") != std::string::npos);  // objectType given: left alone
+    REQUIRE(r.document.classes.size() == 1);
+    CHECK(r.document.classes[0].color == Rgb{255, 247, 85});
+    CHECK(r.issues.empty());
+}
