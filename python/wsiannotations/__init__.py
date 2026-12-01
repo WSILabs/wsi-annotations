@@ -76,14 +76,14 @@ class Issue(NamedTuple):
 
 class Slide(NamedTuple):
     """A slide's geometry, from the slide itself (opentile-go can fill it in). NDPA needs all
-    of it (its coordinates are nm from the slide's centre); where a file also says, the slide
+    of it (its coordinates are nm from the slide's center); where a file also says, the slide
     wins and a mismatch is reported."""
 
     width: Optional[float] = None    # level-0 size in px
     height: Optional[float] = None
     mpp_x: Optional[float] = None    # µm per level-0 px
     mpp_y: Optional[float] = None
-    offset_x_nm: Optional[float] = None  # Hamamatsu: the image centre's offset from the slide centre
+    offset_x_nm: Optional[float] = None  # Hamamatsu: the image center's offset from the slide center
     offset_y_nm: Optional[float] = None
 
 
@@ -346,7 +346,7 @@ def _predicate(name: str) -> int:
 def select(items: Iterable[GeometryLike], predicate: str, region: GeometryLike, distance: float = 0,
            units: Optional[Units] = None) -> List[int]:
     """The indices of the items for which "item <predicate> region" holds: select(cells,
-    "within", tumour), select(cells, "dwithin", tumour, 100, units=doc.units). The region
+    "within", tumor), select(cells, "dwithin", tumor, 100, units=doc.units). The region
     is prepared once, so many items are fast."""
     owned = [_geom(g) for g in items]
     arr = (ctypes.c_void_p * len(owned))(*[g._h for g in owned])
@@ -403,7 +403,7 @@ def clip_by_rect(geometry: GeometryLike, x0: float, y0: float, x1: float, y1: fl
 
 
 def centroid(geometry: GeometryLike) -> Geometry:
-    """The centre of mass, as a Point; it may lie outside a concave shape."""
+    """The center of mass, as a Point; it may lie outside a concave shape."""
     g = _geom(geometry)
     return _result(lib.wsiannotations_centroid, g._h)
 
@@ -438,7 +438,7 @@ def _feret(geometry: GeometryLike, units: Optional[Units]):
 
 
 def feret_diameter(geometry: GeometryLike, units: Optional[Units] = None) -> float:
-    """The largest dimension (maximum Feret diameter): a tumour's size as reports give it."""
+    """The largest dimension (maximum Feret diameter): a tumor's size as reports give it."""
     return _feret(geometry, units)[4]
 
 
@@ -470,7 +470,7 @@ def minimum_width(geometry: GeometryLike, units: Optional[Units] = None) -> floa
 
 
 def minimum_bounding_circle(geometry: GeometryLike, units: Optional[Units] = None) -> tuple:
-    """((cx, cy), radius): the smallest circle around the geometry (centre in pixels)."""
+    """((cx, cy), radius): the smallest circle around the geometry (center in pixels)."""
     g, out = _geom(geometry), (ctypes.c_double * 3)()
     _check(lib.wsiannotations_minimum_bounding_circle(g._h, _units(units), out))
     return (out[0], out[1]), out[2]

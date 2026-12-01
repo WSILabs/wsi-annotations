@@ -164,7 +164,7 @@ Shape clipToRect(const Shape& s, const Bounds& rect);
 
 // ---- representative points (operations.md, P4) ----
 
-// The centre of mass: of the areas if there are any (holes subtracted), else of the
+// The center of mass: of the areas if there are any (holes subtracted), else of the
 // lines (by length), else of the points. It may lie outside a concave shape. Throws
 // std::invalid_argument for an empty shape.
 Point centroid(const Shape& s);
@@ -175,7 +175,7 @@ Point centroid(const Shape& s);
 // nearest the centroid. Throws std::invalid_argument for an empty shape.
 Point pointOnSurface(const Shape& s, double precision = 0);
 
-// The largest circle inside the areas: its centre (the pole of inaccessibility) and radius,
+// The largest circle inside the areas: its center (the pole of inaccessibility) and radius,
 // to within `precision` px.
 struct Circle {
     Point center;
@@ -211,7 +211,7 @@ RotatedRectangle minimumRotatedRectangle(const Shape& s, const Units& units = {}
 // The narrowest the shape is at any angle (minimum caliper width).
 double minimumWidth(const Shape& s, const Units& units = {});
 
-// The smallest circle around the shape: its centre in pixels, its radius in units.
+// The smallest circle around the shape: its center in pixels, its radius in units.
 Circle minimumBoundingCircle(const Shape& s, const Units& units = {});
 
 // ---- agreement (operations.md, P6): comparing two annotators, or a model and ground truth ----

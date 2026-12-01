@@ -8,7 +8,7 @@
   records what NDP.view writes, not everything it reads, so it checks our output only;
   readers take files that fail it.
 
-  Coordinates are integer nanometres from the slide's centre, plus the scanner's offset.
+  Coordinates are integer nanometers from the slide's center, plus the scanner's offset.
 -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
 

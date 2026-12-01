@@ -26,7 +26,7 @@ class Delaunay {
 public:
     struct Tri {
         int v[3];
-        int n[3];  // the neighbour across the edge opposite v[i]; -1 for none
+        int n[3];  // the neighbor across the edge opposite v[i]; -1 for none
         bool alive = true;
     };
 
@@ -97,7 +97,7 @@ private:
     void insert(int i) {
         const Point& p = pts_[size_t(i)];
         const int start = locate(p);
-        // The cavity: triangles whose circumcircle holds p, found through neighbours.
+        // The cavity: triangles whose circumcircle holds p, found through neighbors.
         std::vector<int> bad{start}, stack{start};
         mark_.resize(tris_.size(), -1);
         mark_[size_t(start)] = i;
@@ -225,7 +225,7 @@ Ring concaveHull(const Shape& s, double ratio) {
     const std::vector<Point> pts = allVertices(s);
     if (pts.empty()) throw std::invalid_argument("the hull of an empty geometry");
     const Delaunay dt(pts);
-    // The real triangles, renumbered, with their neighbours among them.
+    // The real triangles, renumbered, with their neighbors among them.
     const auto& all = dt.triangles();
     std::vector<int> id(all.size(), -1);
     std::vector<int> keep;
@@ -408,7 +408,7 @@ Validity validity(const MultiPolygon& areas) {
             const size_t n = ringSize[s.ring];
             const bool adjacent = (s.index + 1) % n == t.index || (t.index + 1) % n == s.index;
             if (adjacent) {
-                // Neighbours share a vertex; they may not fold back over each other (a spike).
+                // Neighbors share a vertex; they may not fold back over each other (a spike).
                 if (crossesOrOverlaps(s.a, s.b, t.a, t.b)) found = invalid("Ring self-intersection", s.b == t.a ? s.b : t.b);
             } else if (segmentsIntersect(s.a, s.b, t.a, t.b)) {
                 found = invalid("Ring self-intersection", onSegment(s.a, t.a, t.b) ? s.a : onSegment(s.b, t.a, t.b) ? s.b : t.a);

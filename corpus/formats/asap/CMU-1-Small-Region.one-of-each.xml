@@ -1,0 +1,176 @@
+<?xml version="1.0"?>
+<ASAP_Annotations>
+	<Annotations>
+		<Annotation Name="Annotation 0" Type="Dot" PartOfGroup="Annotation Group 0" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="683.959351" Y="790.353027" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 1" Type="Dot" PartOfGroup="Annotation Group 0" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1109.53406" Y="1018.33948" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 2" Type="Dot" PartOfGroup="Annotation Group 0" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1056.33716" Y="1147.53174" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 3" Type="Dot" PartOfGroup="Annotation Group 0" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="953.743286" Y="1231.12683" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 4" Type="Dot" PartOfGroup="Annotation Group 0" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1101.93445" Y="1310.922" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 5" Type="Dot" PartOfGroup="None" Color="#00007f">
+			<Coordinates>
+				<Coordinate Order="0" X="1238.72632" Y="1238.72632" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 6" Type="Dot" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1253.92542" Y="1079.13586" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 7" Type="Dot" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1234.92651" Y="934.744446" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 8" Type="Dot" PartOfGroup="pink group" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1094.33496" Y="866.348511" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 9" Type="Dot" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="965.142639" Y="835.950317" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 10" Type="Rectangle" PartOfGroup="pink group" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="866.34845" Y="182.38916" />
+				<Coordinate Order="1" X="1056.33716" Y="182.38916" />
+				<Coordinate Order="2" X="1056.33716" Y="425.574707" />
+				<Coordinate Order="3" X="866.34845" Y="425.574707" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 11" Type="Rectangle" PartOfGroup="pink group" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="775.153931" Y="315.381287" />
+				<Coordinate Order="1" X="949.943542" Y="315.381287" />
+				<Coordinate Order="2" X="949.943542" Y="566.166382" />
+				<Coordinate Order="3" X="775.153931" Y="566.166382" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 12" Type="Rectangle" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="414.175385" Y="471.171997" />
+				<Coordinate Order="1" X="490.170837" Y="471.171997" />
+				<Coordinate Order="2" X="490.170837" Y="767.554321" />
+				<Coordinate Order="3" X="414.175385" Y="767.554321" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 13" Type="Polygon" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1110.32336" Y="1650.31958" />
+				<Coordinate Order="1" X="1078.1886" Y="1833.97168" />
+				<Coordinate Order="2" X="1098.13477" Y="1987.28186" />
+				<Coordinate Order="3" X="1124.73315" Y="2139.27271" />
+				<Coordinate Order="4" X="1147.53174" Y="2291.26367" />
+				<Coordinate Order="5" X="1170.33044" Y="2443.25464" />
+				<Coordinate Order="6" X="1293.14417" Y="2280.51611" />
+				<Coordinate Order="7" X="1341.32019" Y="2192.46973" />
+				<Coordinate Order="8" X="1384.14917" Y="2048.07812" />
+				<Coordinate Order="9" X="1419.37817" Y="1824.35474" />
+				<Coordinate Order="10" X="1519.39331" Y="1757.04272" />
+				<Coordinate Order="11" X="1573.10645" Y="1622.50354" />
+				<Coordinate Order="12" X="1706.09851" Y="1535.10876" />
+				<Coordinate Order="13" X="1782.09399" Y="1402.11658" />
+				<Coordinate Order="14" X="1633.90283" Y="1451.51367" />
+				<Coordinate Order="15" X="1546.50806" Y="1576.90625" />
+				<Coordinate Order="16" X="1474.31238" Y="1717.49792" />
+				<Coordinate Order="17" X="1367.9187" Y="1827.69128" />
+				<Coordinate Order="18" X="1323.31384" Y="1853.27527" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 14" Type="Spline" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="888.567261" Y="1924.36804" />
+				<Coordinate Order="1" X="873.06897" Y="1974.73743" />
+				<Coordinate Order="2" X="851.113098" Y="2022.52368" />
+				<Coordinate Order="3" X="835.614868" Y="2072.89307" />
+				<Coordinate Order="4" X="812.367432" Y="2120.67944" />
+				<Coordinate Order="5" X="795.577637" Y="2171.04883" />
+				<Coordinate Order="6" X="783.953979" Y="2222.70972" />
+				<Coordinate Order="7" X="780.079407" Y="2274.37061" />
+				<Coordinate Order="8" X="778.787842" Y="2326.03149" />
+				<Coordinate Order="9" X="773.621765" Y="2377.69238" />
+				<Coordinate Order="10" X="805.909851" Y="2419.021" />
+				<Coordinate Order="11" X="1047.54761" Y="2516.37622" />
+				<Coordinate Order="12" X="1075.94641" Y="2293.33081" />
+				<Coordinate Order="13" X="880.818115" Y="2280.82812" />
+				<Coordinate Order="14" X="1068.67651" Y="2168.91626" />
+				<Coordinate Order="15" X="922.13092" Y="2183.94824" />
+				<Coordinate Order="16" X="1046.49756" Y="2023.75635" />
+				<Coordinate Order="17" X="909.263367" Y="2093.68433" />
+				<Coordinate Order="18" X="922.146851" Y="2031.56433" />
+				<Coordinate Order="19" X="924.729858" Y="1979.90344" />
+				<Coordinate Order="20" X="947.977295" Y="1933.40869" />
+				<Coordinate Order="21" X="947.977295" Y="1880.4563" />
+				<Coordinate Order="22" X="898.899414" Y="1898.5376" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 15" Type="Measurement" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1723.82715" Y="707.499084" />
+				<Coordinate Order="1" X="1751.90259" Y="816.992981" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 16" Type="Measurement" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1805.24573" Y="968.599976" />
+				<Coordinate Order="1" X="1841.74365" Y="1078.09387" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 17" Type="Measurement" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1625.56335" Y="1167.93506" />
+				<Coordinate Order="1" X="1751.90259" Y="1167.93506" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 18" Type="PointSet" PartOfGroup="None" Color="#F4FA58">
+			<Coordinates>
+				<Coordinate Order="0" X="1459.9187" Y="960.177124" />
+				<Coordinate Order="1" X="1448.6886" Y="1050.01855" />
+				<Coordinate Order="2" X="1412.19067" Y="1038.78833" />
+				<Coordinate Order="3" X="1423.42065" Y="993.867798" />
+			</Coordinates>
+		</Annotation>
+		<Annotation Name="Annotation 19" Type="PointSet" PartOfGroup="Annotation Group 2" Color="#0055ff">
+			<Coordinates>
+				<Coordinate Order="0" X="1457.11121" Y="920.871826" />
+				<Coordinate Order="1" X="1437.4585" Y="918.064331" />
+				<Coordinate Order="2" X="1367.27014" Y="934.909546" />
+				<Coordinate Order="3" X="1364.46252" Y="982.637634" />
+				<Coordinate Order="4" X="1406.57556" Y="954.562256" />
+				<Coordinate Order="5" X="1389.73035" Y="875.951294" />
+			</Coordinates>
+		</Annotation>
+	</Annotations>
+	<AnnotationGroups>
+		<Group Name="Annotation Group 0" PartOfGroup="None" Color="#64FE2E">
+			<Attributes />
+		</Group>
+		<Group Name="pink group" PartOfGroup="None" Color="#ff00ff">
+			<Attributes />
+		</Group>
+		<Group Name="Annotation Group 2" PartOfGroup="None" Color="#64FE2E">
+			<Attributes />
+		</Group>
+	</AnnotationGroups>
+</ASAP_Annotations>

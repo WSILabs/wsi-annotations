@@ -27,11 +27,11 @@ pixels or µm like the operations already there.
 
 | | What | Why, for annotations on whole-slide images |
 |---|---|---|
-| **P1** ✓ | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumour boundary (TILs at an invasive front); classifying pieces after a split. |
-| **P2** ✓ | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumour edge; the closest approach of two annotations. |
+| **P1** ✓ | Predicates: `intersects`, `contains`, `within`, `covers`, `covered_by`, `touches`, `disjoint`, `equals`, and **`dwithin`** (within a distance). Bulk forms (one region against many features) use a spatial index inside the library. | Which detections lie in a region; cells within 100 µm of a tumor boundary (TILs at an invasive front); classifying pieces after a split. |
+| **P2** ✓ | `distance`, `nearest_points`, `shortest_line` | Distance from a cell to the tumor edge; the closest approach of two annotations. |
 | **P3** ✓ | `bounds`, `envelope`, and **clip to a rectangle** | Cutting annotations into tiles or patches (ML training data, masks per tile); viewport culling. |
 | **P4** ✓ | `centroid`, `point_on_surface` (a point guaranteed inside) | Label placement; a cell's position for counting. |
-| **P5** ✓ | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumour size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
+| **P5** ✓ | Size: **largest dimension (Feret diameter)**, `minimum_rotated_rectangle` (and its width), `minimum_bounding_circle`, `maximum_inscribed_circle`, `minimum_width` | Tumor size as pathology reports state it (greatest dimension); thickness of a lesion or a band. |
 | **P6** ✓ | Agreement: **IoU and Dice** (overlap ratios), `hausdorff_distance` | Comparing two annotators, or a model against ground truth. |
 | **P7** ✓ | `convex_hull`, **`concave_hull`** | Outlining a lesion; drawing a region around a cluster of detected cells. |
 | **P8** ✓ | `is_valid` with a reason, and `make_valid` under that name | Checking annotations before analysis, and saying why one is broken, not just repairing it. |
@@ -102,7 +102,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 
 | shapely | Disposition | Notes |
 |---|---|---|
-| `coverage_simplify` | Later | Simplifies shared edges once, so neighbours stay matched. Useful for tissue segmentation maps from ML, where regions tile the slide. |
+| `coverage_simplify` | Later | Simplifies shared edges once, so neighbors stay matched. Useful for tissue segmentation maps from ML, where regions tile the slide. |
 | `coverage_is_valid`, `coverage_invalid_edges`, `coverage_clean` | Later | With `coverage_simplify`, if segmentation maps become a format we handle. |
 
 ### Predicates

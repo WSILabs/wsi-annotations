@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -253,6 +254,7 @@ Format detectFormat(std::string_view data) {
             return Format::Aperio;
         }
         if (root == "annotations") return Format::Ndpa;
+        if (root == "ASAP_Annotations") return Format::Asap;
         return Format::Unknown;
     }
     return Format::Unknown;
@@ -264,6 +266,7 @@ const char* formatName(Format f) {
     case Format::Aperio: return "aperio";
     case Format::Ndpa: return "ndpa";
     case Format::Halo: return "halo";
+    case Format::Asap: return "asap";
     default: return "unknown";
     }
 }
@@ -278,8 +281,9 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     case Format::Aperio: return readAperio(data, options);
     case Format::Ndpa: return readNdpa(data, options);
     case Format::Halo: return readHalo(data, options);
+    case Format::Asap: return readAsap(data, options);
     default:
-        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML, HALO XML or NDPA",
+        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML, HALO XML, ASAP XML or NDPA",
                         "unknown-format");
     }
 }
@@ -562,6 +566,158 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
     return r;
 }
 
+// ---- ASAP XML --------------------------------------------------------------------------------
+
+namespace {
+
+// "#rrggbb", either case.
+bool hexColor(const std::string& s, Rgb* out) {
+    if (s.size() != 7 || s[0] != '#') return false;
+    for (size_t i = 1; i < 7; ++i)
+        if (!std::isxdigit(static_cast<unsigned char>(s[i]))) return false;
+    const unsigned long v = std::strtoul(s.c_str() + 1, nullptr, 16);
+    *out = Rgb{uint8_t((v >> 16) & 255), uint8_t((v >> 8) & 255), uint8_t(v & 255)};
+    return true;
+}
+
+std::string rgbJson(Rgb c) {
+    return "[" + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b) + "]";
+}
+
+}  // namespace
+
+ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("ASAP_Annotations");
+    if (!root) throw ReadError("not ASAP XML: no <ASAP_Annotations>", "not-a-document");
+    ReadResult r;
+    Document& doc = r.document;
+    applySlide(&doc, options, &r.issues);
+    const Rgb asapYellow{0xF4, 0xFA, 0x58};  // ASAP's color for anything without one
+
+    // Groups, in order: each a layer, drawn (as ASAP draws its members) in its root group's color.
+    struct GroupInfo {
+        std::string parent;
+        Rgb color;
+        size_t layer;
+    };
+    std::map<std::string, GroupInfo> groups;
+    size_t gi = 0;
+    for (const pugi::xml_node g : root.child("AnnotationGroups").children("Group")) {
+        const std::string name = g.attribute("Name").value();
+        const std::string gpath = "/ASAP_Annotations/AnnotationGroups/Group/" + std::to_string(gi++);
+        if (groups.count(name)) {
+            warn(&r.issues, "duplicate-group", "group " + name + " is defined twice; the first is used", gpath);
+            continue;
+        }
+        Rgb c = asapYellow;
+        if (g.attribute("Color") && !hexColor(g.attribute("Color").value(), &c))
+            warn(&r.issues, "bad-color", "group " + name + " has an unreadable Color; ASAP's yellow used", gpath);
+        Obj asap;
+        asap.add("attributes", attributes(g));
+        if (const pugi::xml_node at = g.child("Attributes"); at && hasElementChildren(at))
+            asap.add("Attributes", attributeList(at));
+        Layer layer = makeLayer("asap_group_" + std::to_string(gi), name, c);
+        layer.extra.push_back({"asap", asap.json()});
+        groups[name] = {g.attribute("PartOfGroup").as_string("None"), c, doc.layers.size()};
+        doc.layers.push_back(std::move(layer));
+    }
+    // The root group's color, following parents (a cycle stops where it repeats).
+    for (auto& [name, info] : groups) {
+        std::set<std::string> seen{name};
+        std::string up = info.parent;
+        Rgb c = info.color;
+        while (up != "None" && groups.count(up) && seen.insert(up).second) {
+            c = groups[up].color;
+            up = groups[up].parent;
+        }
+        doc.layers[info.layer].color = c;
+    }
+
+    // Annotations: into their group's layer, or the ungrouped layer.
+    std::vector<std::vector<Pending>> pending(doc.layers.size());
+    std::vector<Pending> ungrouped;
+    size_t ai = 0;
+    for (const pugi::xml_node a : root.child("Annotations").children("Annotation")) {
+        const std::string fid = "asap_" + std::to_string(++ai);
+        const std::string apath = "/ASAP_Annotations/Annotations/Annotation/" + std::to_string(ai - 1);
+        // Coordinates by Order, as ASAP places them; document order if the Orders aren't 0..n-1.
+        std::vector<std::pair<long, geometry::Point>> cs;
+        for (const pugi::xml_node c : a.child("Coordinates").children("Coordinate")) {
+            bool okx = false, oky = false;
+            const double px = toNumber(c.attribute("X").value(), &okx), py = toNumber(c.attribute("Y").value(), &oky);
+            if (okx && oky) cs.push_back({c.attribute("Order").as_int(-1), {px, py}});
+        }
+        geometry::Ring v;
+        {
+            std::vector<bool> used(cs.size(), false);
+            bool ordered = true;
+            for (const auto& [o, p] : cs) {
+                if (o < 0 || size_t(o) >= cs.size() || used[o]) ordered = false;
+                else used[o] = true;
+            }
+            if (ordered) {
+                v.resize(cs.size());
+                for (const auto& [o, p] : cs) v[o] = p;
+            } else {
+                warn(&r.issues, "coordinate-order", "annotation " + fid + "'s Order values aren't 0 to n-1; read in document order", apath);
+                for (const auto& [o, p] : cs) v.push_back(p);
+            }
+        }
+        if (v.empty()) {
+            warn(&r.issues, "feature-skipped", "annotation " + fid + " has no coordinates; skipped", apath);
+            continue;
+        }
+        Pending pf;
+        pf.f.id = fid;
+        pf.name = a.attribute("Name").value();
+        pf.vendor.add("attributes", attributes(a));
+        const std::string kind = a.attribute("Type").value();
+        Feature& f = pf.f;
+        if (kind == "Dot") {
+            f.geometry = makeGeometry(GeometryType::Point, {{v[0]}});
+        } else if (kind == "PointSet") {
+            f.geometry.type = GeometryType::MultiPoint;
+            for (const geometry::Point& p : v) f.geometry.parts.push_back({{p}});
+        } else if (kind == "Measurement" && v.size() >= 2) {  // ASAP measures first to last
+            pf.props.str("type", "measure");
+            f.geometry = makeGeometry(GeometryType::LineString, {{v.front(), v.back()}});
+        } else if ((kind == "Polygon" || kind == "Rectangle" || kind == "Spline") && v.size() >= 3) {
+            if (kind == "Spline") pf.hint = "spline";
+            f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
+        } else {
+            warn(&r.issues, "unknown-type",
+                 "annotation " + fid + " (Type " + kind + ", " + std::to_string(v.size()) + " coordinates) read by its coordinates",
+                 apath);
+            f.geometry = v.size() == 1   ? makeGeometry(GeometryType::Point, {{v[0]}})
+                         : v.size() == 2 ? makeGeometry(GeometryType::LineString, {v})
+                                         : makeGeometry(GeometryType::Polygon, {closedRing(v)});
+        }
+        const std::string group = a.attribute("PartOfGroup").as_string("None");
+        auto g = groups.find(group);
+        if (group != "None" && g == groups.end())
+            warn(&r.issues, "unknown-group", "annotation " + fid + " is in group " + group + ", which isn't defined; read as ungrouped", apath);
+        if (group == "None" || g == groups.end()) {
+            // Drawn in its own color.
+            Rgb c = asapYellow;
+            if (a.attribute("Color") && !hexColor(a.attribute("Color").value(), &c))
+                warn(&r.issues, "bad-color", "annotation " + fid + " has an unreadable Color; ASAP's yellow used", apath);
+            pf.props.add("color", rgbJson(c));
+            ungrouped.push_back(std::move(pf));
+        } else {
+            pending[g->second.layer].push_back(std::move(pf));
+        }
+    }
+    for (size_t i = 0; i < doc.layers.size(); ++i) assemble(pending[i], "asap", &doc.layers[i]);
+    if (!ungrouped.empty()) {
+        Layer layer = makeLayer("asap_ungrouped", "Ungrouped", asapYellow);
+        assemble(ungrouped, "asap", &layer);
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
+
 // ---- Hamamatsu NDPA ---------------------------------------------------------------------
 
 ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
@@ -571,7 +727,7 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
                                   {s.offsetXnm, "offsetXnm"}, {s.offsetYnm, "offsetYnm"}})
         if (!v) missing += (missing.empty() ? "" : ", ") + std::string(name);
     if (!missing.empty())
-        throw ReadError("NDPA is in nm from the slide's centre, so it needs the slide's geometry; missing " + missing,
+        throw ReadError("NDPA is in nm from the slide's center, so it needs the slide's geometry; missing " + missing,
                         "needs-slide");
     const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm,
                  oy = *s.offsetYnm;

@@ -294,6 +294,83 @@ def read_halo(path, slide):
     return document(dict(slide or {}), layers, extra), warnings
 
 
+# ---- ASAP XML ------------------------------------------------------------------
+
+ASAP_YELLOW = "#f4fa58"  # ASAP's color for anything without one
+
+
+def read_asap(path, slide):
+    """formats.md, "ASAP XML". A layer per group, in its root group's color (ASAP draws a
+    group's members so); annotations in no group go in a last layer, each in its own color."""
+    root = ET.parse(path).getroot()
+    warnings = []
+    groups = {}   # name -> {"parent", "color", "layer"}
+    layers = []
+    for gi, g in enumerate(root.iter("Group"), 1):
+        name = g.get("Name")
+        if name in groups:
+            warnings.append(f"group {name} is defined twice; the first is used")
+            continue
+        asap = {"attributes": dict(g.attrib)}
+        attributes = g.find("Attributes")
+        if attributes is not None and len(attributes):
+            asap["Attributes"] = [dict(x.attrib) for x in attributes]
+        groups[name] = {"parent": g.get("PartOfGroup", "None"), "color": (g.get("Color") or ASAP_YELLOW).lower(),
+                        "layer": len(layers)}
+        layers.append(layer(f"asap_group_{gi}", name, None, [], {"asap": asap}))
+    for name, info in groups.items():
+        color, up, seen = info["color"], info["parent"], {name}
+        while up != "None" and up in groups and up not in seen:
+            seen.add(up)
+            color, up = groups[up]["color"], groups[up]["parent"]
+        layers[info["layer"]]["color"] = color
+
+    ungrouped = []
+    for ai, a in enumerate(root.iter("Annotation"), 1):
+        fid = f"asap_{ai}"
+        cs = [(c.get("Order"), [float(c.get("X")), float(c.get("Y"))]) for c in a.iter("Coordinate")]
+        orders = [int(o) if o is not None and o.lstrip("-").isdigit() else -1 for o, _ in cs]
+        if sorted(orders) == list(range(len(cs))):
+            v = [p for _, p in sorted(zip(orders, [p for _, p in cs]))]
+        else:
+            warnings.append(f"annotation {fid}'s Order values aren't 0 to n-1; read in document order")
+            v = [p for _, p in cs]
+        if not v:
+            warnings.append(f"annotation {fid} has no coordinates; skipped")
+            continue
+        props = {}
+        if a.get("Name"):
+            props["name"] = a.get("Name")
+        kind = a.get("Type")
+        if kind == "Dot":
+            geom = ("Point", v[0])
+        elif kind == "PointSet":
+            geom = ("MultiPoint", v)
+        elif kind == "Measurement" and len(v) >= 2:      # ASAP measures first to last
+            props["type"] = "measure"
+            geom = ("LineString", [v[0], v[-1]])
+        elif kind in ("Polygon", "Rectangle", "Spline") and len(v) >= 3:
+            if kind == "Spline":
+                props["shape"] = "spline"
+            geom = ("Polygon", [closed(v)])
+        else:
+            warnings.append(f"annotation {fid} (Type {kind}, {len(v)} coordinates) read by its coordinates")
+            geom = ("Point", v[0]) if len(v) == 1 else ("LineString", v) if len(v) == 2 else ("Polygon", [closed(v)])
+        group = a.get("PartOfGroup", "None")
+        if group != "None" and group not in groups:
+            warnings.append(f"annotation {fid} is in group {group}, which isn't defined; read as ungrouped")
+        if group == "None" or group not in groups:
+            props["color"] = hex_to_rgb(a.get("Color") or ASAP_YELLOW)
+            props["asap"] = {"attributes": dict(a.attrib)}
+            ungrouped.append(feature(fid, geom[0], geom[1], props))
+        else:
+            props["asap"] = {"attributes": dict(a.attrib)}
+            layers[groups[group]["layer"]]["features"]["features"].append(feature(fid, geom[0], geom[1], props))
+    if ungrouped:
+        layers.append(layer("asap_ungrouped", "Ungrouped", ASAP_YELLOW, ungrouped))
+    return document(dict(slide or {}), layers), warnings
+
+
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
 
 SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
@@ -369,7 +446,8 @@ def read_ndpa(path, slide):
 
 # ---- driver -------------------------------------------------------------------------
 
-READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo)}
+READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
+           "asap": (".xml", read_asap)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

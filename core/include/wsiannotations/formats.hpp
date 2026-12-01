@@ -12,13 +12,13 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa, Halo };
+enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap };
 
 // What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
 // (<Annotations> with <Vertex> vertices), HALO XML (<Annotations> with <V> vertices), or
-// Hamamatsu NDPA (<annotations> of <ndpviewstate>).
+// Hamamatsu NDPA (<annotations> of <ndpviewstate>), or ASAP XML (<ASAP_Annotations>).
 Format detectFormat(std::string_view data);
-const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "unknown"
+const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
@@ -35,8 +35,14 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options = {});
 // Aperio.
 ReadResult readHalo(std::string_view xml, const ReadOptions& options = {});
 
+// ASAP XML (formats.md, "ASAP XML"), also CAMELYON16/17's: a layer per group, in the root
+// group's color as ASAP draws it, and one for annotations in no group, each in its own
+// color. Dot a point, PointSet a multipoint, Polygon and Rectangle a polygon, Spline a
+// polygon with the spline hint, Measurement a line from its first point to its last.
+ReadResult readAsap(std::string_view xml, const ReadOptions& options = {});
+
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
-// centre, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
+// center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
 ReadResult readNdpa(std::string_view xml, const ReadOptions& options = {});
 
 // ---- writing ----------------------------------------------------------------------------
@@ -60,7 +66,7 @@ struct FormatWriteResult {
 FormatWriteResult writeAperio(const Document& doc);
 
 // Hamamatsu NDPA (formats.md, NDPA "Writing"): one annotation per feature (per part), in nm
-// from the slide's centre, so the slide's geometry is needed: `slide`, or the document's slide
+// from the slide's center, so the slide's geometry is needed: `slide`, or the document's slide
 // block (all six values). What the reader kept under "ndpa" is restored.
 FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt);
 

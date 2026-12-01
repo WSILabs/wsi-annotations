@@ -150,7 +150,7 @@ writers write it back.** These are the ones with a defined meaning:
 | `markerShape` | string | openscope-qt | Point marker: `"circle"` (default), `"square"`, `"diamond"`, `"cross"`. |
 | `markerSize` | number | openscope-qt | Point marker size in screen px, 4–24, default 10. |
 | `radius` | number | openscope-qt | Shape hint: the polygon is a circle of this radius (level-0 px). |
-| `shape` | string | openscope-qt | Shape hint: `"square"` or `"ellipse"`. |
+| `shape` | string | openscope-qt, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
 
 Display color is resolved in this order: the feature's `color`, then its
 `classification.color`, then its layer's `color`.
@@ -184,16 +184,28 @@ come in a later minor version.
 
 ### Shape hints
 
-Circles, ellipses and squares are stored as plain polygons, so every reader can draw
-them. A hint says what the polygon was drawn as:
+Circles, ellipses, squares and splines are stored as plain polygons, so every reader can
+draw them. A hint says what the polygon was drawn as:
 
 - `radius`: a circle, stored as a 128-segment ring. Its area is that of the true circle,
   so area measurements (a microscope field of view, for example) come out exact.
 - `shape: "ellipse"`: an ellipse, stored the same way.
 - `shape: "square"`: a square, stored as a 4-corner ring.
+- `shape: "spline"`: a smooth closed curve through the ring's positions, which are stored
+  as they are (no points added). The polygon through them is the shape for every
+  measurement and operation; the curve is for drawing only. It's the closed centripetal
+  Catmull-Rom curve (alpha 0.5) through the positions in order, wrapping at the ends. ASAP
+  draws its splines this way (with a small kink where the ring closes, which the hint
+  doesn't keep), and fills the polygon, not the curve, in its masks.
+- `shape: "spline"`: a smooth closed curve through the ring's positions, which are stored
+  as they are (no points added). The polygon through them is the shape for every
+  measurement and operation; the curve is for drawing only. It's the closed centripetal
+  Catmull-Rom curve (alpha 0.5) through the positions in order, wrapping at the ends. ASAP
+  draws its splines this way (with a small kink where the ring closes, which the hint
+  doesn't keep), and fills the polygon, not the curve, in its masks.
 
 Hints let editors keep a circle a circle while resizing, and let writers use a format's
-native ellipse or circle where it has one (Aperio, NDPA). An app that edits the geometry
+native ellipse, circle or spline where it has one (Aperio, NDPA, ASAP). An app that edits the geometry
 into something else drops the hint.
 
 Readers check a hint against the geometry and ignore one that doesn't fit. The shape
@@ -205,6 +217,8 @@ Tolerances are relative to the bounding box's larger side.
 | `shape: "ellipse"` | n = 129, and positions 0 and 32 are the east and south points of the bounding box (still axis-aligned), within 1e-6. |
 | `radius` | n = 129 (or 33, from before circles had 128 segments), and every position is the same distance from the bounding box's center, within 1e-6: the ring is still round. |
 | `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6. |
+| `shape: "spline"` | Always, given the single ring (n ≥ 4). |
+| `shape: "spline"` | Always, given the single ring (n ≥ 4). |
 
 A 5-position axis-aligned ring without the hint is a rectangle.
 

@@ -121,7 +121,7 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read_json(
 typedef struct wsiannotations_slide {
     double width, height;          /* level-0 size in px */
     double mpp_x, mpp_y;           /* µm per level-0 px */
-    double offset_x_nm, offset_y_nm; /* Hamamatsu: the image centre's offset from the slide centre */
+    double offset_x_nm, offset_y_nm; /* Hamamatsu: the image center's offset from the slide center */
 } wsiannotations_slide;
 
 /* Reads any supported format, detected from its content: canonical JSON or GeoJSON, Aperio
@@ -293,7 +293,7 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_envelope(
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_clip_by_rect(
     const wsiannotations_geometry* g, double x0, double y0, double x1, double y1, wsiannotations_geometry** out);
 
-/* The centre of mass, as a Point: of the areas (holes subtracted), else the lines (by
+/* The center of mass, as a Point: of the areas (holes subtracted), else the lines (by
  * length), else the points. It may lie outside a concave shape. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_centroid(
     const wsiannotations_geometry* g, wsiannotations_geometry** out);
@@ -334,7 +334,7 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_rotated_rectangl
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_width(
     const wsiannotations_geometry* g, const wsiannotations_units* units, double* out);
 
-/* The smallest circle around g: out[3] = {cx, cy, radius}, the centre in pixels and the
+/* The smallest circle around g: out[3] = {cx, cy, radius}, the center in pixels and the
  * radius in units. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_minimum_bounding_circle(
     const wsiannotations_geometry* g, const wsiannotations_units* units, double out[3]);

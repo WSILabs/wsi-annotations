@@ -207,7 +207,7 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 - **Pins** get an icon, as NDP.view's always have: the file's own, else `pinred`.
 - **The view state** (`coordformat`, `lens`, `x`, `y`, `z`, `showtitle`, `showhistogram`,
   `showlineprofile`) is written in full, as NDP.view does: the file's own, else the view
-  centred on the annotation at lens 1, nothing shown.
+  centered on the annotation at lens 1, nothing shown.
 - **Element order** is NDP.view's, per type (`schema/ndpa.xsd` has it).
 - **Text:** `title` (our `name`) and `details` (our `description`).
 - **Kept only as properties:** the view state (`lens`, `x`, `y`, `z`), `showtitle`,
@@ -264,23 +264,72 @@ rendering of it. It looks like Aperio's XML, simplified:
 Not yet: reading first (plan.md). A writer would follow Aperio's: holes as negative
 regions, everything kept under `halo` restored.
 
+## ASAP XML
+
+ASAP's annotation XML, also the format of CAMELYON16/17 and many datasets since. No spec;
+what follows is from ASAP's source (2.x, `annotation/XmlRepository.cpp` and the
+`ASAP/annotation/*QtAnnotation.cpp` drawing code) and two files saved by ASAP 2.2
+(`corpus/formats/asap/`), checked against its rendering and its own mask export.
+
+```xml
+<ASAP_Annotations>
+  <Annotations>
+    <Annotation Name="Annotation 0" Type="Polygon" PartOfGroup="Tumor" Color="#F4FA58">
+      <Coordinates><Coordinate Order="0" X="683.959351" Y="790.353027" /> ...</Coordinates>
+    </Annotation>
+  </Annotations>
+  <AnnotationGroups>
+    <Group Name="Tumor" PartOfGroup="None" Color="#64FE2E"><Attributes /></Group>
+  </AnnotationGroups>
+</ASAP_Annotations>
+```
+
+### Reading
+
+- **Coordinates:** level-0 pixels, as floats. Placed by `Order`, as ASAP does; if the
+  Orders aren't 0 to n-1, document order, reported.
+- **Layers:** one per `<Group>`, in order (`asap_group_<n>`, named after the group). Groups
+  can nest (`PartOfGroup`); layers are flat, and the nesting is kept under `asap`.
+- **Colors:** ASAP draws an annotation in a group in the color of its *root* group,
+  ignoring its own `Color` and any inner group's. So a layer's color is its root group's,
+  and its features carry no color of their own (their `Color` is kept under `asap`).
+  Annotations in no group (`PartOfGroup="None"`, or a group that isn't defined, reported)
+  go in a last layer, `asap_ungrouped` ("Ungrouped"), each with its own `Color` as its
+  color. Missing colors are ASAP's yellow, `#F4FA58`.
+- **Types:**
+  - `Dot`: a point. `PointSet`: a multipoint (ASAP draws a point set blue whatever its
+    color, unless selected; not modeled).
+  - `Polygon`, `Rectangle`: a polygon (ASAP always closes them).
+  - `Spline`: a polygon through its points with `"shape": "spline"` (model.md). ASAP draws
+    the smooth curve, but its mask export fills the polygon through the points:
+    checked with the corpus's `regrouped.mask.tif`, where the spline's mask overlaps the
+    polygon 0.985 and the curve 0.876.
+  - `Measurement`: a line from the first point to the last, `"type": "measure"`. ASAP
+    labels it with that length. (ASAP overwrites a measurement's color with black when it
+    loads one, so files it saves again have `#000000`.)
+  - `None` or unknown types (ASAP never draws them): read by their point count, reported.
+- **Kept under `asap`:** every attribute of each annotation and group, and a group's
+  `<Attributes>` (key/value pairs, each `<Attribute>`'s own XML attributes).
+
+### Writing
+
+Not yet: reading first (plan.md).
+
 ## Not yet researched
 
 In rough priority order:
 
-1. **ASAP XML**: CAMELYON16/17 and many datasets that followed. Free viewer, so we can
-   make our own samples.
-2. **HistomicsTK / Digital Slide Archive JSON**: Kitware's annotation schema, used by
+1. **HistomicsTK / Digital Slide Archive JSON**: Kitware's annotation schema, used by
    DSA deployments and datasets such as NuCLS.
-3. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
+2. **DICOM Microscopy Bulk Simple Annotations**: the standard; highdicom reads and
    writes it.
-4. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
+3. **BioImagene / VENTANA Image Viewer 3.x XML**: the BioImagene viewer and, very likely,
    the VENTANA Image Viewer 3.x built from it, which saves and exports annotations and
    counters as XML (its 2012 reference guide). Derived from Aperio's XML (region types as
    enum names, COLORREF colors, plus voice notes, a grid map and counters); one sample in
    the corpus.
-5. **Roche current software (uPath, navify)**: unknown whether it can export annotations
+4. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-6. **COCO and masks**: export for ML.
-7. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+5. **COCO and masks**: export for ML.
+6. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

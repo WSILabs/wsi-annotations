@@ -126,7 +126,7 @@ Segment feretDiameter(const Shape& s, const Units& units) {
             for (size_t j = i + 1; j < n; ++j) offer(h[i], h[j]);
         return best;
     }
-    // Rotating calipers: for each edge, the vertex farthest from it, and its neighbours.
+    // Rotating calipers: for each edge, the vertex farthest from it, and its neighbors.
     size_t j = 1;
     for (size_t i = 0; i < n; ++i) {
         const Point& a = h[i];

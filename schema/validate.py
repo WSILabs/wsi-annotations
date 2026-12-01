@@ -170,6 +170,10 @@ def hint_problem(geometry, props):
             return "degenerate"
         if abs((x1 - x0) - (y1 - y0)) > tol:
             return "width and height differ"
+    elif shape == "spline":
+        pass  # any single ring without holes: the curve runs through its positions
+    elif shape == "spline":
+        pass  # any single ring without holes: the curve runs through its positions
     elif shape is not None:
         return f"unknown shape {shape!r}"
     if "radius" in props:
