@@ -1,2 +1,4 @@
 # Schema files and tests stay LF, like the corpus's expected JSON.
 schema/**/*.json text eol=lf
+# Files the writers make: compared byte for byte with what they make now.
+corpus/written/** text eol=lf

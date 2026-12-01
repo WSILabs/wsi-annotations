@@ -4,7 +4,8 @@ For each format: what of the [canonical model](model.md) it can hold, and what a
 has to drop or approximate. **Writers report what they dropped**, so nothing is lost
 silently: each drop names the feature or layer, what kind of thing was lost (`classes`,
 `holes`, `multipart`, `properties`, `shape hint`, `open line`, `layer style`, `layers`, …)
-and a sentence about it. A vendor file read and written back to its own format drops
+and a sentence about it. Another format's own blocks (`aperio`, `ndpa`, `halo`, `asap`)
+are one drop per format, `format properties`, not one per feature. A vendor file read and written back to its own format drops
 nothing (the corpus's `drops.json` files say so), and reads the same, but for what writers
 recompute (Aperio's stored Length and Area). Readers map everything a format has into the model, putting anything without a
 canonical meaning in `properties`.
@@ -313,7 +314,23 @@ what follows is from ASAP's source (2.x, `annotation/XmlRepository.cpp` and the
 
 ### Writing
 
-Not yet: reading first (plan.md).
+ASAP's own files come back identical (but for whitespace): the corpus samples round-trip
+with nothing dropped. `schema/asap.xsd` has the shape.
+
+- **Groups:** a `<Group>` per layer, but the reader's `asap_ungrouped` layer, whose
+  annotations go out with `PartOfGroup="None"`. Group names are unique and never `None`
+  (ASAP's word for no group); a clash is renamed, reported. A nested group keeps its parent
+  if the parent is still there, and its own color (ASAP draws the root's).
+- **Order:** annotations in their original order when every id is the reader's
+  `asap_<n>`, else layer by layer.
+- **Colors:** an annotation in a group is drawn in the group's color, so a feature color
+  that differs is reported (it's still written as the annotation's `Color`). Ungrouped,
+  the feature's color, else the layer's.
+- **Types:** points `Dot`, multipoints `PointSet`, 2-point measures `Measurement`,
+  polygons `Polygon` (`Spline` with the spline hint, `Rectangle` for 4 axis-aligned
+  corners). ASAP has no open lines (written as polygons, or a `Measurement` for 2 points),
+  holes (outer ring only), multi-part annotations (one per part), ellipse, circle or square
+  hints, classes, or layer style: each reported.
 
 ## Not yet researched
 

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ASAP annotation XML, as ASAP 2.x writes it (annotation/XmlRepository.cpp): the shape of
+  this library's ASAP writer's output (plan.md, "Output schemas").
+
+  Ours: ASAP publishes no schema. Derived from ASAP's source and the files ASAP 2.2 wrote
+  (corpus/formats/asap/). It records what ASAP writes, not everything it reads, so it
+  checks our output only; readers take files that fail it.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:element name="ASAP_Annotations">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Annotations">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Annotation" type="Annotation" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="AnnotationGroups">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Group" type="Group" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <!-- Annotations name their group; ASAP refuses a file whose group isn't defined. -->
+    <xs:key name="groupName">
+      <xs:selector xpath="AnnotationGroups/Group"/>
+      <xs:field xpath="@Name"/>
+    </xs:key>
+  </xs:element>
+
+  <xs:complexType name="Annotation">
+    <xs:sequence>
+      <xs:element name="Coordinates">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Coordinate" minOccurs="1" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="Order" type="xs:nonNegativeInteger" use="required"/>
+                <xs:attribute name="X" type="xs:decimal" use="required"/>
+                <xs:attribute name="Y" type="xs:decimal" use="required"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+        <xs:unique name="coordinateOrder">
+          <xs:selector xpath="Coordinate"/>
+          <xs:field xpath="@Order"/>
+        </xs:unique>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="Name" type="xs:string" use="required"/>
+    <xs:attribute name="Type" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="Dot"/>
+          <xs:enumeration value="Polygon"/>
+          <xs:enumeration value="Spline"/>
+          <xs:enumeration value="PointSet"/>
+          <xs:enumeration value="Measurement"/>
+          <xs:enumeration value="Rectangle"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <!-- A group's Name, or None. -->
+    <xs:attribute name="PartOfGroup" type="xs:string" use="required"/>
+    <xs:attribute name="Color" type="Color" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="Group">
+    <xs:sequence>
+      <!-- Key/value pairs: each <Attribute>'s own XML attributes. -->
+      <xs:element name="Attributes">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Attribute" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:anyAttribute processContents="skip"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="Name" type="xs:string" use="required"/>
+    <xs:attribute name="PartOfGroup" type="xs:string" use="required"/>
+    <xs:attribute name="Color" type="Color" use="required"/>
+  </xs:complexType>
+
+  <xs:simpleType name="Color">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="#[0-9a-fA-F]{6}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

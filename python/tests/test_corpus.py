@@ -9,6 +9,7 @@ pytest prints one line per case with -v).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -86,11 +87,11 @@ def test_format_sample_writes_back(sample, tmp_path):
     """Written back to its own format: drops.json's drops (for a vendor's sample, none), and
     it reads the same, but for Aperio's stored measurements, which are recomputed (within 1%)."""
     path, stem, case = sample
-    if path.parent.name not in ("aperio", "ndpa"):
+    if path.parent.name not in ("aperio", "ndpa", "asap"):
         pytest.skip("no writer for this format yet")
     doc = wa.Document.read(path, slide=SLIDES[stem])
     out = tmp_path / path.name
-    drops = doc.write(out)
+    drops = doc.write(out, format=path.parent.name)
     assert drops == json.loads((path.parent / f"{stem}.{case}.drops.json").read_text(encoding="utf-8"))
     first = json.loads(doc.to_json())
     again = json.loads(wa.Document.read(out, slide=SLIDES[stem]).to_json())
@@ -299,7 +300,7 @@ def test_geometry_fixture(path):
 # ---- written vendor files fit our schemas of what the viewers write (schema/*.xsd) ----
 
 WRITER_INPUTS = DOCUMENTS + _cases("corpus/formats/aperio/*.one-of-each.xml", "corpus/formats/ndpa/*.ndpa",
-                                   "corpus/formats/halo/*.one-of-each.annotations")
+                                   "corpus/formats/halo/*.one-of-each.annotations", "corpus/formats/asap/*.*.xml")
 
 
 def _slide_for(path):
@@ -310,7 +311,7 @@ def _slide_for(path):
 
 
 @pytest.mark.parametrize("path", WRITER_INPUTS, ids=_id)
-@pytest.mark.parametrize("fmt", ["aperio", "ndpa"])
+@pytest.mark.parametrize("fmt", ["aperio", "ndpa", "asap"])
 def test_written_files_fit_the_vendor_schemas(path, fmt):
     pytest.importorskip("xmlschema")
     sys.path.insert(0, str(ROOT / "schema"))
@@ -323,7 +324,7 @@ def test_written_files_fit_the_vendor_schemas(path, fmt):
         if e.kind != "needs slide geometry":
             raise
         text, _ = doc.to_format(fmt, slide=SLIDES["CMU-1"])  # any slide will do for the shape of the file
-    assert validate_xml.errors(text, "written." + ("xml" if fmt == "aperio" else "ndpa")) == []
+    assert validate_xml.errors(text, fmt) == []
 
 
 def test_viewers_own_files_fit_the_vendor_schemas():
@@ -332,4 +333,35 @@ def test_viewers_own_files_fit_the_vendor_schemas():
     import validate_xml
 
     for f in validate_xml.corpus_samples():
-        assert validate_xml.errors(str(f), f.name) == [], f.name
+        assert validate_xml.errors(str(f)) == [], f.name
+
+
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def _same_text(a, b):
+    """The same text, numbers within 1e-9 (relative): ellipse rings come from each platform's
+    cos and sin, which can differ in the last digit."""
+    if _NUMBER.sub("#", a) != _NUMBER.sub("#", b):
+        return False
+    return all(abs(float(x) - float(y)) <= 1e-9 * max(1.0, abs(float(x)))
+               for x, y in zip(_NUMBER.findall(a), _NUMBER.findall(b)))
+
+
+def test_written_samples_are_current():
+    """corpus/written/ is what corpus/tools/write_samples.py makes now."""
+    sys.path.insert(0, str(ROOT / "corpus" / "tools"))
+    import write_samples
+
+    geometry = write_samples.slides()
+    for src, slide, targets in write_samples.SOURCES:
+        doc = wa.Document.read(ROOT / "corpus" / src, slide=geometry[slide])
+        source_format = Path(src).parts[1]
+        case = Path(src).name[len(slide) + 1:].split(".")[0]
+        for fmt in targets:
+            name = f"{slide}.{source_format}-{case}-as-{fmt}{write_samples.EXT[fmt]}"
+            text, drops = doc.to_format(fmt)
+            path = ROOT / "corpus" / "written" / name
+            want = text if text.endswith("\n") else text + "\n"
+            assert _same_text(path.read_text(encoding="utf-8"), want), name
+            assert json.loads((path.parent / (name + ".drops.json")).read_text(encoding="utf-8")) == drops, name

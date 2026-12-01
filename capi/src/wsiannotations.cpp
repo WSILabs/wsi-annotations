@@ -217,10 +217,12 @@ wsiannotations_status wsiannotations_document_write(const wsiannotations_documen
             w.text = writeJson(doc->doc, o);
         } else if (f == "aperio") {
             w = writeAperio(doc->doc);
+        } else if (f == "asap") {
+            w = writeAsap(doc->doc);
         } else if (f == "ndpa") {
             w = writeNdpa(doc->doc, slideOf(slide));
         } else {
-            return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, aperio or ndpa");
+            return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, aperio, ndpa or asap");
         }
         if (drops) {
             std::string list = "[";
