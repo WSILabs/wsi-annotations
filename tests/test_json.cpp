@@ -357,7 +357,7 @@ TEST_CASE("HALO and Aperio XML share <Annotations>; their vertices tell them apa
     CHECK(std::string(formatName(Format::Halo)) == "halo");
 }
 
-TEST_CASE("HALO: an unclosed Polygon is a line; a closed one an area; numbered ids") {
+TEST_CASE("HALO: a Polygon is an area, closed or not; 2 vertices a line; numbered ids") {
     const std::string xml = R"(<Annotations>
   <Annotation Name="" Visible="False" LineColor="65280"><Regions>
     <Region Type="Polygon" HasEndcaps="0" NegativeROA="0"><Vertices>
@@ -365,6 +365,7 @@ TEST_CASE("HALO: an unclosed Polygon is a line; a closed one an area; numbered i
     <Region Type="Polygon" HasEndcaps="0" NegativeROA="0"><Vertices>
       <V X="0" Y="0"/><V X="10" Y="0"/><V X="10" Y="10"/></Vertices></Region>
     <Region Type="Pin" HasEndcaps="0" NegativeROA="0"><Vertices><V X="3" Y="4"/></Vertices></Region>
+    <Region Type="Polygon" HasEndcaps="0" NegativeROA="0"><Vertices><V X="0" Y="0"/><V X="5" Y="5"/></Vertices></Region>
   </Regions></Annotation></Annotations>)";
     const ReadResult r = readAnnotations(xml);
     REQUIRE(r.document.layers.size() == 1);
@@ -373,11 +374,13 @@ TEST_CASE("HALO: an unclosed Polygon is a line; a closed one an area; numbered i
     CHECK(l.name == "Layer 1");
     CHECK_FALSE(l.visible);
     CHECK(l.color.g == 255);
-    REQUIRE(l.features.size() == 3);
+    REQUIRE(l.features.size() == 4);
     CHECK(l.features[0].geometry.type == GeometryType::Polygon);
-    CHECK(l.features[1].geometry.type == GeometryType::LineString);
+    CHECK(l.features[1].geometry.type == GeometryType::Polygon);  // unclosed: HALO measures it closed
+    CHECK(l.features[1].geometry.parts[0][0].size() == 4);         // the reader closes it
     CHECK(l.features[2].geometry.type == GeometryType::Point);
     CHECK(l.features[2].id == "halo_1_3");
+    CHECK(l.features[3].geometry.type == GeometryType::LineString);
 }
 
 TEST_CASE("Writers write coordinates as plain decimals, never with an exponent") {

@@ -1376,7 +1376,7 @@
 					<Vertex X="55" Y="1469" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="24" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="5838.6" Area="0.0" LengthMicrons="2913.5" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="24">
+			<Region Id="24" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="5838.6" Area="2351315.0" LengthMicrons="2913.5" AreaMicrons="585479.8" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="24">
 				<Attributes />
 				<Vertices>
 					<Vertex X="1239" Y="2490" Z="0" />
@@ -2090,7 +2090,7 @@
 					<Vertex X="1391" Y="2688" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="6" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="4829.8" Area="0.0" LengthMicrons="2410.1" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="6">
+			<Region Id="6" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="4829.8" Area="125354.0" LengthMicrons="2410.1" AreaMicrons="31213.3" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="6">
 				<Attributes />
 				<Vertices>
 					<Vertex X="957" Y="2852" Z="0" />
@@ -3136,7 +3136,7 @@
 					<Vertex X="1111" Y="2705" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="7" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="409.6" Area="0.0" LengthMicrons="204.4" AreaMicrons="0.0" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="7">
+			<Region Id="7" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="409.6" Area="5230.5" LengthMicrons="204.4" AreaMicrons="1302.4" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="7">
 				<Attributes />
 				<Vertices>
 					<Vertex X="185" Y="2111" Z="0" />
@@ -3155,7 +3155,7 @@
 					<Vertex X="521" Y="2337" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="8" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="1721.4" Area="0.0" LengthMicrons="859.0" AreaMicrons="0.0" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="8">
+			<Region Id="8" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="1721.4" Area="186890.0" LengthMicrons="859.0" AreaMicrons="46535.8" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="8">
 				<Attributes />
 				<Vertices>
 					<Vertex X="500" Y="2365" Z="0" />
@@ -3299,7 +3299,7 @@
 				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1" />
 				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1" />
 			</RegionAttributeHeaders>
-			<Region Id="1" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="777.3" Area="0.0" LengthMicrons="387.9" AreaMicrons="0.0" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="1">
+			<Region Id="1" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="777.3" Area="42205.0" LengthMicrons="387.9" AreaMicrons="10509.1" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="1">
 				<Attributes />
 				<Vertices>
 					<Vertex X="-498" Y="1582" Z="0" />
@@ -3355,7 +3355,7 @@
 				<AttributeHeader Id="9998" Name="Text" ColumnWidth="-1" />
 				<AttributeHeader Id="1" Name="Description" ColumnWidth="-1" />
 			</RegionAttributeHeaders>
-			<Region Id="1" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="380.8" Area="0.0" LengthMicrons="190.0" AreaMicrons="0.0" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="1">
+			<Region Id="1" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="380.8" Area="11389.0" LengthMicrons="190.0" AreaMicrons="2835.9" Text="" NegativeROA="1" InputRegionId="0" Analyze="1" DisplayId="1">
 				<Attributes />
 				<Vertices>
 					<Vertex X="-563" Y="1511" Z="0" />
@@ -3730,7 +3730,7 @@
 					<Vertex X="-847" Y="2473" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="5" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="2327.6" Area="0.0" LengthMicrons="1161.5" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="5">
+			<Region Id="5" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="2327.6" Area="336683.5" LengthMicrons="1161.5" AreaMicrons="83834.5" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="5">
 				<Attributes />
 				<Vertices>
 					<Vertex X="375" Y="3294" Z="0" />
@@ -3806,7 +3806,7 @@
 					<Vertex X="403" Y="3171" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="6" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="2113.5" Area="0.0" LengthMicrons="1054.6" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="6">
+			<Region Id="6" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="2113.5" Area="267228.0" LengthMicrons="1054.6" AreaMicrons="66540.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="6">
 				<Attributes />
 				<Vertices>
 					<Vertex X="949" Y="3294" Z="0" />
@@ -3922,7 +3922,7 @@
 					<Vertex X="944" Y="3294" Z="0" />
 				</Vertices>
 			</Region>
-			<Region Id="7" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="1482.5" Area="0.0" LengthMicrons="739.7" AreaMicrons="0.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="7">
+			<Region Id="7" Type="0" Zoom="1" Selected="0" ImageLocation="" ImageFocus="-1" Length="1482.5" Area="219955.0" LengthMicrons="739.7" AreaMicrons="54769.0" Text="" NegativeROA="0" InputRegionId="0" Analyze="1" DisplayId="7">
 				<Attributes />
 				<Vertices>
 					<Vertex X="1980" Y="3267" Z="0" />

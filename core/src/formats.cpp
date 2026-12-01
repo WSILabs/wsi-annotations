@@ -581,10 +581,14 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
                 f.geometry = makeGeometry(GeometryType::Point, {{v[0]}});
             } else if (kind == "Rectangle" && v.size() >= 3) {
                 f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
+            } else if (kind == "Polygon" && closedRing(v).size() >= 4) {
+                // An area, closed or not: HALO draws an unclosed one open but measures the
+                // closed polygon (its area; its length is the open path).
+                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
             } else {
                 if (kind != "Polygon")
                     warn(&r.issues, "unknown-type", "region " + fid + " has unknown Type " + kind + "; read by its vertices", lpath);
-                // Closed (last vertex the first) is an area; open is a line, as HALO draws it.
+                // Closed (last vertex the first) is an area; else a line (a 2-point Polygon too).
                 f.geometry = closedPath ? makeGeometry(GeometryType::Polygon, {v}) : makeGeometry(GeometryType::LineString, {v});
             }
             pending.push_back(std::move(pf));
