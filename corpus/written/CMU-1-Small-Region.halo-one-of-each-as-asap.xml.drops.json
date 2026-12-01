@@ -10,6 +10,11 @@
     "detail": "ASAP has no holes: the outer ring only"
   },
   {
+    "where": "halo_1_4",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
     "where": "halo_1_24",
     "what": "open line",
     "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
@@ -41,8 +46,18 @@
   },
   {
     "where": "halo_5_7",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
+    "where": "halo_5_7",
     "what": "open line",
     "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_5_8",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
   },
   {
     "where": "halo_5_8",
@@ -51,8 +66,18 @@
   },
   {
     "where": "halo_7_1",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
+    "where": "halo_7_1",
     "what": "open line",
     "detail": "ASAP has only closed outlines and 2-point measurements: written as a polygon"
+  },
+  {
+    "where": "halo_8_1",
+    "what": "negative",
+    "detail": "ASAP has no exclusion regions: written as an ordinary one"
   },
   {
     "where": "halo_8_1",

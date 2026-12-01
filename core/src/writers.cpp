@@ -153,7 +153,11 @@ bool known(const std::string& key, std::initializer_list<const char*> more) {
 }
 
 // The formats' own blocks (formats.hpp): each kept for writing that format again.
-bool vendorKey(const std::string& k) { return k == "aperio" || k == "ndpa" || k == "halo" || k == "asap"; }
+bool vendorKey(const std::string& k) {
+    for (const char* v : {"aperio", "ndpa", "halo", "asap", "histomicstk", "bioimagene"})
+        if (k == v) return true;
+    return false;
+}
 
 // Another format's blocks can't go into this one; reported once per format, not per feature.
 template <class Drop>
@@ -376,7 +380,7 @@ FormatWriteResult writeAperio(const Document& doc) {
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
                 extra.push_back({"Class", str(yyjson_obj_get(c, "name"))});
             if (Rgb c; rgbOf(props.get("color"), &c)) extra.push_back({"Color", hexColor(c)});
-            if (const auto others = otherProperties(props, {"aperio"}); !others.empty())
+            if (const auto others = otherProperties(props, {"aperio", "negative"}); !others.empty())
                 drop(f.id, "properties", "not in Aperio: " + joined(others));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (f.geometry.parts.size() > 1)
@@ -388,8 +392,13 @@ FormatWriteResult writeAperio(const Document& doc) {
             const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
             yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
             const std::string keptType = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "Type") : nullptr);
-            // A negative region the reader couldn't place in a host stays one.
-            const bool negative = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "NegativeROA") : nullptr) == "1";
+            // An exclusion: a negative region (NegativeROA), for areas and freehand lines.
+            const bool negative = yyjson_is_true(props.get("negative"));
+            const bool lineMark = (f.geometry.type == GeometryType::LineString || f.geometry.type == GeometryType::MultiLineString) &&
+                                  (type == "arrow" || type == "measure");
+            if (negative && (f.geometry.type == GeometryType::Point || f.geometry.type == GeometryType::MultiPoint || lineMark))
+                drop(f.id, "negative", "Aperio's negative regions are areas: written as an ordinary " +
+                                           std::string(lineMark ? type : "point"));
             switch (f.geometry.type) {
             case GeometryType::Point:
             case GeometryType::MultiPoint:
@@ -407,7 +416,7 @@ FormatWriteResult writeAperio(const Document& doc) {
                         if (line.size() > 2)
                             drop(f.id, "open line", "Aperio freehand regions are closed: a line of " +
                                                         std::to_string(line.size()) + " points reads back as a polygon");
-                        region(kept, want, "0", name, false, line, openLength(line), 0, extra);
+                        region(kept, want, "0", name, negative, line, openLength(line), 0, extra);
                     }
                 }
                 break;
@@ -509,8 +518,10 @@ FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& sli
             const bool circle = yyjson_is_num(props.get("radius"));
             Rgb color = l.color;
             rgbOf(props.get("color"), &color);
-            if (const auto others = otherProperties(props, {"ndpa"}); !others.empty())
+            if (const auto others = otherProperties(props, {"ndpa", "negative"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
+            if (yyjson_is_true(props.get("negative")))
+                drop(f.id, "negative", "NDPA has no exclusion regions: written as an ordinary one");
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c)) drop(f.id, "classification", "NDPA has no classes");
             if (f.geometry.parts.size() > 1)
                 drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate annotations");
@@ -805,8 +816,10 @@ FormatWriteResult writeAsap(const Document& doc) {
                 if (was.r == now.r && was.g == now.g && was.b == now.b) color = k;
             }
         }
-        if (const auto others = otherProperties(props, {"asap"}); !others.empty())
+        if (const auto others = otherProperties(props, {"asap", "negative"}); !others.empty())
             drop(f.id, "properties", "not in ASAP: " + joined(others));
+        if (yyjson_is_true(props.get("negative")))
+            drop(f.id, "negative", "ASAP has no exclusion regions: written as an ordinary one");
         for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
 
         // What it is in ASAP, part by part (ASAP has no multi-part annotations).

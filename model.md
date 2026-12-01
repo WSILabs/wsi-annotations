@@ -151,6 +151,7 @@ writers write it back.** These are the ones with a defined meaning:
 | `markerSize` | number | openscope-qt | Point marker size in screen px, 4–24, default 10. |
 | `radius` | number | openscope-qt | Shape hint: the polygon is a circle of this radius (level-0 px). |
 | `shape` | string | openscope-qt, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
+| `negative` | bool | Aperio, HALO, BioImagene | An exclusion: the feature's area is taken out of its layer's other regions, as Aperio's and HALO's negative regions are. Readers make a negative region inside a polygon of its layer a hole of that polygon, and mark the rest `negative: true`. Absent means false. The library's geometry operations don't apply it yet: they see the feature as drawn. |
 
 Display color is resolved in this order: the feature's `color`, then its
 `classification.color`, then its layer's `color`.
@@ -197,12 +198,6 @@ draw them. A hint says what the polygon was drawn as:
   Catmull-Rom curve (alpha 0.5) through the positions in order, wrapping at the ends. ASAP
   draws its splines this way (with a small kink where the ring closes, which the hint
   doesn't keep), and fills the polygon, not the curve, in its masks.
-- `shape: "spline"`: a smooth closed curve through the ring's positions, which are stored
-  as they are (no points added). The polygon through them is the shape for every
-  measurement and operation; the curve is for drawing only. It's the closed centripetal
-  Catmull-Rom curve (alpha 0.5) through the positions in order, wrapping at the ends. ASAP
-  draws its splines this way (with a small kink where the ring closes, which the hint
-  doesn't keep), and fills the polygon, not the curve, in its masks.
 
 Hints let editors keep a circle a circle while resizing, and let writers use a format's
 native ellipse, circle or spline where it has one (Aperio, NDPA, ASAP). An app that edits the geometry
@@ -217,7 +212,6 @@ Tolerances are relative to the bounding box's larger side.
 | `shape: "ellipse"` | n = 129, and positions 0 and 32 are the east and south points of the bounding box (still axis-aligned), within 1e-6. |
 | `radius` | n = 129 (or 33, from before circles had 128 segments), and every position is the same distance from the bounding box's center, within 1e-6: the ring is still round. |
 | `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6. |
-| `shape: "spline"` | Always, given the single ring (n ≥ 4). |
 | `shape: "spline"` | Always, given the single ring (n ≥ 4). |
 
 A 5-position axis-aligned ring without the hint is a rectangle.

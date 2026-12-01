@@ -514,3 +514,34 @@ TEST_CASE("BioImagene: detected apart from Aperio; a negative pen inside a regio
     CHECK(fs[1].geometry.type == GeometryType::LineString);
     CHECK(fs[1].properties.find(R"("type":"measure")") != std::string::npos);
 }
+
+TEST_CASE("negative: a stand-alone negative region is marked, written back as one, and reported where it can't be") {
+    const std::string xml = R"(<?xml version="1.0"?>
+<Annotations MicronsPerPixel="0.5">
+  <Annotation Id="1" LineColor="255"><Regions>
+    <Region Id="1" Type="0" NegativeROA="0"><Vertices><Vertex X="0" Y="0"/><Vertex X="30" Y="0"/><Vertex X="30" Y="30"/><Vertex X="0" Y="30"/></Vertices></Region>
+    <Region Id="2" Type="0" NegativeROA="1"><Vertices><Vertex X="20" Y="20"/><Vertex X="50" Y="20"/><Vertex X="50" Y="50"/></Vertices></Region>
+  </Regions></Annotation>
+</Annotations>)";
+    const ReadResult r = readAnnotations(xml);
+    const auto& fs = r.document.layers[0].features;
+    REQUIRE(fs.size() == 2);  // crosses the polygon's edge: not a hole
+    CHECK(fs[0].properties.find("negative") == std::string::npos);
+    CHECK(fs[1].properties.find(R"("negative":true)") != std::string::npos);
+
+    // Written from the model's property, not the kept attribute.
+    Document doc = r.document;
+    const std::string strip = R"("NegativeROA":"1")";
+    std::string& p = doc.layers[0].features[1].properties;
+    p.replace(p.find(strip), strip.size(), R"("NegativeROA":"0")");
+    const std::string out = writeAperio(doc).text;
+    CHECK(out.find(R"(NegativeROA="1")") != std::string::npos);
+
+    bool reported = false;
+    for (const auto& d : writeAsap(doc).drops) reported = reported || d.what == "negative";
+    CHECK(reported);
+
+    const ReadResult bad = readAnnotations(R"({"layers":[{"id":"a","name":"a","color":"#ff0000","features":[
+      {"id":"f","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"negative":"yes"}}]}]})");
+    CHECK(bad.document.layers[0].features[0].properties.find("negative") == std::string::npos);
+}

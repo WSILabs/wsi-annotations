@@ -105,9 +105,10 @@ implements and the corpus's expected JSON follows.
   | 5 counter | `Point`. |
   | other | `Polygon` (3+ vertices), `LineString` (2) or `Point` (1), reported. |
 
-- **Negative regions** (`NegativeROA="1"`) are read as ordinary polygons with the flag kept
-  in `properties.aperio`. Turning them into holes is an operation, not I/O: it changes
-  geometry, and Aperio subtracts them from the whole layer rather than one polygon.
+- **Negative regions** (`NegativeROA="1"`): one wholly inside a positive polygon of its
+  layer is a hole of the smallest such polygon (see Writing, "Holes"); the rest are
+  features of their own with `"negative": true` (model.md), since Aperio subtracts them
+  from the whole layer rather than one polygon.
 - **Stored measurements:** ImageScope's `Area` matches the closed polygon, but a freehand
   region's `Length` is the **open** path, without the closing segment (rectangles do
   include it). Confirmed against the corpus sample. Writers that fill in `Length` must
@@ -134,9 +135,13 @@ implements and the corpus's expected JSON follows.
 - **Holes** (decided 2026-11-30): negative regions (`NegativeROA="1"`) in the same layer,
   after their polygon. Readers make a negative region a hole of the smallest positive
   polygon in its layer that holds every one of its vertices; one that isn't wholly inside a
-  positive polygon (an exclusion drawn across regions) stays a feature of its own. What
-  the reader kept of a hole's region goes under the host's `aperio.holes`, so writing it
-  back restores it.
+  positive polygon (an exclusion drawn across regions) stays a feature of its own, with
+  `"negative": true`. What the reader kept of a hole's region goes under the host's
+  `aperio.holes`, so writing it back restores it.
+- **Exclusions:** a feature with `"negative": true` is a negative region: areas and
+  freehand lines get `NegativeROA="1"`; a point, arrow or ruler can't be one, so it's
+  written as an ordinary one and reported. NDPA and ASAP have no exclusions: their writers
+  write the feature as an ordinary one and report it.
 - **Multi-part:** one region per part; the parts' connection is lost, and reported.
 - **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the
@@ -249,8 +254,8 @@ rendering of it. It looks like Aperio's XML, simplified:
   - `Pin`: one vertex; a point.
 - **Negative regions** (`NegativeROA="1"`): holes by the Aperio rule (a closed negative
   region wholly inside a positive polygon of its layer is a hole of the smallest one);
-  anything else stays a feature with `NegativeROA` kept. HALO lets an exclusion be an open
-  line, and those stay lines.
+  anything else stays a feature with `"negative": true` (and `NegativeROA` kept). HALO lets
+  an exclusion be an open line, and those stay lines.
 - **Open:** whether HALO *analyzes* an unclosed `Polygon` as an area, though it draws it
   open. The sample's two small exclusion loops (layers 7 and 8) end 7 and 16 px short of
   their starts, so they read as lines; if HALO closes them for analysis, readers should
@@ -403,7 +408,7 @@ BioImagene's viewer in 2011 (40 freehand regions).
 - **Layers:** `<Annotation>` (no id or name: `bioimagene_<n>`, "Layer <n>"), `LineColor`
   a COLORREF.
 - **Regions:** `rtPolyline` a polygon; `rtNegativePen` a negative region, made a hole by
-  the Aperio rule; `rtRuler` a line from its first vertex to its last, `"type": "measure"`.
+  the Aperio rule or else marked `"negative": true`; `rtRuler` a line from its first vertex to its last, `"type": "measure"`.
   Other types (VENTANA Image Viewer 3.1 has rectangles, ellipses and arrows; their names
   are unseen) are read by vertex count and reported. `<Text Value>` is the name.
 - **Kept under `bioimagene`:** the root's attributes (`file`), its `<SlideAnnotation>` and
