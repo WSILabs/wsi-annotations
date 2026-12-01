@@ -88,7 +88,7 @@ def test_format_sample_writes_back(sample, tmp_path):
     """Written back to its own format: drops.json's drops (for a vendor's sample, none), and
     it reads the same, but for Aperio's stored measurements, which are recomputed (within 1%)."""
     path, stem, case = sample
-    if path.parent.name not in ("aperio", "ndpa", "asap"):
+    if path.parent.name not in ("aperio", "ndpa", "asap", "histomicstk"):
         pytest.skip("no writer for this format yet")
     doc = wa.Document.read(path, slide=SLIDES.get(stem))
     out = tmp_path / path.name

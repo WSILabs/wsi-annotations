@@ -715,8 +715,8 @@ class Document:
         return _capi.take_string(out.value, size.value)
 
     def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
-        """(text, drops): the document as "json", "geojson" (plain and QuPath), "aperio", "asap" or
-        "ndpa" (which needs the slide's
+        """(text, drops): the document as "json", "geojson" (plain and QuPath), "histomicstk" (DSA),
+        "aperio", "asap" or "ndpa" (which needs the slide's
         geometry: slide, or the document's slide block), and what that format couldn't hold,
         as a list of {"where", "what", "detail"}."""
         out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
@@ -730,7 +730,8 @@ class Document:
     def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
               pretty: bool = True) -> list:
         """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, .geojson GeoJSON,
-        else canonical JSON) unless `format` says (an ASAP file is .xml too: say format="asap");
+        else canonical JSON) unless `format` says (an ASAP file is .xml too: say format="asap"; a
+        HistomicsTK file is .json: say format="histomicstk");
         returns what the format couldn't hold."""
         if format is None:
             name = os.fspath(path).lower()

@@ -26,6 +26,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         (void)writeJson(r.document);
         (void)writeAperio(r.document);
         (void)writeNdpa(r.document, s);
+        (void)writeAsap(r.document);
+        (void)writeGeojson(r.document);
+        (void)writeHistomicstk(r.document);
     } catch (const ReadError&) {
         // Unreadable input is reported, not a crash.
     }

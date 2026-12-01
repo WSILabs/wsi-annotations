@@ -663,3 +663,34 @@ TEST_CASE("GeoJSON writer: every layer's features in one collection, objectType 
             CHECK((hadLook || g.properties.find("\"color\"") != std::string::npos));
         }
 }
+
+TEST_CASE("HistomicsTK writer: shapes from the geometry, back the same; holes kept; what's lost reported") {
+    const Document doc = readJson(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/schema/tests/valid/every-key.json")).document;
+    const FormatWriteResult w = writeHistomicstk(doc);
+    CHECK(detectFormat(w.text) == Format::Histomicstk);
+    const ReadResult back = readAnnotations(w.text);
+    REQUIRE(back.document.layers.size() == doc.layers.size());
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        // Each part an element: compare the parts in order.
+        std::vector<std::vector<geometry::Ring>> before, after;
+        for (const Feature& f : doc.layers[li].features)
+            for (const auto& p : f.geometry.parts) before.push_back(p);
+        for (const Feature& f : back.document.layers[li].features)
+            for (const auto& p : f.geometry.parts) after.push_back(p);
+        REQUIRE(after.size() == before.size());
+        for (size_t k = 0; k < before.size(); ++k) {
+            REQUIRE(after[k].size() == before[k].size());  // holes kept
+            for (size_t r = 0; r < before[k].size(); ++r) {
+                REQUIRE(after[k][r].size() == before[k][r].size());
+                for (size_t i = 0; i < before[k][r].size(); ++i) {
+                    CHECK(after[k][r][i].x == doctest::Approx(before[k][r][i].x));
+                    CHECK(after[k][r][i].y == doctest::Approx(before[k][r][i].y));
+                }
+            }
+        }
+    }
+    std::set<std::string> what;
+    for (const Drop& d : w.drops) what.insert(d.what);
+    CHECK(what.count("classes") == 1);
+    CHECK(what.count("multipart") == 1);
+}

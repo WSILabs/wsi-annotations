@@ -219,12 +219,14 @@ wsiannotations_status wsiannotations_document_write(const wsiannotations_documen
             w = writeAperio(doc->doc);
         } else if (f == "asap") {
             w = writeAsap(doc->doc);
+        } else if (f == "histomicstk") {
+            w = writeHistomicstk(doc->doc);
         } else if (f == "geojson") {
             w = writeGeojson(doc->doc, (flags & WSIANNOTATIONS_WRITE_PRETTY) != 0);
         } else if (f == "ndpa") {
             w = writeNdpa(doc->doc, slideOf(slide));
         } else {
-            return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, geojson, aperio, ndpa or asap");
+            return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, geojson, histomicstk, aperio, ndpa or asap");
         }
         if (drops) {
             std::string list = "[";
