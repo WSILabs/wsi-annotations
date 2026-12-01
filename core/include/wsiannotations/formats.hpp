@@ -12,13 +12,14 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap };
+enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk };
 
 // What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
 // (<Annotations> with <Vertex> vertices), HALO XML (<Annotations> with <V> vertices), or
-// Hamamatsu NDPA (<annotations> of <ndpviewstate>), or ASAP XML (<ASAP_Annotations>).
+// Hamamatsu NDPA (<annotations> of <ndpviewstate>), ASAP XML (<ASAP_Annotations>), or
+// HistomicsTK / DSA JSON (annotations with "elements", bare or in Girder records, one or a list).
 Format detectFormat(std::string_view data);
-const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "unknown"
+const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "histomicstk", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
@@ -40,6 +41,12 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options = {});
 // color. Dot a point, PointSet a multipoint, Polygon and Rectangle a polygon, Spline a
 // polygon with the spline hint, Measurement a line from its first point to its last.
 ReadResult readAsap(std::string_view xml, const ReadOptions& options = {});
+
+// HistomicsTK / Digital Slide Archive annotation JSON (formats.md, "HistomicsTK"): a layer
+// per annotation, a feature per vector element (point, polyline, rectangle, ellipse, circle,
+// arrow, text, rectanglegrid); group as the class, label as the name, lineColor as the color.
+// Raster elements (heatmap, griddata, image, pixelmap) are kept on the layer, not read.
+ReadResult readHistomicstk(std::string_view json, const ReadOptions& options = {});
 
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
 // center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.

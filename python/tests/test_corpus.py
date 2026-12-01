@@ -45,7 +45,7 @@ SLIDES = {
 def _format_samples():
     """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
     out = []
-    for ext in (".xml", ".ndpa", ".annotations"):
+    for ext in (".xml", ".ndpa", ".annotations", ".json"):
         for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
             for stem in SLIDES:
                 case = p.name[len(stem) + 1:-len(ext)] if p.name.startswith(stem + ".") else ""
@@ -300,7 +300,8 @@ def test_geometry_fixture(path):
 # ---- written vendor files fit our schemas of what the viewers write (schema/*.xsd) ----
 
 WRITER_INPUTS = DOCUMENTS + _cases("corpus/formats/aperio/*.one-of-each.xml", "corpus/formats/ndpa/*.ndpa",
-                                   "corpus/formats/halo/*.one-of-each.annotations", "corpus/formats/asap/*.*.xml")
+                                   "corpus/formats/halo/*.one-of-each.annotations", "corpus/formats/asap/*.*.xml",
+                                   "corpus/formats/histomicstk/*.every-element.json")
 
 
 def _slide_for(path):

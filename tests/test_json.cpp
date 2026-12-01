@@ -449,3 +449,43 @@ TEST_CASE("ASAP: writing reports what ASAP can't hold") {
     REQUIRE(back.document.layers.size() == 2);
     CHECK(back.document.layers[0].features[0].geometry.parts[0].size() == 1);
 }
+
+TEST_CASE("HistomicsTK: detected in every shape DSA uses; colors in every form") {
+    const std::string bare = R"({"name":"a","elements":[{"type":"point","center":[1,2,0],"lineColor":"#f80"}]})";
+    const std::string record = R"({"_id":"x","annotation":)" + bare + "}";
+    CHECK(detectFormat(bare) == Format::Histomicstk);
+    CHECK(detectFormat(record) == Format::Histomicstk);
+    CHECK(detectFormat("[" + record + "]") == Format::Histomicstk);
+    CHECK(detectFormat(R"({"layers":[]})") == Format::Json);
+    CHECK(detectFormat(R"({"type":"FeatureCollection","features":[]})") == Format::Json);
+    CHECK(std::string(formatName(Format::Histomicstk)) == "histomicstk");
+
+    const std::string colors = R"j({"elements":[
+      {"type":"point","center":[0,0,0],"lineColor":"#f80"},
+      {"type":"point","center":[0,0,0],"lineColor":"#ff8800cc","fillColor":"rgba(1, 2, 3, .5)"},
+      {"type":"point","center":[0,0,0],"lineColor":"rgb(10,20,30)","fillColor":"#0000"},
+      {"type":"point","center":[0,0,0],"lineColor":"red"}]})j";
+    const ReadResult r = readAnnotations(colors);
+    REQUIRE(r.document.layers.size() == 1);
+    const auto& fs = r.document.layers[0].features;
+    REQUIRE(fs.size() == 4);
+    CHECK(fs[0].properties.find(R"("color":[255,136,0])") != std::string::npos);
+    CHECK(fs[1].properties.find(R"("color":[255,136,0])") != std::string::npos);
+    CHECK(fs[1].properties.find(R"("fillOpacity":0.5)") != std::string::npos);
+    CHECK(fs[2].properties.find(R"("color":[10,20,30])") != std::string::npos);
+    CHECK(fs[2].properties.find(R"("fillOpacity":0)") != std::string::npos);
+    CHECK(fs[3].properties.find(R"("color")") == std::string::npos);  // named colors aren't DSA's
+    bool warned = false;
+    for (const Issue& i : r.issues) warned = warned || i.code == "bad-color";
+    CHECK(warned);
+}
+
+TEST_CASE("HistomicsTK: a rotated rectangle turns as large_image turns it (y down)") {
+    const std::string in = R"({"elements":[{"type":"rectangle","center":[0,0,0],"width":2,"height":2,"rotation":1.5707963267948966}]})";
+    const ReadResult r = readAnnotations(in);
+    const auto& ring = r.document.layers[0].features[0].geometry.parts[0][0];
+    // The top-left corner (-1, -1) turned +90 degrees: x' = -y, y' = x, so (1, -1).
+    CHECK(ring[0].x == doctest::Approx(1));
+    CHECK(ring[0].y == doctest::Approx(-1));
+    CHECK(r.document.layers[0].features[0].properties.find("shape") == std::string::npos);  // not axis-aligned
+}

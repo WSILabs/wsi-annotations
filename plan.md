@@ -277,7 +277,8 @@ apps.
    ASAP 2.2 files and ASAP's source; splines read with the new `spline` shape hint.
    **ASAP writer** (2026-11-30): ASAP's own files come back identical; `schema/asap.xsd`. **HALO reading done** (2026-11-30), from
    one export checked against HALO's rendering; formats.md "HALO XML".
-3. HistomicsTK / Digital Slide Archive JSON.
+3. HistomicsTK / Digital Slide Archive JSON. **Reading done** (2026-11-30), from
+   large_image's schema and HistomicsTK's code, with a hand-written sample.
 4. DICOM Microscopy Bulk Simple Annotations.
 5. Old BioImagene XML (close to Aperio's). Current Roche/VENTANA software only if it
    turns out to export portable files.
@@ -323,6 +324,9 @@ tick them off here.
       a few shapes (rectangle, ellipse, polygon with a hole, line, points), classes, and a
       multipolygon, plus a screenshot. The reader is untested on real QuPath files.
 - [ ] **wsi-viewer samples** for `corpus/formats/wsi-viewer/`, the same way.
+- [ ] **A real DSA export** (optional), if you have a DSA instance or access to one: an
+      annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s
+      sample is hand-written from the schema.
 - [ ] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
       schema doesn't prove the viewer opens a file): the five files in `corpus/written/`
       in ImageScope, NDP.view and ASAP, with a screenshot of each

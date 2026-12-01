@@ -9,11 +9,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "pugixml.hpp"
+#include "yyjson.h"
 
 namespace wsiannotations {
 
@@ -227,7 +229,18 @@ Format detectFormat(std::string_view data) {
         i = 3;
     while (i < data.size() && std::isspace(static_cast<unsigned char>(data[i]))) ++i;
     if (i >= data.size()) return Format::Unknown;
-    if (data[i] == '{' || data[i] == '[') return Format::Json;
+    if (data[i] == '{' || data[i] == '[') {
+        // HistomicsTK / DSA: an annotation with "elements", bare or as a Girder record's
+        // "annotation", alone or the first of a list.
+        std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(yyjson_read(data.data(), data.size(), 0), yyjson_doc_free);
+        yyjson_val* v = d ? yyjson_doc_get_root(d.get()) : nullptr;
+        if (yyjson_is_arr(v)) v = yyjson_arr_get_first(v);
+        if (yyjson_is_obj(v) && yyjson_is_obj(yyjson_obj_get(v, "annotation"))) v = yyjson_obj_get(v, "annotation");
+        if (yyjson_is_obj(v) && yyjson_is_arr(yyjson_obj_get(v, "elements")) && !yyjson_obj_get(v, "layers") &&
+            !yyjson_obj_get(v, "type"))
+            return Format::Histomicstk;
+        return Format::Json;
+    }
     if (data[i] != '<') return Format::Unknown;
     // The root element: skip the declaration, comments and doctype.
     while (i < data.size()) {
@@ -267,6 +280,7 @@ const char* formatName(Format f) {
     case Format::Ndpa: return "ndpa";
     case Format::Halo: return "halo";
     case Format::Asap: return "asap";
+    case Format::Histomicstk: return "histomicstk";
     default: return "unknown";
     }
 }
@@ -282,8 +296,10 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     case Format::Ndpa: return readNdpa(data, options);
     case Format::Halo: return readHalo(data, options);
     case Format::Asap: return readAsap(data, options);
+    case Format::Histomicstk: return readHistomicstk(data, options);
     default:
-        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, Aperio XML, HALO XML, ASAP XML or NDPA",
+        throw ReadError("not a format this library reads: canonical JSON, GeoJSON, HistomicsTK JSON, Aperio XML, HALO XML, "
+                        "ASAP XML or NDPA",
                         "unknown-format");
     }
 }
@@ -712,6 +728,296 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
     if (!ungrouped.empty()) {
         Layer layer = makeLayer("asap_ungrouped", "Ungrouped", asapYellow);
         assemble(ungrouped, "asap", &layer);
+        doc.layers.push_back(std::move(layer));
+    }
+    uniqueIds(&r);
+    return r;
+}
+
+// ---- HistomicsTK / Digital Slide Archive JSON ---------------------------------------------------
+
+namespace {
+
+std::string str(yyjson_val* v) { return yyjson_is_str(v) ? std::string(yyjson_get_str(v), yyjson_get_len(v)) : ""; }
+
+std::string rawJson(yyjson_val* v) {
+    size_t len = 0;
+    char* s = yyjson_val_write(v, 0, &len);
+    std::string out = s ? std::string(s, len) : "null";
+    std::free(s);
+    return out;
+}
+
+// large_image's color strings: #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(r, g, b), rgba(r, g, b, a).
+bool dsaColor(const std::string& s, Rgb* rgb, double* alpha) {
+    auto hex = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    *alpha = 1;
+    if (!s.empty() && s[0] == '#') {
+        const size_t n = s.size() - 1;
+        if (n != 3 && n != 4 && n != 6 && n != 8) return false;
+        std::vector<int> d;
+        for (size_t i = 1; i < s.size(); ++i) {
+            if (hex(s[i]) < 0) return false;
+            d.push_back(hex(s[i]));
+        }
+        auto channel = [&](size_t k) { return n <= 4 ? d[k] * 17 : d[2 * k] * 16 + d[2 * k + 1]; };
+        *rgb = Rgb{uint8_t(channel(0)), uint8_t(channel(1)), uint8_t(channel(2))};
+        if (n == 4 || n == 8) *alpha = channel(3) / 255.0;
+        return true;
+    }
+    const bool hasAlpha = s.rfind("rgba(", 0) == 0;
+    if (!hasAlpha && s.rfind("rgb(", 0) != 0) return false;
+    if (s.back() != ')') return false;
+    std::vector<double> v;
+    std::string body = s.substr(hasAlpha ? 5 : 4, s.size() - (hasAlpha ? 6 : 5));
+    size_t start = 0;
+    while (start <= body.size()) {
+        const size_t comma = body.find(',', start);
+        std::string part = body.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        bool ok = false;
+        const double x = toNumber(part.c_str(), &ok);
+        if (!ok) return false;
+        v.push_back(x);
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+    if (v.size() != (hasAlpha ? 4u : 3u)) return false;
+    auto clamp = [](double x) { return uint8_t(std::lround(std::min(255.0, std::max(0.0, x)))); };
+    *rgb = Rgb{clamp(v[0]), clamp(v[1]), clamp(v[2])};
+    if (hasAlpha) *alpha = std::min(1.0, std::max(0.0, v[3]));
+    return true;
+}
+
+bool dsaPoint(yyjson_val* v, geometry::Point* p, bool* nonzeroZ) {
+    if (!yyjson_is_arr(v) || yyjson_arr_size(v) < 2) return false;
+    yyjson_val* x = yyjson_arr_get(v, 0);
+    yyjson_val* y = yyjson_arr_get(v, 1);
+    if (!yyjson_is_num(x) || !yyjson_is_num(y)) return false;
+    *p = {yyjson_get_num(x), yyjson_get_num(y)};
+    if (yyjson_val* z = yyjson_arr_get(v, 2); yyjson_is_num(z) && yyjson_get_num(z) != 0) *nonzeroZ = true;
+    return std::isfinite(p->x) && std::isfinite(p->y);
+}
+
+bool dsaPoints(yyjson_val* v, geometry::Ring* out, bool* nonzeroZ) {
+    if (!yyjson_is_arr(v)) return false;
+    size_t i, max;
+    yyjson_val* e;
+    yyjson_arr_foreach(v, i, max, e) {
+        geometry::Point p;
+        if (!dsaPoint(e, &p, nonzeroZ)) return false;
+        out->push_back(p);
+    }
+    return true;
+}
+
+double dsaNumber(yyjson_val* o, const char* key, double fallback) {
+    yyjson_val* v = yyjson_obj_get(o, key);
+    return yyjson_is_num(v) ? yyjson_get_num(v) : fallback;
+}
+
+// A ring turned by `rotation` radians about (cx, cy), as large_image turns them (in pixel
+// coordinates, y down: positive turns +x toward +y).
+geometry::Ring rotated(geometry::Ring r, double cx, double cy, double rotation) {
+    if (rotation == 0) return r;
+    const double c = std::cos(rotation), s = std::sin(rotation);
+    for (geometry::Point& p : r) {
+        const double dx = p.x - cx, dy = p.y - cy;
+        p = {dx * c - dy * s + cx, dx * s + dy * c + cy};
+    }
+    return r;
+}
+
+}  // namespace
+
+ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
+    std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(yyjson_read(json.data(), json.size(), 0), yyjson_doc_free);
+    if (!d) throw ReadError("not JSON", "not-json");
+    ReadResult r;
+    Document& doc = r.document;
+    applySlide(&doc, options, &r.issues);
+
+    // One annotation, a Girder record of one, or a list of either.
+    std::vector<std::pair<yyjson_val*, yyjson_val*>> annotations;  // (annotation, its record or null)
+    yyjson_val* root = yyjson_doc_get_root(d.get());
+    auto take = [&](yyjson_val* v) {
+        if (yyjson_is_obj(v) && yyjson_is_obj(yyjson_obj_get(v, "annotation")))
+            annotations.push_back({yyjson_obj_get(v, "annotation"), v});
+        else if (yyjson_is_obj(v))
+            annotations.push_back({v, nullptr});
+    };
+    if (yyjson_is_arr(root)) {
+        size_t i, max;
+        yyjson_val* v;
+        yyjson_arr_foreach(root, i, max, v) take(v);
+    } else {
+        take(root);
+    }
+    if (annotations.empty()) throw ReadError("not HistomicsTK JSON: no annotation", "not-a-document");
+
+    size_t li = 0;
+    for (const auto& [ann, record] : annotations) {
+        const std::string lid = std::to_string(++li);
+        const std::string lpath = "/" + std::to_string(li - 1);
+        const std::string name = str(yyjson_obj_get(ann, "name"));
+        Layer layer = makeLayer("histomicstk_" + lid, name.empty() ? "Annotation " + lid : name, Rgb{0, 0, 0});
+        // Kept: the annotation but its name and elements, the record but its annotation, and
+        // the elements this reader doesn't draw (raster ones).
+        Obj keptAnnotation, keptRecord;
+        size_t i, max;
+        yyjson_val *k, *v;
+        yyjson_obj_foreach(ann, i, max, k, v) {
+            const std::string key = yyjson_get_str(k);
+            if (key != "name" && key != "elements") keptAnnotation.add(key, rawJson(v));
+        }
+        if (record) {
+            yyjson_obj_foreach(record, i, max, k, v) {
+                const std::string key = yyjson_get_str(k);
+                if (key != "annotation") keptRecord.add(key, rawJson(v));
+            }
+        }
+        std::vector<std::string> notDrawn;
+        bool nonzeroZ = false;
+
+        size_t ei = 0;
+        yyjson_val* elements = yyjson_obj_get(ann, "elements");
+        yyjson_val* e;
+        size_t ej, emax;
+        yyjson_arr_foreach(elements, ej, emax, e) {
+            ++ei;
+            const std::string epath = lpath + "/elements/" + std::to_string(ei - 1);
+            if (!yyjson_is_obj(e)) {
+                warn(&r.issues, "feature-skipped", "element " + std::to_string(ei) + " isn't an object; skipped", epath);
+                continue;
+            }
+            const std::string type = str(yyjson_obj_get(e, "type"));
+            const std::string eid = str(yyjson_obj_get(e, "id"));
+            const std::string fid = "histomicstk_" + (eid.empty() ? lid + "_" + std::to_string(ei) : eid);
+            Feature f;
+            f.id = fid;
+            Obj props;
+            std::string label = str(yyjson_obj_get(yyjson_obj_get(e, "label"), "value"));
+            if (label.empty() && type == "text") label = str(yyjson_obj_get(e, "text"));
+            if (!label.empty()) props.str("name", label);
+            if (const std::string group = str(yyjson_obj_get(e, "group")); !group.empty())
+                props.add("classification", Obj().str("name", group).json());
+
+            geometry::Point center{0, 0};
+            const bool hasCenter = dsaPoint(yyjson_obj_get(e, "center"), &center, &nonzeroZ);
+            const double rotation = dsaNumber(e, "rotation", 0);
+            std::string hint;
+            double radius = -1;
+            bool ok = true;
+            if ((type == "point" || type == "text") && hasCenter) {
+                f.geometry = makeGeometry(GeometryType::Point, {{center}});
+            } else if (type == "arrow") {
+                geometry::Ring pts;
+                ok = dsaPoints(yyjson_obj_get(e, "points"), &pts, &nonzeroZ) && pts.size() >= 2;
+                if (ok) {  // the first point is the head; the model's arrow ends at its head
+                    props.str("type", "arrow");
+                    f.geometry = makeGeometry(GeometryType::LineString, {geometry::Ring(pts.rbegin(), pts.rend())});
+                }
+            } else if (type == "circle" && hasCenter) {
+                radius = dsaNumber(e, "radius", -1);
+                ok = radius > 0;
+                if (ok) f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(center.x, center.y, radius, radius)});
+            } else if ((type == "rectangle" || type == "rectanglegrid") && hasCenter) {
+                const double w = dsaNumber(e, "width", -1), h = dsaNumber(e, "height", -1);
+                ok = w > 0 && h > 0;
+                if (ok) {
+                    const double x0 = center.x - w / 2, x1 = center.x + w / 2, y0 = center.y - h / 2, y1 = center.y + h / 2;
+                    f.geometry = makeGeometry(
+                        GeometryType::Polygon,
+                        {rotated({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}, center.x, center.y, rotation)});
+                    if (rotation == 0 && w == h && type == "rectangle") hint = "square";
+                }
+            } else if (type == "ellipse" && hasCenter) {
+                const double w = dsaNumber(e, "width", -1), h = dsaNumber(e, "height", -1);
+                ok = w > 0 && h > 0;
+                if (ok) {
+                    f.geometry = makeGeometry(GeometryType::Polygon,
+                                              {rotated(ellipseRing(center.x, center.y, w / 2, h / 2), center.x, center.y, rotation)});
+                    if (rotation == 0) hint = "ellipse";
+                }
+            } else if (type == "polyline") {
+                geometry::Ring pts;
+                ok = dsaPoints(yyjson_obj_get(e, "points"), &pts, &nonzeroZ) && !pts.empty();
+                const bool closed = yyjson_is_true(yyjson_obj_get(e, "closed"));
+                if (ok) {
+                    geometry::Ring ring = closedRing(pts);
+                    if (closed && ring.size() >= 4) {
+                        std::vector<geometry::Ring> rings{ring};
+                        size_t hi, hmax;
+                        yyjson_val* hole;
+                        yyjson_arr_foreach(yyjson_obj_get(e, "holes"), hi, hmax, hole) {
+                            geometry::Ring hp;
+                            if (dsaPoints(hole, &hp, &nonzeroZ) && closedRing(hp).size() >= 4) rings.push_back(closedRing(hp));
+                            else warn(&r.issues, "hole-skipped", "a hole of " + fid + " has fewer than 3 points; skipped", epath);
+                        }
+                        f.geometry = makeGeometry(GeometryType::Polygon, rings);
+                    } else {
+                        if (closed) warn(&r.issues, "unknown-type", "closed polyline " + fid + " has fewer than 3 points; read as a line", epath);
+                        f.geometry = pts.size() == 1 ? makeGeometry(GeometryType::Point, {pts})
+                                                     : makeGeometry(GeometryType::LineString, {pts});
+                    }
+                }
+            } else if (type == "heatmap" || type == "griddata" || type == "image" || type == "pixelmap") {
+                notDrawn.push_back(rawJson(e));
+                warn(&r.issues, "element-kept", "element " + std::to_string(ei) + " is a " + type +
+                                                    ", not a shape: kept on the layer, not read", epath);
+                continue;
+            } else {
+                ok = false;
+            }
+            if (!ok) {
+                notDrawn.push_back(rawJson(e));
+                warn(&r.issues, "element-kept", "element " + std::to_string(ei) + " (type " + type +
+                                                    ") can't be read as a shape: kept on the layer", epath);
+                continue;
+            }
+
+            // Colors: lineColor as the feature's, fillColor's alpha as its fill opacity.
+            Rgb c;
+            double alpha = 1;
+            if (yyjson_val* lc = yyjson_obj_get(e, "lineColor"); yyjson_is_str(lc)) {
+                if (dsaColor(str(lc), &c, &alpha))
+                    props.add("color", "[" + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b) + "]");
+                else
+                    warn(&r.issues, "bad-color", fid + " has an unreadable lineColor " + str(lc), epath);
+            }
+            if (yyjson_val* fc = yyjson_obj_get(e, "fillColor"); yyjson_is_str(fc)) {
+                if (dsaColor(str(fc), &c, &alpha)) props.add("fillOpacity", number(alpha));
+                else warn(&r.issues, "bad-color", fid + " has an unreadable fillColor " + str(fc), epath);
+            }
+            if (yyjson_val* lw = yyjson_obj_get(e, "lineWidth"); yyjson_is_num(lw) && yyjson_get_num(lw) >= 0)
+                props.add("strokeWidth", number(yyjson_get_num(lw)));
+            if (radius > 0) props.add("radius", number(radius));
+            if (!hint.empty()) props.str("shape", hint);
+            // The element as it was, but its coordinates.
+            Obj kept;
+            yyjson_obj_foreach(e, i, max, k, v) {
+                const std::string key = yyjson_get_str(k);
+                if (key != "points" && key != "holes") kept.add(key, rawJson(v));
+            }
+            props.add("histomicstk", kept.json());
+            f.properties = props.json();
+            layer.features.push_back(std::move(f));
+        }
+        if (nonzeroZ) warn(&r.issues, "z-ignored", "annotation " + lid + " has nonzero z coordinates; read in 2D", lpath);
+
+        Obj extra;
+        if (keptAnnotation.json().size() > 2) extra.add("annotation", keptAnnotation.json());
+        if (record && keptRecord.json().size() > 2) extra.add("record", keptRecord.json());
+        if (!notDrawn.empty()) {
+            std::string list = "[";
+            for (size_t n = 0; n < notDrawn.size(); ++n) list += (n ? "," : "") + notDrawn[n];
+            extra.add("elements", list + "]");
+        }
+        if (extra.json().size() > 2) layer.extra.push_back({"histomicstk", extra.json()});
         doc.layers.push_back(std::move(layer));
     }
     uniqueIds(&r);
