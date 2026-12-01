@@ -618,3 +618,13 @@ TEST_CASE("DICOM: every truncation of a sample is read or refused, never misread
     CHECK(refused > 0);
     CHECK(readAnnotations(full).document.layers.size() == 5);
 }
+
+TEST_CASE("DICOM: NaN, infinite and overflowing values are skipped or nulled, and the document writes") {
+    const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/fuzz/regressions/dicom-nan-and-overflow.dcm"));
+    size_t skipped = 0;
+    for (const Issue& i : r.issues) skipped += i.code == "feature-skipped";
+    CHECK(skipped == 2);  // the line with a NaN, the ellipse too large to draw
+    const std::string json = writeJson(r.document);
+    CHECK(json.find("nan") == std::string::npos);
+    CHECK(json.find("inf") == std::string::npos);
+}

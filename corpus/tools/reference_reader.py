@@ -635,7 +635,7 @@ def dicom_value(ds, tag, utf8):
     if vr in DICOM_STRING_VRS:
         return raw.rstrip(b" \0").decode("utf-8" if utf8 else "latin-1", errors="replace")
     if vr in DICOM_NUMBER_FORMATS:
-        v = dicom_numbers(vr, raw)
+        v = [x if math.isfinite(x) else None for x in dicom_numbers(vr, raw)]  # JSON has no NaN
         return v[0] if len(v) == 1 else v
     return base64.b64encode(raw).decode("ascii")
 
@@ -744,7 +744,7 @@ def read_dicom(path, slide):
             which = dicom_nums(values_seq[0], 0x006A0011) if 0x006A0011 in values_seq[0] else None
             for i, v in enumerate(values):
                 k = (which[i] - 1 if i < len(which) else -1) if which is not None else i
-                if 0 <= k < len(measured):
+                if 0 <= k < len(measured) and math.isfinite(v):
                     measured[k][unique] = v
 
         type_seq = g[0x006A000A].value if 0x006A000A in g else []
@@ -755,6 +755,9 @@ def read_dicom(path, slide):
                 continue
             pts = [[coords[k], coords[k + 1]] for k in range(a, b - 1, 2)]
             fid = f"dicom_{lid}_{i + 1}"
+            if not all(math.isfinite(x) for p in pts for x in p):
+                warnings.append(f"{fid} has a coordinate that isn't a number; skipped")
+                continue
             props, hint = {}, None
             if kind == "POINT":
                 geom = ("Point", pts[0])
@@ -792,6 +795,11 @@ def read_dicom(path, slide):
                 geom = ("LineString", pts)
             else:
                 geom = ("Point", pts[0])
+            def flat(c):
+                return [c] if isinstance(c, (int, float)) else [x for y in c for x in flat(y)]
+            if not all(math.isfinite(x) for x in flat(geom[1])):  # an ellipse of huge axes can overflow
+                warnings.append(f"{fid} is too large to draw; skipped")
+                continue
             if hint:
                 props["shape"] = hint
             if meaning:

@@ -1166,10 +1166,12 @@ std::string dicomValue(const dicom::Element& e, bool utf8) {
     }
     if (dicom::isStringVr(e.vr)) return quote(dicom::text(&e, utf8));
     if (dicom::isNumberVr(e.vr)) {
+        // NaN and infinities, which JSON can't hold, as null.
+        const auto num = [](double x) { return std::isfinite(x) ? number(x) : std::string("null"); };
         const std::vector<double> v = dicom::numbers(&e);
-        if (v.size() == 1) return number(v[0]);
+        if (v.size() == 1) return num(v[0]);
         std::string out = "[";
-        for (size_t i = 0; i < v.size(); ++i) out += (i ? "," : "") + number(v[i]);
+        for (size_t i = 0; i < v.size(); ++i) out += (i ? "," : "") + num(v[i]);
         return out + "]";
     }
     return quote(base64(e.value));
@@ -1339,7 +1341,8 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 const std::vector<double> at = dicom::numbers(which);
                 for (size_t i = 0; i < values.size(); ++i) {
                     const double k = which ? (i < at.size() ? at[i] - 1 : -1) : double(i);
-                    if (k >= 0 && k < double(measured.size())) measured[size_t(k)].push_back({unique, values[i]});
+                    if (k >= 0 && k < double(measured.size()) && std::isfinite(values[i]))
+                        measured[size_t(k)].push_back({unique, values[i]});
                 }
             }
         }
@@ -1349,9 +1352,17 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             const auto [a, b] = spans[i];
             if (a == b) continue;
             geometry::Ring pts;
-            for (size_t k = a; k + 1 < b; k += 2) pts.push_back({c[k], c[k + 1]});
+            bool finite = true;
+            for (size_t k = a; k + 1 < b; k += 2) {
+                pts.push_back({c[k], c[k + 1]});
+                finite = finite && std::isfinite(c[k]) && std::isfinite(c[k + 1]);
+            }
             Feature f;
             f.id = "dicom_" + lid + "_" + std::to_string(i + 1);
+            if (!finite) {
+                warn(&r.issues, "feature-skipped", f.id + " has a coordinate that isn't a number; skipped", path);
+                continue;
+            }
             Obj props;
             std::string hint;
             if (type == "POINT") {
@@ -1391,6 +1402,14 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 f.geometry = makeGeometry(GeometryType::LineString, {pts});
             } else {
                 f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
+            }
+            bool drawable = true;  // an ellipse of huge axes can overflow
+            for (const auto& part : f.geometry.parts)
+                for (const auto& ring : part)
+                    for (const geometry::Point& p : ring) drawable = drawable && std::isfinite(p.x) && std::isfinite(p.y);
+            if (!drawable) {
+                warn(&r.issues, "feature-skipped", f.id + " is too large to draw; skipped", path);
+                continue;
             }
             if (!hint.empty()) props.str("shape", hint);
             if (!kind.empty()) props.add("classification", Obj().str("name", kind).json());
