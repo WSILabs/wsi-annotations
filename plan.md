@@ -46,7 +46,8 @@ Expected in the next few months:
 - [x] Settle the open questions in model.md (draft 1, 2026-11-29).
 - [x] A JSON Schema for the document ([schema/](schema/README.md)), checked against the corpus
       by `schema/validate.py`, with the rules the schema can't express (2026-11-29).
-- [ ] Per-format gap tables: [formats.md](formats.md).
+- [x] Per-format gap tables: [formats.md](formats.md), "Summary" (2026-12-01: every format
+      read so far), and each format's Reading and Writing sections.
 - [ ] Tag v1 of the spec.
 
 ### 2. Conformance corpus: [corpus/](corpus/README.md)
@@ -54,13 +55,16 @@ Expected in the next few months:
 The corpus comes before the library: it catches drift even if some app ends up with its
 own implementation.
 
-- [ ] Canonical documents covering every geometry type, holes, multi-part shapes, classes,
-      layers and unknown properties.
-- [ ] Format samples with their expected canonical JSON: GeoJSON (plain and QuPath),
-      wsi-viewer, Aperio XML, NDPA. Real files where the license allows.
-- [ ] Geometry fixtures with expected results for each operation, starting from
-      openscope-qt's operation tests.
-- [ ] A small runner contract (what a binding must report) so every binding's CI can run it.
+- [x] Canonical documents covering every geometry type, holes, multi-part shapes, classes,
+      layers and unknown properties: `schema/tests/valid/` (`every-key.json`), with the
+      invalid cases in `schema/tests/invalid/`.
+- [ ] Format samples with their expected canonical JSON. **Done** for Aperio, NDPA, HALO,
+      ASAP, HistomicsTK, BioImagene and DICOM; plain and QuPath GeoJSON and wsi-viewer wait
+      on samples ("Waiting on the maintainer").
+- [x] Geometry fixtures with expected results for each operation (`corpus/geometry/`, one
+      folder per operation).
+- [x] A small runner contract (what a binding must report): corpus/README.md, "Runner
+      contract".
 
 ### 3. Spike: is pure-Go Clipper2 good enough?
 
@@ -203,11 +207,12 @@ Steps:
       one operation (union) going through all three targets, and CI building and testing
       each: Linux, macOS and Windows for the C library and Python wheels, Emscripten and
       Node for the browser build. The corpus runner (step 2) runs in each target's CI.
-- [ ] Every reader fuzzed (libFuzzer) and the tests run under ASan/UBSan in CI, from the
-      first reader on.
-- [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers.
+- [x] Every reader fuzzed (libFuzzer) and the tests run under ASan/UBSan in CI, from the
+      first reader on (`fuzz/`, with regressions in `fuzz/regressions/`).
+- [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers. **Done** but
+      writing plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): reading takes both.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
-      in and out of the C API.
+      in and out of the C API. **Done** but WKB (GeoJSON geometries cross today).
 - [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
       freehand outlines), fill holes, remove small holes and pieces, split (including
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
@@ -222,8 +227,10 @@ Steps:
       ends, and offsets and buffers round, miter, square or bevel corners.
       **Done** (2026-11-30), in all three targets with corpus fixtures: union, difference,
       intersection, symmetric difference, offset, buffer, simplify, split along lines,
-      area, perimeter and length.
-- [ ] What GEOS has and Clipper2 doesn't, built on Clipper2, in the order
+      area, perimeter and length; and with the GEOS work below, make valid, convex hull and
+      affine transforms. **Left:** fill holes, and remove small holes and pieces (rings at a
+      distance are `buffer` and `difference`).
+- [x] What GEOS has and Clipper2 doesn't, built on Clipper2, in the order
       [operations.md](operations.md) sets out (every shapely 2.2 function, with its
       disposition): P1 predicates, with `dwithin` and bulk queries over an internal
       spatial index; P2 distance and nearest points; P3 bounds and clipping to a rectangle
@@ -255,7 +262,8 @@ Steps:
       cibuildwheel): Linux x86_64 and aarch64 (manylinux_2_28), Windows AMD64 (C++ runtime
       linked in), macOS arm64 and x86_64 (13.3 and later), each tested against the corpus,
       plus the sdist. Built on tags and on demand; nothing is published yet.
-- [ ] Passes the whole corpus in CI on every platform and target.
+- [x] Passes the whole corpus in CI on every platform and target: Linux, Windows and
+      macOS (master), the wheels, and the browser build (geometry).
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
 apps.

@@ -39,6 +39,29 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Lock | ~ as a property | ✓ `isLocked` | ✗ (ours adds `locked`) | ~ layer `ReadOnly` | ✗ |
 | Other properties | ✓ | ? | ✓ | ~ string attributes | ✗ |
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | nm from slide center |
+| The library | reads | reads | reads, writes (canonical) | reads, writes | reads, writes |
+
+| | HALO XML | ASAP XML | HistomicsTK JSON | BioImagene XML | DICOM ANN |
+|--|:--:|:--:|:--:|:--:|:--:|
+| Points | ✓ pin | ✓ dot, point set | ✓ point | ? unseen | ✓ |
+| Lines | ~ open polygon | ~ 2-point measurement only | ✓ open polyline | ~ ruler | ✓ polyline |
+| Polygons | ✓ | ✓ (and splines) | ✓ closed polyline | ✓ | ✓ |
+| Holes | ~ negative regions | ✗ | ✓ `holes` | ~ negative pen | ✗ (Sup. 255: exclusivity) |
+| Multi-part | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Class list | ✗ | ~ groups | ✗ | ✗ | ~ groups, coded |
+| Feature class | ~ layer | ~ group | ✓ `group` | ✗ | ✓ group's type code |
+| Feature color | ✗ per layer only | ✓ (a grouped one draws its group's) | ✓ `lineColor` | ✗ per layer only | ✗ per group only |
+| Layers | ✓ | ~ groups | ✓ one per annotation | ✓ | ✓ one per group |
+| Name / text | ✗ | ✓ `Name` | ✓ `label` | ✓ `Text` | ✗ |
+| Arrows | ✗ | ✗ | ✓ | ? unseen | ✗ |
+| Measurements | ✓ ruler | ✓ measurement | ✗ | ✓ ruler | ~ values per annotation (area, …) |
+| Circles | ~ as an ellipse | ✗ polygon | ✓ center + radius | ? unseen | ~ as an ellipse |
+| Ellipses | ✓ box corners | ✗ polygon | ✓ center, axes, rotation | ? unseen | ✓ axis ends |
+| Rectangles | ✓ | ✓ | ✓ center, size, rotation | ? unseen | ✓ 4 corners |
+| Lock | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Other properties | ~ string attributes | ~ string attributes | ✓ `user` | ~ string attributes | ~ coded measurements |
+| Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | level-0 px (2D); mm (3D, not read) |
+| The library | reads | reads, writes | reads | reads | reads |
 
 ## Plain GeoJSON
 
