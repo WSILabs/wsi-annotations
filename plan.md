@@ -361,8 +361,16 @@ tick them off here.
       AIxMed, BMD, caMicroscope, DKFZ, Hologic, PathPresenter, Radical, Roche, Visiopharm,
       Voicebrook and others. Asking WG-26 (or a contact at one of them) for the released
       set would give `corpus/formats/dicom/` files from many writers.
+- [ ] **The project's license** (blocks a release): there's no `LICENSE` yet, so the
+      wheels carry only the bundled libraries' notices (Clipper2 BSL-1.0, yyjson and
+      pugixml MIT). Once chosen: the file at the root, a `license` expression and the file
+      in `pyproject.toml`'s `license-files`, and `license` in `js/package.json`.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
-      GitHub releases). Nothing is published until then.
+      GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
+      `CHANGELOG.md` has 0.1.0, one version everywhere (checked by
+      `python/tests/test_version.py`), the package metadata filled in, and a wheel built
+      locally passes the tests installed on its own. Build release sdists in CI, not
+      locally: a local one takes untracked files too.
 
 ## Open questions
 
