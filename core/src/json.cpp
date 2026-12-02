@@ -716,6 +716,7 @@ public:
         } else {
             throw ReadError("not an annotation document: the top level isn't an object or an array", "not-a-document");
         }
+        if (!yyjson_is_obj(root) || !yyjson_obj_get(root, "layers")) splitByLayerProperty(&r.document);
         addUnlistedClasses(&r.document);
         r.issues = std::move(issues_);
         return r;
@@ -731,6 +732,54 @@ private:
         l.id = layerIds_.make("layer");
         l.name = opts_.name;
         return l;
+    }
+
+    // GeoJSON has no layers; our plain GeoJSON writer names each feature's layer in a
+    // "layer" property (formats.md, "Plain GeoJSON"). Features with one go to a layer of that
+    // name, in the order the names first appear, and the property goes (the layer holds it);
+    // the rest stay in the file's layer.
+    void splitByLayerProperty(Document* doc) {
+        if (doc->layers.size() != 1) return;
+        Layer& bare = doc->layers[0];
+        std::vector<Layer> named;
+        std::unordered_map<std::string, size_t> at;
+        std::vector<Feature> kept;
+        for (Feature& f : bare.features) {
+            if (f.properties.find("\"layer\"") == std::string::npos) {
+                kept.push_back(std::move(f));
+                continue;
+            }
+            std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> p(
+                yyjson_read(f.properties.data(), f.properties.size(), 0), yyjson_doc_free);
+            yyjson_val* name = p ? yyjson_obj_get(yyjson_doc_get_root(p.get()), "layer") : nullptr;
+            if (!yyjson_is_str(name) || yyjson_get_len(name) == 0) {
+                kept.push_back(std::move(f));
+                continue;
+            }
+            const std::string n = str(name);
+            auto [it, fresh] = at.try_emplace(n, named.size());
+            if (fresh) {
+                Layer l;
+                l.id = layerIds_.make("layer");
+                l.name = n;
+                named.push_back(std::move(l));
+            }
+            std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(
+                yyjson_doc_mut_copy(p.get(), nullptr), yyjson_mut_doc_free);
+            yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(m.get()), "layer");
+            size_t len = 0;
+            char* s = yyjson_mut_write(m.get(), 0, &len);
+            if (!s) throw std::bad_alloc();
+            f.properties.assign(s, len);
+            std::free(s);
+            named[it->second].features.push_back(std::move(f));
+        }
+        bare.features = std::move(kept);
+        if (named.empty()) return;
+        std::vector<Layer> layers;
+        if (!bare.features.empty()) layers.push_back(std::move(bare));
+        for (Layer& l : named) layers.push_back(std::move(l));
+        doc->layers = std::move(layers);
     }
 
     void readVersion(yyjson_val* block, Document* doc) {

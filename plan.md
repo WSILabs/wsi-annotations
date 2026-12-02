@@ -212,7 +212,8 @@ Steps:
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers. **Done** but
       writing plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): reading takes both.
       **Split** (2026-12-01): plain and QuPath GeoJSON are separate writers (`geojson`,
-      `qupath`), and readers report which a file is.
+      `qupath`), and readers report which a file is. Plain GeoJSON names each feature's
+      layer in a `layer` property, and the reader rebuilds layers from it (2026-12-02).
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API. **Done**; WKB too (2026-12-01): C API and Python, checked
       against shapely both ways.

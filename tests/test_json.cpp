@@ -868,3 +868,39 @@ TEST_CASE("WKB: written little-endian ISO and read back; big-endian, Z, M and Po
     CHECK_THROWS_AS(readWkb(std::string("\x01\x02\x00\x00\x00\xff\xff\xff\xff", 9)), ReadError);
     CHECK_THROWS_AS(readWkb(""), ReadError);
 }
+
+TEST_CASE("Plain GeoJSON: each feature's layer in a \"layer\" property, and layers rebuilt from it on read") {
+    const ReadResult r = read(
+        R"({"layers":[{"id":"a","name":"Tumor","features":[)"
+        R"({"type":"Feature","id":"f1","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}},)"
+        R"({"type":"Feature","id":"f2","geometry":{"type":"Point","coordinates":[3,4]},"properties":{"x":1}}]},)"
+        R"({"id":"b","name":"Stroma","features":[)"
+        R"({"type":"Feature","id":"f3","geometry":{"type":"Point","coordinates":[5,6]},"properties":{}}]},)"
+        R"({"id":"c","name":"","features":[)"
+        R"({"type":"Feature","id":"f4","geometry":{"type":"Point","coordinates":[7,8]},"properties":{}}]}]})");
+    const FormatWriteResult w = writeGeojson(r.document);
+    CHECK(w.text.find(R"("properties":{"x":1,"layer":"Tumor")") != std::string::npos);
+    CHECK(w.text.find(R"("layer":"Stroma")") != std::string::npos);
+    CHECK(w.text.find(R"("layer":"c")") != std::string::npos);  // no name: the id
+    CHECK(writeQupath(r.document).text.find(R"("layer")") == std::string::npos);  // QuPath has no layers
+    const ReadResult back = read(w.text);
+    REQUIRE(back.document.layers.size() == 3);
+    CHECK(back.document.layers[0].name == "Tumor");
+    CHECK(back.document.layers[0].features.size() == 2);
+    CHECK(back.document.layers[0].features[1].properties == R"({"x":1,"color":[255,0,0]})");
+    CHECK(back.document.layers[1].name == "Stroma");
+    CHECK(back.document.layers[2].name == "c");
+    // Features without one stay in the file's layer, first.
+    const ReadResult mixed = read(
+        R"({"type":"FeatureCollection","features":[)"
+        R"({"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{"layer":"L"}},)"
+        R"({"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{"layer":7}}]})");
+    REQUIRE(mixed.document.layers.size() == 2);
+    CHECK(mixed.document.layers[0].features[0].properties == R"({"layer":7})");  // not a name: left alone
+    CHECK(mixed.document.layers[1].name == "L");
+    // Two layers with one name: ids, so they stay two.
+    const ReadResult twins = read(
+        R"({"layers":[{"id":"a","name":"T","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]},)"
+        R"({"id":"b","name":"T","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}]})");
+    CHECK(read(writeGeojson(twins.document).text).document.layers.size() == 2);
+}

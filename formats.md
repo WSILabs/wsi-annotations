@@ -75,13 +75,18 @@ A `FeatureCollection` with the canonical features; the property bag goes through
 - **Written** by the library as format `"geojson"` (a `.geojson` file in Python): properties
   as the model has them (`description`, `type`, `arrowhead`), nothing of QuPath's added.
   QuPath's form is its own writer, `"qupath"` (below).
-- **Dropped on write,** and reported: layers (a layer's name and style), the class list, the
-  slide block, and document and layer properties. Features of every layer go out in layer
-  order, their properties as they are (format blocks included). **Open:** add an optional
-  `layer` property (layer id or name) so a round trip can rebuild layers?
-- **Added on write:** the layer's color as the feature's `color` when it has no class or
-  color of its own (what openscope-qt does, so other apps keep the look).
-- **On read:** one layer named after the file.
+- **Dropped on write,** and reported: a layer's style, the class list, the slide block, and
+  document and layer properties. Features of every layer go out in layer order, their
+  properties as they are (format blocks included).
+- **Added on write:** a `layer` property naming the feature's layer (its name; its id when
+  it has no name or shares one with another layer), and the layer's color as the feature's
+  `color` when it has no class or color of its own (what openscope-qt does, so other apps
+  keep the look). A feature that already has a `layer` property keeps it.
+- **On read:** features with a `layer` string go to a layer of that name, in the order the
+  names first appear, and lose the property (the layer holds it); the rest go to one layer
+  named after the file, first. So canonical JSON written as plain GeoJSON reads back with
+  its layers and their features, though not the layers' style. QuPath's writer doesn't
+  add `layer`: QuPath has no layers, only classes.
 
 ## QuPath GeoJSON
 
