@@ -232,3 +232,25 @@ TEST_CASE("COCO: lines and points reported; options from JSON") {
     CHECK(png);
     CHECK_THROWS_AS(maskOptionsFromJson(R"({"png": true})"), std::invalid_argument);
 }
+
+TEST_CASE("COCO and masks: a coordinate beyond the geometry's range is reported, not wrapped") {
+    const std::string far = "{\"type\":\"Feature\",\"id\":\"far\",\"geometry\":{\"type\":\"Polygon\",\"coordinates\":"
+                            "[[[0,0],[1e300,0],[0,5],[0,0]]]},\"properties\":{}}";
+    const std::string line = "{\"type\":\"Feature\",\"id\":\"farline\",\"geometry\":{\"type\":\"LineString\","
+                             "\"coordinates\":[[0,5],[-1e300,5]]},\"properties\":{}}";
+    const Document doc = slide10(far + "," + line + "," + square("ok", 2, 2, 6, 6, "t"));
+    const FormatWriteResult w = writeCoco(doc);
+    REQUIRE(w.drops.size() == 2);
+    CHECK(w.drops[0].where == "far");
+    CHECK(w.drops[0].what == "out of range");
+    Json j(w.text);
+    CHECK(yyjson_arr_size(j.get("annotations")) == 1);
+    MaskOptions o;
+    o.lineWidth = 2;
+    const Mask m = rasterize(doc, o);  // the polygon is still filled (scanlines need no geometry), under L
+    CHECK(count(m, 1) == 16);  // "t", a declared class, then "L"
+    CHECK(count(m, 2) > 0);
+    bool lineDropped = false;
+    for (const Drop& d : m.drops) lineDropped |= d.where == "farline" && d.what == "out of range";
+    CHECK(lineDropped);
+}

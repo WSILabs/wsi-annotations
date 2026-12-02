@@ -219,7 +219,12 @@ FormatWriteResult writeCoco(const Document& doc, const CocoOptions& o) {
                 continue;
             }
             if (!L.value[li][fi]) continue;
-            valid[li][fi] = geometry::makeValid(f.geometry.toMultiPolygon());
+            try {
+                valid[li][fi] = geometry::makeValid(f.geometry.toMultiPolygon());
+            } catch (const std::invalid_argument&) {
+                out.drops.push_back({f.id, "out of range", "a coordinate is beyond what the geometry can hold"});
+                continue;
+            }
             geometry::Shape vs;
             vs.areas = valid[li][fi];
             const geometry::Bounds b = geometry::bounds(vs);
@@ -430,7 +435,14 @@ Mask rasterize(const Document& doc, const MaskOptions& o) {
                 for (const auto& part : f.geometry.parts)
                     for (const auto& line : part) {
                         if (line.size() < 2) continue;
-                        for (const auto& poly : geometry::buffer(line, o.lineWidth * ds / 2)) fill(poly, v, mask, region, ds);
+                        geometry::MultiPolygon wide;
+                        try {
+                            wide = geometry::buffer(line, o.lineWidth * ds / 2);
+                        } catch (const std::invalid_argument&) {
+                            mask.drops.push_back({f.id, "out of range", "a coordinate is beyond what the geometry can hold"});
+                            continue;
+                        }
+                        for (const auto& poly : wide) fill(poly, v, mask, region, ds);
                     }
             } else {
                 mask.drops.push_back({f.id, "line", "lines are left out unless given a width"});
