@@ -7,7 +7,7 @@
       "sha256": "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7",
       "size": 1938955,
       "license": "CC0-1.0",
-      "for": ["aperio", "asap", "halo", "histomicstk", "imagej", "omero", "qupath", "sedeen", "sliderunner", "tiatoolbox", "wsi-viewer"],
+      "for": ["aperio", "asap", "geojson", "halo", "histomicstk", "imagej", "omero", "qupath", "sedeen", "sliderunner", "tiatoolbox", "wsi-viewer"],
       "geometry": { "width": 2220, "height": 2967, "mppX": 0.499, "mppY": 0.499, "source": "wsitools info --json (opentile-go)" }
     },
     {

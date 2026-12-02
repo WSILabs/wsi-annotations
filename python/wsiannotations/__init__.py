@@ -664,6 +664,10 @@ class Layer:
         return lib.wsiannotations_layer_feature_count(self._doc._h, self._index)
 
 
+def _flags(best_effort: bool, reproducible_ids: bool) -> int:
+    return (_capi.READ_BEST_EFFORT if best_effort else 0) | (_capi.READ_REPRODUCIBLE_IDS if reproducible_ids else 0)
+
+
 class Document:
     """An annotation document in the canonical model (model.md)."""
 
@@ -679,34 +683,37 @@ class Document:
             lib.wsiannotations_document_free(h)
 
     @classmethod
-    def from_json(cls, data: Union[str, bytes], name: Optional[str] = None, best_effort: bool = False) -> "Document":
+    def from_json(cls, data: Union[str, bytes], name: Optional[str] = None, best_effort: bool = False,
+                  reproducible_ids: bool = False) -> "Document":
         """Reads canonical JSON, or GeoJSON (a FeatureCollection, a Feature or a bare array of
-        features, put in one layer called `name`). best_effort reads a newer major version."""
+        features, put in one layer called `name`). best_effort reads a newer major version;
+        reproducible_ids makes ids it generates count from 0 rather than the clock (tests)."""
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         out = ctypes.c_void_p()
-        flags = _capi.READ_BEST_EFFORT if best_effort else 0
+        flags = _flags(best_effort, reproducible_ids)
         _check(lib.wsiannotations_document_read_json(
             raw, len(raw), name.encode("utf-8") if name else None, flags, ctypes.byref(out)))
         return cls(out.value)
 
     @classmethod
     def from_data(cls, data: Union[str, bytes], name: Optional[str] = None, slide: Optional[Slide] = None,
-                  best_effort: bool = False) -> "Document":
+                  best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
         """Reads any supported format, detected from its content: canonical JSON or GeoJSON,
         Aperio ImageScope XML, or Hamamatsu NDPA (which needs the slide's geometry)."""
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
-        flags = _capi.READ_BEST_EFFORT if best_effort else 0
+        flags = _flags(best_effort, reproducible_ids)
         _check(lib.wsiannotations_document_read(raw, len(raw), name.encode("utf-8") if name else None,
                                                 _slide(slide), flags, ctypes.byref(out), ctypes.byref(fmt)))
         return cls(out.value, fmt.value.decode())
 
     @classmethod
     def read(cls, path: Union[str, os.PathLike], slide: Optional[Slide] = None,
-             best_effort: bool = False) -> "Document":
+             best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
         """Reads a file in any supported format (see from_data)."""
         with open(path, "rb") as f:
-            return cls.from_data(f.read(), name=os.path.basename(path), slide=slide, best_effort=best_effort)
+            return cls.from_data(f.read(), name=os.path.basename(path), slide=slide, best_effort=best_effort,
+                                 reproducible_ids=reproducible_ids)
 
     def to_json(self, pretty: bool = False) -> str:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()

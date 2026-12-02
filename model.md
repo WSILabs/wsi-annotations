@@ -107,7 +107,9 @@ than WGS 84):
   into strings (`'g'`, 17 digits).
 - openscope-qt generates `<tool>_<epoch ms>` (wsi-viewer style), for example
   `polygon_1764400000123`.
-- **Missing id:** readers generate one in the same style.
+- **Missing id:** readers generate one in the same style. For tests, readers can count
+  generated ids from 0 instead of the clock (`polygon_0`, `line_1`, …; the library's
+  "reproducible ids" read option), so a file without ids reads the same every time.
 - **Duplicate id:** readers keep the first feature with it, give each later one a new id,
   and report the change.
 
@@ -174,7 +176,13 @@ restore what it can (an NDPA circle, an Aperio layer's type), and every other wr
 passes them through. [formats.md](formats.md) lists what each reader keeps.
 
 **Colors.** Readers accept `[r, g, b]` (extra values ignored), `"#rrggbb"`, and QuPath's
-older packed ARGB integer, wherever a color appears. Writers write `[r, g, b]` in feature
+older packed ARGB integer, wherever a color appears.
+
+**QuPath 0.3's spellings.** QuPath 0.3 wrote `object_type` and a classification's
+`colorRGB` (a packed ARGB integer); 0.4 renamed them `objectType` and `color`, and still
+reads the old ones. Readers do too: `object_type` becomes `objectType` (when its value is
+one `objectType` takes), `colorRGB` becomes the classification's `color` (when it has none).
+HALO's GeoJSON export writes these. Writers write `[r, g, b]` in feature
 properties (QuPath's form, the most common in files) and `"#rrggbb"` for layers and
 classes (wsi-viewer's form). wsi-viewer reads a feature's `color` only as a CSS string
 today, so it has to learn to read arrays (see [Gaps](#gaps-in-todays-apps)).

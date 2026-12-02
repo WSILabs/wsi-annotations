@@ -45,7 +45,7 @@ SLIDES = {
 def _format_samples():
     """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
     out = []
-    for ext in (".xml", ".ndpa", ".annotations", ".json", ".dcm"):
+    for ext in (".xml", ".ndpa", ".annotations", ".json", ".dcm", ".geojson"):
         for p in sorted(ROOT.glob(f"corpus/formats/*/*{ext}")):
             # The slide it's on; a slide that isn't public (not in slides.json) has no geometry.
             stem = next((s for s in SLIDES if p.name.startswith(s + ".")), p.name.split(".")[0])
@@ -75,8 +75,10 @@ def _same(a, b, tol, path=""):
 @pytest.mark.parametrize("sample", _format_samples(), ids=lambda s: s[0].relative_to(ROOT).as_posix())
 def test_format_sample_reads_as_expected(sample):
     path, stem, case = sample
-    doc = wa.Document.read(path, slide=SLIDES.get(stem))
-    assert doc.format == path.parent.name
+    doc = wa.Document.read(path, slide=SLIDES.get(stem), reproducible_ids=True)
+    # GeoJSON of any flavor is read as JSON.
+    assert doc.format == {"geojson": "json", "qupath": "json", "wsi-viewer": "json"}.get(path.parent.name,
+                                                                                         path.parent.name)
     ours = json.loads(doc.to_json())
     expected = json.loads((path.parent / f"{stem}.{case}.expected.json").read_text(encoding="utf-8"))
     ours.pop("wsiAnnotations"), expected.pop("wsiAnnotations")  # the writer is ours

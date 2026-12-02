@@ -124,6 +124,7 @@ wsiannotations_status wsiannotations_document_read_json(const char* data, size_t
         ReadOptions o;
         if (name) o.name = name;
         o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
+        if (flags & WSIANNOTATIONS_READ_REPRODUCIBLE_IDS) o.idClock = 0;
         ReadResult r = readJson(std::string_view(data ? data : "", size), o);
         *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
         return WSIANNOTATIONS_OK;
@@ -189,6 +190,7 @@ wsiannotations_status wsiannotations_document_read(const char* data, size_t size
         ReadOptions o;
         if (name) o.name = name;
         o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
+        if (flags & WSIANNOTATIONS_READ_REPRODUCIBLE_IDS) o.idClock = 0;
         o.slide = slideOf(slide);
         const std::string_view text(data ? data : "", size);
         if (format) *format = formatName(detectFormat(text));

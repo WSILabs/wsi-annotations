@@ -817,6 +817,45 @@ def read_dicom(path, slide):
     return document(dict(slide or {}), layers, {"dicom": kept}), warnings
 
 
+# ---- Plain and QuPath GeoJSON ---------------------------------------------------
+
+def read_geojson(path, slide):
+    """formats.md, "Plain GeoJSON" and "QuPath GeoJSON": a FeatureCollection in one layer named
+    after the file, properties as they are but QuPath 0.3's spellings (object_type,
+    classification.colorRGB), and the classes the features name. Ids a feature lacks are
+    generated as <tool>_<n>, counting from 0 (the readers' reproducible ids, model.md)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    items = data["features"] if data.get("type") == "FeatureCollection" else [data]
+    tools = {"Point": "point", "MultiPoint": "point", "LineString": "line", "MultiLineString": "line"}
+    features, classes, seen = [], [], set()
+    n = 0
+    for item in items:
+        g = item["geometry"]
+        fid = item.get("id")
+        if not isinstance(fid, str) or not fid:
+            fid = f"{tools.get(g['type'], 'polygon')}_{n}"
+            n += 1
+        props = dict(item.get("properties") or {})
+        if "object_type" in props and "objectType" not in props and \
+                str(props["object_type"]).lower() in ("annotation", "detection"):
+            props["objectType"] = str(props.pop("object_type")).lower()
+        cls = props.get("classification")
+        if isinstance(cls, dict) and cls.get("name"):
+            cls = dict(cls)
+            if isinstance(cls.get("colorRGB"), int) and "color" not in cls:
+                argb = cls.pop("colorRGB") & 0xFFFFFFFF
+                cls["color"] = [(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]
+            props["classification"] = cls
+            if cls["name"] not in seen:
+                seen.add(cls["name"])
+                c = cls.get("color", [128, 128, 128])
+                classes.append({"name": cls["name"], "color": "#%02x%02x%02x" % tuple(c[:3])})
+        features.append(feature(fid, g["type"], g["coordinates"], props))
+    extra = {"classes": classes} if classes else None
+    return document(dict(slide or {}), [layer("layer_0", Path(path).name, "#ff0000", features, fill_opacity=0.3)],
+                    extra), []
+
+
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
 
 SHAPE_ELEMENTS = {"pointlist", "x", "y", "x1", "y1", "x2", "y2", "radius"}
@@ -894,7 +933,8 @@ def read_ndpa(path, slide):
 
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
            "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
-           "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom)}
+           "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom),
+           "geojson": (".geojson", read_geojson)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

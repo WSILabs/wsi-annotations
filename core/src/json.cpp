@@ -588,10 +588,11 @@ const char* toolName(GeometryType t) {
 // Ids in wsi-viewer's style, <tool>_<epoch ms>, unique within the document.
 class IdMaker {
 public:
-    IdMaker()
-        : ms_(std::chrono::duration_cast<std::chrono::milliseconds>(
-                  std::chrono::system_clock::now().time_since_epoch())
-                  .count()) {}
+    explicit IdMaker(std::optional<long long> from)
+        : ms_(from ? *from
+                   : std::chrono::duration_cast<std::chrono::milliseconds>(
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count()) {}
     void reserve(const std::string& id) { reserved_.insert(id); }
     bool used(const std::string& id) const { return used_.count(id) > 0; }
     void use(const std::string& id) { used_.insert(id); }
@@ -612,7 +613,7 @@ private:
 
 class Reader {
 public:
-    explicit Reader(const ReadOptions& o) : opts_(o) {}
+    explicit Reader(const ReadOptions& o) : opts_(o), ids_(o.idClock), layerIds_(o.idClock) {}
 
     ReadResult read(std::string_view text) {
         DocPtr doc = parse(text);
@@ -920,6 +921,19 @@ private:
             }
         }
 
+        // QuPath 0.3's spelling of objectType (current QuPath still reads it): taken as
+        // objectType when it's a value that has, else left as an unknown property.
+        if (yyjson_val* old = yyjson_obj_get(props, "object_type"); old && !yyjson_obj_get(props, "objectType")) {
+            for (const PropertyRule& rule : kPropertyRules) {
+                if (std::strcmp(rule.key, "objectType") != 0) continue;
+                std::string now;
+                const Verdict v = checkProperty(rule, old, &now);
+                if (v == Verdict::Invalid) break;
+                normalized(false, "objectType", v == Verdict::Valid ? toText(old) : now);
+                changes.push_back({false, "object_type", std::nullopt});
+            }
+        }
+
         // classification: {name, color}. A bare string is QuPath's older form of it.
         yyjson_val* cls = yyjson_obj_get(props, "classification");
         std::string className;
@@ -933,6 +947,14 @@ private:
                 dropped(false, "classification", cls, "not {name, color} with a name");
             } else {
                 className = str(name);
+                // QuPath 0.3's colorRGB (a packed ARGB integer) is the color when there's none.
+                if (yyjson_val* rgb = yyjson_obj_get(cls, "colorRGB"); rgb && !yyjson_obj_get(cls, "color")) {
+                    std::string now;
+                    if (checkColor(rgb, &now, &classColor) != Verdict::Invalid) {
+                        normalized(true, "color", now);
+                        changes.push_back({true, "colorRGB", std::nullopt});
+                    }
+                }
                 if (yyjson_val* c = yyjson_obj_get(cls, "color")) {
                     std::string now;
                     switch (checkColor(c, &now, &classColor)) {

@@ -546,6 +546,7 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
             ReadOptions o;
             o.slide = slide;
             o.name = fname;
+            o.idClock = 0;  // ids a reader generates, the same every run
             const std::string out = writeJson(readAnnotations(slurp(file), o).document);
             Doc a(slurp(expected)), b(out);
             std::string why;
@@ -609,7 +610,7 @@ int main(int argc, char** argv) {
     for (const auto& p : files(root / "corpus/formats", ".expected.json")) canonical(p, root);
     for (const auto& p : files(root / "schema/tests/invalid", ".json")) invalid(p, root);
     const auto slides = slideGeometry(root);
-    for (const char* ext : {".xml", ".ndpa", ".annotations", ".json", ".dcm"})
+    for (const char* ext : {".xml", ".ndpa", ".annotations", ".json", ".dcm", ".geojson"})
         for (const auto& p : files(root / "corpus/formats", ext)) formatSample(p, root, slides);
     for (const auto& p : files(root / "corpus/geometry", ".json")) fixture(p, root);
     std::printf("%d failed\n", failures);
