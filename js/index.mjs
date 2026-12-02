@@ -166,6 +166,11 @@ function api(m) {
     },
     /** Valid areas covering what g encloses (a bow tie becomes two triangles). */
     makeValid: (g) => toGeoJSON(m.makeValid(toFlatAreas(g))),
+    /** Areas with their holes filled: those of at most maxArea (px², or µm² with options.units;
+     * Infinity, the default, for all). An island in a filled hole merges into its surroundings. */
+    fillHoles: (g, maxArea = Infinity, options = {}) => toGeoJSON(m.fillHoles(toFlatAreas(g), maxArea, options)),
+    /** Areas without their parts smaller than minArea (holes subtracted; px², or µm² with options.units). */
+    removeSmallPieces: (g, minArea, options = {}) => toGeoJSON(m.removeSmallPieces(toFlatAreas(g), minArea, options)),
     /** x' = a x + b y + xoff, y' = d x + e y + yoff; matrix [a, b, d, e, xoff, yoff] (shapely's order). */
     affineTransform(g, [a, b, d, e, xoff, yoff]) {
       const geom = unwrap(g);

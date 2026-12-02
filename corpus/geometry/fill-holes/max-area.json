@@ -1,0 +1,86 @@
+{
+  "description": "A limit of 5 px^2 fills the 4 px^2 hole and keeps the 9 px^2 one.",
+  "operation": "fill-holes",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        [
+          [
+            6,
+            6
+          ],
+          [
+            9,
+            6
+          ],
+          [
+            9,
+            9
+          ],
+          [
+            6,
+            9
+          ],
+          [
+            6,
+            6
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "maxArea": 5
+  },
+  "expect": {
+    "area": 91,
+    "polygons": 1,
+    "holes": 1,
+    "tolerance": 1e-09
+  }
+}

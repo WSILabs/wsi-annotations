@@ -60,6 +60,14 @@ std::string writeJson(const Document& doc, const WriteOptions& options = {});
 Geometry readGeometry(std::string_view text);
 std::string writeGeometry(const Geometry& g);
 
+// The same as well-known binary (WKB, as shapely, GEOS, PostGIS and GDAL exchange it).
+// readWkb takes either byte order, ISO or PostGIS (extended) types, and Z or M values,
+// which it drops (the model is 2D); it loads what readGeometry would, and throws ReadError
+// for anything else (a GeometryCollection, an empty point, data cut short). writeWkb writes
+// little-endian ISO WKB, 2D.
+Geometry readWkb(std::string_view data);
+std::string writeWkb(const Geometry& g);
+
 // The library's version, written as the document's writer.
 const char* libraryVersion();
 

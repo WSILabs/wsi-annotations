@@ -111,6 +111,10 @@ _SIGNATURES = {
     "wsiannotations_concave_hull": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, c_void_pp]),
     "wsiannotations_is_valid": (ctypes.c_int, [ctypes.c_void_p, c_int_p, c_char_pp, c_double_p]),
     "wsiannotations_make_valid": (ctypes.c_int, [ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_fill_holes": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_remove_small_pieces": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_double, ctypes.c_void_p, c_void_pp]),
+    "wsiannotations_geometry_from_wkb": (ctypes.c_int, [ctypes.c_char_p, ctypes.c_size_t, c_void_pp]),
+    "wsiannotations_geometry_to_wkb": (ctypes.c_int, [ctypes.c_void_p, c_void_pp, c_size_p]),
     "wsiannotations_affine_transform": (ctypes.c_int, [ctypes.c_void_p, c_double_p, c_void_pp]),
     "wsiannotations_select_points": (
         ctypes.c_int,

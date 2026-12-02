@@ -443,6 +443,38 @@ Validity validity(const MultiPolygon& areas) {
 
 MultiPolygon makeValid(const MultiPolygon& areas) { return unite({areas}); }
 
+namespace {
+
+void requireLimit(double v, const char* what) {
+    if (std::isnan(v) || v < 0) throw std::invalid_argument(std::string(what) + " must be a number, 0 or more");
+}
+
+}  // namespace
+
+MultiPolygon fillHoles(const MultiPolygon& areas, double maxArea, const Units& units) {
+    requireLimit(maxArea, "the largest hole to fill");
+    MultiPolygon v = makeValid(areas);
+    bool filled = false;
+    for (Polygon& p : v) {
+        if (p.size() < 2) continue;
+        Polygon kept{p[0]};
+        for (size_t i = 1; i < p.size(); ++i) {
+            if (area({{p[i]}}, units) <= maxArea) filled = true;
+            else kept.push_back(std::move(p[i]));
+        }
+        p = std::move(kept);
+    }
+    // An island in a filled hole now overlaps its surroundings.
+    return filled ? unite({v}) : v;
+}
+
+MultiPolygon removeSmallPieces(const MultiPolygon& areas, double minArea, const Units& units) {
+    requireLimit(minArea, "the smallest piece to keep");
+    MultiPolygon v = makeValid(areas);
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const Polygon& p) { return area({p}, units) < minArea; }), v.end());
+    return v;
+}
+
 Shape affineTransform(const Shape& s, const Affine& m) {
     auto f = [&](const Point& p) { return Point{m.a * p.x + m.b * p.y + m.xoff, m.d * p.x + m.e * p.y + m.yoff}; };
     Shape out = s;

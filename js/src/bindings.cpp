@@ -417,6 +417,15 @@ val makeValid(const val& areas) {
     return guarded("makeValid", [&] { return fromMultiPolygon(g::makeValid(toMultiPolygon(areas))); });
 }
 
+val fillHoles(const val& areas, double maxArea, const val& options) {
+    return guarded("fillHoles", [&] { return fromMultiPolygon(g::fillHoles(toMultiPolygon(areas), maxArea, units(options))); });
+}
+
+val removeSmallPieces(const val& areas, double minArea, const val& options) {
+    return guarded("removeSmallPieces",
+                   [&] { return fromMultiPolygon(g::removeSmallPieces(toMultiPolygon(areas), minArea, units(options))); });
+}
+
 val affineTransform(const val& s, double a, double b, double d, double e, double xoff, double yoff) {
     return guarded("affineTransform", [&] { return fromShape(g::affineTransform(toShape(s), g::Affine{a, b, d, e, xoff, yoff})); });
 }
@@ -427,6 +436,8 @@ EMSCRIPTEN_BINDINGS(wsiannotations_geometry) {
     emscripten::function("concaveHull", &concaveHull);
     emscripten::function("isValid", &isValid);
     emscripten::function("makeValid", &makeValid);
+    emscripten::function("fillHoles", &fillHoles);
+    emscripten::function("removeSmallPieces", &removeSmallPieces);
     emscripten::function("affineTransform", &affineTransform);
     emscripten::function("overlap", &overlap);
     emscripten::function("hausdorffDistance", &hausdorffDistance);

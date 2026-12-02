@@ -22,6 +22,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     s.offsetYnm = -2340000;
     o.slide = s;
     o.bestEffortNewerMajor = true;
+    // The same bytes as WKB: what comes back must write back.
+    try {
+        (void)writeWkb(readWkb(text));
+    } catch (const ReadError&) {
+    }
     try {
         const ReadResult r = readAnnotations(text, o);
         (void)writeJson(r.document);

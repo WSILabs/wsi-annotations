@@ -1,0 +1,88 @@
+{
+  "description": "An island in a filled hole merges into what now surrounds it: one polygon.",
+  "operation": "fill-holes",
+  "input": [
+    {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              2
+            ],
+            [
+              8,
+              2
+            ],
+            [
+              8,
+              8
+            ],
+            [
+              2,
+              8
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 100,
+    "polygons": 1,
+    "holes": 0,
+    "tolerance": 1e-09
+  }
+}

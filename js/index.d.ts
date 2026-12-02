@@ -80,6 +80,10 @@ export interface Geometry {
   concaveHull(g: AnyGeometry, ratio?: number): Polygon | LineString | Point;
   isValid(g: AnyGeometry): { valid: boolean; reason: string; where: Position };
   makeValid(g: Area | Feature<Area>): Area;
+  /** Holes of at most maxArea filled (all by default); px², or µm² with units. */
+  fillHoles(g: Area | Feature<Area>, maxArea?: number, options?: MeasureOptions): Area;
+  /** Parts smaller than minArea removed (holes subtracted); px², or µm² with units. */
+  removeSmallPieces(g: Area | Feature<Area>, minArea: number, options?: MeasureOptions): Area;
   affineTransform<G extends AnyGeometry>(g: G, matrix: [number, number, number, number, number, number]): G;
   translate<G extends AnyGeometry>(g: G, xoff?: number, yoff?: number): G;
   scale<G extends AnyGeometry>(g: G, xfact?: number, yfact?: number, origin?: 'center' | 'centroid' | Position): G;

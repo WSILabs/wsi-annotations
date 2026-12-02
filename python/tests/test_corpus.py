@@ -183,6 +183,10 @@ def _run(op, inp, params):
         return wa.simplify(inp[0], params["tolerance"], units=units)
     if op == "split":
         return wa.split(inp[0], inp[1:])
+    if op == "fill-holes":
+        return wa.fill_holes(inp[0], params.get("maxArea"), units=units)
+    if op == "remove-small-pieces":
+        return wa.remove_small_pieces(inp[0], params["minArea"], units=units)
     pytest.skip(f"{op} not supported")
 
 
