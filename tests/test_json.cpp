@@ -462,7 +462,12 @@ TEST_CASE("HistomicsTK: detected in every shape DSA uses; colors in every form")
     CHECK(detectFormat(record) == Format::Histomicstk);
     CHECK(detectFormat("[" + record + "]") == Format::Histomicstk);
     CHECK(detectFormat(R"({"layers":[]})") == Format::Json);
-    CHECK(detectFormat(R"({"type":"FeatureCollection","features":[]})") == Format::Json);
+    CHECK(detectFormat(R"({"type":"FeatureCollection","features":[]})") == Format::Geojson);
+    CHECK(detectFormat(R"([{"type":"Feature","geometry":null,"properties":{"objectType":"annotation"}}])") ==
+          Format::Qupath);
+    CHECK(detectFormat(R"({"type":"Feature","geometry":null,"properties":{"object_type":"annotation"}})") ==
+          Format::Qupath);
+    CHECK(detectFormat(R"({"layers":[{"features":[{"properties":{"objectType":"annotation"}}]}]})") == Format::Json);
     CHECK(std::string(formatName(Format::Histomicstk)) == "histomicstk");
 
     const std::string colors = R"j({"elements":[
@@ -639,10 +644,10 @@ TEST_CASE("DICOM: a rectangle whose last corner is its first is read without rea
     CHECK(r.document.layers[2].features[0].properties.find("square") == std::string::npos);
 }
 
-TEST_CASE("GeoJSON writer: every layer's features in one collection, objectType and color added, the rest reported") {
+TEST_CASE("QuPath writer: every layer's features in one collection, objectType and color added, the rest reported") {
     const Document doc = readJson(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/schema/tests/valid/every-key.json")).document;
-    const FormatWriteResult w = writeGeojson(doc);
-    CHECK(detectFormat(w.text) == Format::Json);
+    const FormatWriteResult w = writeQupath(doc);
+    CHECK(detectFormat(w.text) == Format::Qupath);
     std::set<std::string> what;
     for (const Drop& d : w.drops) what.insert(d.what);
     CHECK(what.count("layers") == 1);
@@ -762,17 +767,21 @@ TEST_CASE("Repeated keys: the last value is kept, in the first one's place, and 
 TEST_CASE("QuPath metadata: the description and arrowheads move to the model's keys, and back on write") {
     const ReadResult r = read(
         R"([{"type":"Feature","id":"a","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
-        R"("properties":{"metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}}},)"
+        R"("properties":{"objectType":"annotation","metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}}},)"
         R"({"type":"Feature","id":"b","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
-        R"("properties":{"metadata":{"arrowhead":"<>"}}},)"
+        R"("properties":{"objectType":"annotation","metadata":{"arrowhead":"<>"}}},)"
         R"({"type":"Feature","id":"c","geometry":{"type":"Polygon","coordinates":[[[0,0],[5,0],[5,5],[0,0]]]},)"
-        R"("properties":{"metadata":{"arrowhead":">","other":1}}}])");
+        R"("properties":{"objectType":"annotation","metadata":{"arrowhead":">","other":1}}},)"
+        R"({"type":"Feature","id":"d","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
+        R"("properties":{"metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}}}])");
     REQUIRE(r.document.layers.size() == 1);
     const auto& fs = r.document.layers[0].features;
-    CHECK(fs[0].properties == R"({"description":"text","type":"arrow"})");
-    CHECK(fs[1].properties == R"({"type":"arrow","arrowhead":"both"})");
-    CHECK(fs[2].properties == R"({"metadata":{"arrowhead":">","other":1}})");  // not a line
-    const FormatWriteResult w = writeGeojson(r.document);
+    CHECK(fs[0].properties == R"({"objectType":"annotation","description":"text","type":"arrow"})");
+    CHECK(fs[1].properties == R"({"objectType":"annotation","type":"arrow","arrowhead":"both"})");
+    CHECK(fs[2].properties == R"({"objectType":"annotation","metadata":{"arrowhead":">","other":1}})");  // not a line
+    // Not QuPath's (no objectType): "metadata" is someone else's, left alone.
+    CHECK(fs[3].properties == R"({"metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}})");
+    const FormatWriteResult w = writeQupath(r.document);
     CHECK(w.text.find(R"("metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"})") != std::string::npos);
     CHECK(w.text.find(R"("metadata":{"arrowhead":"<>"})") != std::string::npos);
     const ReadResult back = read(w.text);
@@ -804,4 +813,20 @@ TEST_CASE("arrowhead: one-headed formats reverse a start arrow and report the se
     CHECK(both == 1);
     // The document itself isn't changed.
     CHECK(r.document.layers[0].features[0].properties.find("\"arrowhead\":\"start\"") != std::string::npos);
+}
+
+TEST_CASE("Plain GeoJSON writer: properties as the model has them, nothing of QuPath's added") {
+    const ReadResult r = read(
+        R"({"layers":[{"id":"l","color":"#00ff00","features":[)"
+        R"({"type":"Feature","id":"a","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
+        R"("properties":{"description":"text","type":"arrow","arrowhead":"start"}}]}]})");
+    const FormatWriteResult w = writeGeojson(r.document);
+    CHECK(detectFormat(w.text) == Format::Geojson);
+    CHECK(w.text.find("objectType") == std::string::npos);
+    CHECK(w.text.find("metadata") == std::string::npos);
+    CHECK(w.text.find(R"("description":"text","type":"arrow","arrowhead":"start")") != std::string::npos);
+    CHECK(w.text.find(R"("color":[0,255,0])") != std::string::npos);  // the layer's look
+    const ReadResult back = read(w.text);
+    CHECK(back.document.layers[0].features[0].properties ==
+          R"({"description":"text","type":"arrow","arrowhead":"start","color":[0,255,0]})");
 }

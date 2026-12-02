@@ -12,16 +12,17 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene, Dicom };
+enum class Format { Unknown, Json, Geojson, Qupath, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene, Dicom };
 
-// What the data is, from its content: canonical JSON or GeoJSON, Aperio ImageScope XML
+// What the data is, from its content: canonical JSON (a document with "layers"), QuPath
+// GeoJSON (features with QuPath's objectType, or 0.3's object_type), other GeoJSON, Aperio ImageScope XML
 // (<Annotations> with <Vertex> vertices), BioImagene XML (the same, with rt… region types or
 // its <SlideAnnotation> and <GridMap>), HALO XML (<Annotations> with <V> vertices), or
 // Hamamatsu NDPA (<annotations> of <ndpviewstate>), ASAP XML (<ASAP_Annotations>), or
 // HistomicsTK / DSA JSON (annotations with "elements", bare or in Girder records, one or a list).
 Format detectFormat(std::string_view data);
-const char* formatName(Format f);  // "json", "aperio", "ndpa", "halo", "asap", "histomicstk",
-                                   // "bioimagene", "unknown"
+const char* formatName(Format f);  // "json", "geojson", "qupath", "aperio", "ndpa", "halo", "asap",
+                                   // "histomicstk", "bioimagene", "dicom", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
@@ -106,12 +107,16 @@ struct DicomWriteOptions {
 };
 FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& options = {});
 
-// Plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): a FeatureCollection of every
-// layer's features in order, properties as they are, with objectType "annotation" added
-// when missing and the layer's color when a feature has neither a color nor a class; a
-// description and an arrow's heads go in QuPath's metadata (formats.md, QuPath GeoJSON). What
-// GeoJSON has no place for (layers, the class list, the slide block) is reported.
+// Plain GeoJSON (formats.md, "Plain GeoJSON"): a FeatureCollection of every layer's features
+// in order, properties as the model has them, and the layer's color when a feature has
+// neither a color nor a class. What GeoJSON has no place for (layers, the class list, the
+// slide block) is reported.
 FormatWriteResult writeGeojson(const Document& doc, bool pretty = false);
+
+// QuPath GeoJSON (formats.md, "QuPath GeoJSON"): writeGeojson's collection in QuPath's
+// form: objectType "annotation" added when missing, and the description and an arrow's
+// heads in QuPath's metadata, where QuPath reads them.
+FormatWriteResult writeQupath(const Document& doc, bool pretty = false);
 
 // HistomicsTK / DSA JSON (formats.md, HistomicsTK "Writing"): a list with an annotation per
 // layer (its Girder record when the reader kept one), an element per feature (per part).

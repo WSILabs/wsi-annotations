@@ -29,6 +29,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         (void)writeNdpa(r.document, s);
         (void)writeAsap(r.document);
         (void)writeGeojson(r.document);
+        (void)writeQupath(r.document);
         (void)writeHistomicstk(r.document);
         try {
             CocoOptions c;

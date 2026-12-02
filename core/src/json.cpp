@@ -1043,8 +1043,10 @@ private:
         // (formats.md, QuPath GeoJSON). The description is the model's description, and an
         // arrowhead on a line makes it type "arrow": ">" at the end (the default), "<" arrowhead
         // "start", "<>" arrowhead "both". Both move out of metadata (the GeoJSON writer puts
-        // them back), which goes when nothing else is left in it.
-        if (yyjson_val* meta = yyjson_obj_get(props, "metadata"); yyjson_is_obj(meta)) {
+        // them back), which goes when nothing else is left in it. Only on QuPath's features (with its
+        // objectType, or 0.3's object_type): "metadata" is a name other tools use too.
+        const bool qupathFeature = yyjson_obj_get(props, "objectType") || yyjson_obj_get(props, "object_type");
+        if (yyjson_val* meta = yyjson_obj_get(props, "metadata"); qupathFeature && yyjson_is_obj(meta)) {
             size_t moved = 0;
             yyjson_val* d = yyjson_obj_get(meta, "ANNOTATION_DESCRIPTION");
             if (yyjson_is_str(d) && !yyjson_obj_get(props, "description")) {

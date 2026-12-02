@@ -937,7 +937,9 @@ FormatWriteResult writeAsap(const Document& doc) {
 
 // ---- Plain and QuPath GeoJSON ----------------------------------------------------------------
 
-FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
+namespace {
+
+FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
@@ -988,36 +990,39 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
                 props = yyjson_mut_obj(m.get());
                 yyjson_mut_obj_put(mf, yyjson_mut_str(m.get(), "properties"), props);
             }
-            // QuPath imports only what has an objectType; plain readers keep the look.
-            if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
-            // The description and an arrow's head go where QuPath keeps them, in metadata
-            // (formats.md, QuPath GeoJSON); its reader, and ours, take them from there.
-            yyjson_mut_val* desc = yyjson_mut_obj_get(props, "description");
-            yyjson_mut_val* type = yyjson_mut_obj_get(props, "type");
-            yyjson_mut_val* geomType = yyjson_mut_obj_get(yyjson_mut_obj_get(mf, "geometry"), "type");
-            const bool arrow = yyjson_mut_is_str(type) && yyjson_mut_equals_str(type, "arrow") &&
-                               yyjson_mut_equals_str(geomType, "LineString");
-            if (yyjson_mut_is_str(desc) || arrow) {
-                yyjson_mut_val* meta = yyjson_mut_obj_get(props, "metadata");
-                if (!meta) {
-                    meta = yyjson_mut_obj(m.get());
-                    yyjson_mut_obj_add_val(m.get(), props, "metadata", meta);
-                }
-                if (yyjson_mut_is_obj(meta)) {
-                    if (yyjson_mut_is_str(desc) && !yyjson_mut_obj_get(meta, "ANNOTATION_DESCRIPTION")) {
-                        // A copy: a value can be in only one object.
-                        yyjson_mut_obj_put(meta, yyjson_mut_str(m.get(), "ANNOTATION_DESCRIPTION"),
-                                           yyjson_mut_val_mut_copy(m.get(), desc));
-                        yyjson_mut_obj_remove_key(props, "description");
+            // Plain readers keep the look: the layer's color (below).
+            if (qupath) {
+                // QuPath imports only what has an objectType.
+                if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
+                // The description and an arrow's head go where QuPath keeps them, in metadata
+                // (formats.md, QuPath GeoJSON); its reader, and ours, take them from there.
+                yyjson_mut_val* desc = yyjson_mut_obj_get(props, "description");
+                yyjson_mut_val* type = yyjson_mut_obj_get(props, "type");
+                yyjson_mut_val* geomType = yyjson_mut_obj_get(yyjson_mut_obj_get(mf, "geometry"), "type");
+                const bool arrow = yyjson_mut_is_str(type) && yyjson_mut_equals_str(type, "arrow") &&
+                                   yyjson_mut_equals_str(geomType, "LineString");
+                if (yyjson_mut_is_str(desc) || arrow) {
+                    yyjson_mut_val* meta = yyjson_mut_obj_get(props, "metadata");
+                    if (!meta) {
+                        meta = yyjson_mut_obj(m.get());
+                        yyjson_mut_obj_add_val(m.get(), props, "metadata", meta);
                     }
-                    if (arrow && !yyjson_mut_obj_get(meta, "arrowhead")) {
-                        yyjson_mut_val* head = yyjson_mut_obj_get(props, "arrowhead");
-                        const char* symbol = yyjson_mut_equals_str(head, "start")  ? "<"
-                                             : yyjson_mut_equals_str(head, "both") ? "<>"
-                                                                                   : ">";
-                        yyjson_mut_obj_add_str(m.get(), meta, "arrowhead", symbol);
-                        yyjson_mut_obj_remove_key(props, "type");
-                        yyjson_mut_obj_remove_key(props, "arrowhead");
+                    if (yyjson_mut_is_obj(meta)) {
+                        if (yyjson_mut_is_str(desc) && !yyjson_mut_obj_get(meta, "ANNOTATION_DESCRIPTION")) {
+                            // A copy: a value can be in only one object.
+                            yyjson_mut_obj_put(meta, yyjson_mut_str(m.get(), "ANNOTATION_DESCRIPTION"),
+                                               yyjson_mut_val_mut_copy(m.get(), desc));
+                            yyjson_mut_obj_remove_key(props, "description");
+                        }
+                        if (arrow && !yyjson_mut_obj_get(meta, "arrowhead")) {
+                            yyjson_mut_val* head = yyjson_mut_obj_get(props, "arrowhead");
+                            const char* symbol = yyjson_mut_equals_str(head, "start")  ? "<"
+                                                 : yyjson_mut_equals_str(head, "both") ? "<>"
+                                                                                       : ">";
+                            yyjson_mut_obj_add_str(m.get(), meta, "arrowhead", symbol);
+                            yyjson_mut_obj_remove_key(props, "type");
+                            yyjson_mut_obj_remove_key(props, "arrowhead");
+                        }
                     }
                 }
             }
@@ -1037,6 +1042,11 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
     std::free(s);
     return out;
 }
+
+}  // namespace
+
+FormatWriteResult writeGeojson(const Document& doc, bool pretty) { return geojson(doc, pretty, false); }
+FormatWriteResult writeQupath(const Document& doc, bool pretty) { return geojson(doc, pretty, true); }
 
 // ---- HistomicsTK / DSA JSON ------------------------------------------------------------------
 

@@ -128,7 +128,7 @@ typedef struct wsiannotations_slide {
 /* Reads any supported format, detected from its content: canonical JSON or GeoJSON, Aperio
  * ImageScope XML, or Hamamatsu NDPA. slide may be null (NDPA can't be read without it). name
  * names the layer for GeoJSON input, as in wsiannotations_document_read_json. *format (if
- * not null) gets "json", "aperio" or "ndpa"; the string is static. */
+ * not null) gets its name, as formatName: "json", "geojson", "qupath", "aperio", ...; static. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read(
     const char* data, size_t size, const char* name, const wsiannotations_slide* slide, int flags,
     wsiannotations_document** out, const char** format);
@@ -144,7 +144,7 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write_json(
 WSIANNOTATIONS_API void wsiannotations_document_free(wsiannotations_document* doc);
 
 /* Writes the document in a format: "json" (canonical; flags as write_json), "geojson" (plain
- * and QuPath GeoJSON; flags as write_json), "histomicstk" (DSA), "aperio", "asap" or "ndpa" (which needs the
+ * GeoJSON; flags as write_json), "qupath" (QuPath GeoJSON; flags as write_json), "histomicstk" (DSA), "aperio", "asap" or "ndpa" (which needs the
  * slide's geometry: slide, or else the document's slide block).
  * *drops (if not null) gets a JSON array of what the format couldn't hold, each
  * {"where", "what", "detail"} (always "[]" for json). Free *out and *drops with

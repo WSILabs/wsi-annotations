@@ -751,7 +751,7 @@ class Document:
         return _capi.take_string(out.value, size.value)
 
     def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
-        """(text, drops): the document as "json", "geojson" (plain and QuPath), "histomicstk" (DSA),
+        """(text, drops): the document as "json", "geojson" (plain), "qupath" (QuPath GeoJSON), "histomicstk" (DSA),
         "aperio", "asap" or "ndpa" (which needs the slide's
         geometry: slide, or the document's slide block), and what that format couldn't hold,
         as a list of {"where", "what", "detail"}."""
@@ -844,7 +844,8 @@ class Document:
               pretty: bool = True, dicom_slide: Union[str, os.PathLike, bytes, None] = None) -> list:
         """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, .geojson GeoJSON,
         .dcm DICOM, else canonical JSON) unless `format` says (an ASAP file is .xml too: say
-        format="asap"; a HistomicsTK file is .json: say format="histomicstk", COCO
+        format="asap"; a HistomicsTK file is .json: say format="histomicstk"; QuPath GeoJSON is
+        .geojson too: say format="qupath"; COCO
         format="coco", with to_coco's defaults); DICOM needs
         `dicom_slide` (see to_dicom);
         returns what the format couldn't hold."""

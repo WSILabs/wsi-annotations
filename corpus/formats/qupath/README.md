@@ -14,6 +14,7 @@ Has:
 | `CMU-1-Small-Region.one-of-each-featurecollection.geojson` | The same as a `FeatureCollection`. |
 | `CMU-1-Small-Region.one-of-each-pretty-no-measurements.geojson` | The same, pretty, excluding measurements: no `metadata` at all, so no descriptions or arrowheads. |
 | `CMU-1-Small-Region.one-of-each.qupath.jpg` | QuPath's snapshot of them. |
+| `CMU-1-Small-Region.halo-one-of-each.geojson` | HALO 4.2.6399.90's GeoJSON export of `../halo/CMU-1-Small-Region.one-of-each.annotations`, in QuPath 0.3's form: 52 features, no ids: freehand regions as `LineString`s (closed or not), rectangles and 101-position ellipses as `Polygon`s, pins as `Point`s; `object_type` and `classification.colorRGB`; HALO's layers as class names. `.halo-warning.png` is the warning HALO shows on that export: its exclusion regions become ordinary ones. formats.md, "HALO's GeoJSON export", says what else it loses. |
 | `CMU-1-Small-Region.one-of-each.qpdata` | QuPath's project data for the image, which made the exports (QuPath's own format; not read). |
 
 Each sample has `<…>.expected.json` (`python tools/reference_reader.py`). formats.md, "QuPath GeoJSON", says what they showed.
