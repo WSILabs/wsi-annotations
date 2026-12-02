@@ -231,7 +231,8 @@ hint. An `angle` hint may come in a later minor version.
 
 ## Other inputs
 
-Readers also accept these, and put them in a single layer named after the file:
+Readers also accept these, and put them in a single layer named after the file (or, for
+features with a `layer` property, in layers of those names: formats.md, "Plain GeoJSON"):
 
 - A GeoJSON `FeatureCollection` (plain or QuPath).
 - A single GeoJSON `Feature`.

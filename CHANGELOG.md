@@ -1,0 +1,47 @@
+# Changelog
+
+The library, the C API, the Python package and the browser build share one version. The
+canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
+Python) is separate: several library versions read the same spec.
+
+## 0.1.0 (unreleased)
+
+The first release.
+
+**Model.** One canonical model: GeoJSON features in level-0 pixels, an open property bag,
+layers and a class list, with a JSON Schema (`schema/`). Holes are interior rings; shape
+hints (rectangle, ellipse, spline), arrows and their heads, and measures are properties.
+Spec version 1.0.
+
+**Reading.** Canonical JSON; plain and QuPath GeoJSON (0.3 and 0.7 spellings, metadata
+descriptions and arrowheads, repeated keys); Aperio ImageScope XML; Hamamatsu NDPA (with
+the slide's geometry); HALO XML; ASAP XML; HistomicsTK / DSA JSON; BioImagene / VENTANA
+XML; DICOM bulk annotations (Sup 222). The format is detected from the content, and
+what a reader can't take is reported as issues, not dropped silently.
+
+**Writing.** Canonical JSON; plain GeoJSON (with each feature's layer) and QuPath GeoJSON;
+Aperio XML; NDPA; ASAP XML; HistomicsTK JSON; DICOM bulk annotations, on the slide's own
+DICOM file. Every writer reports what the format can't hold.
+
+**Machine learning.** COCO JSON (whole slide or tiles, holes kept) and label or instance
+masks, as arrays or PNG.
+
+**Geometry.** On Clipper2, in pixels or µm: booleans, offset and buffer, simplify, split
+along lines, make valid, fill holes and remove small pieces, convex and concave hulls,
+predicates and `select` over many items, distance and nearest points, bounds and clipping,
+centroid and a point inside, Feret and minimum-width measures, IoU, Dice and the
+Hausdorff distance, affine transforms. [operations.md](operations.md) has every shapely
+function and what the library does with it.
+
+**Interchange.** GeoJSON, WKB and WKT in and out; ragged arrays (shapely's
+`to_ragged_array`), including a document's features at once; shapely geometries accepted
+everywhere in Python.
+
+**Targets.** `libwsiannotations` (the C API, `wsiannotations.h`); the Python package
+`wsiannotations` (ctypes, one wheel per platform for every Python 3.9+: Linux x86_64 and
+aarch64, macOS 13.3+ arm64 and x86_64, Windows x86_64); `@wsilabs/wsiannotations-geometry`,
+the geometry as WebAssembly for browsers and Node 18+.
+
+**Tested** against the conformance corpus (`corpus/`: files from each vendor's viewer,
+their expected reading, and a reference reader), under ASan and UBSan, and with every
+reader fuzzed.

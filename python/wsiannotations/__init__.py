@@ -38,7 +38,7 @@ __all__ = ["Document", "Mask", "Layer", "Feature", "Geometry", "Issue", "WsiAnno
            "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
            "minimum_width", "minimum_bounding_circle", "Overlap", "overlap", "iou", "dice", "hausdorff_distance",
            "concave_hull", "is_valid", "is_valid_reason", "make_valid", "fill_holes", "remove_small_pieces", "affine_transform", "translate", "scale",
-           "rotate", "skew",
+           "rotate", "skew", "to_ragged_array", "from_ragged_array",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
@@ -151,6 +151,26 @@ class Geometry:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_geometry_to_wkb(self._h, ctypes.byref(out), ctypes.byref(size)))
         return _capi.take_bytes(out.value, size.value)
+
+    @classmethod
+    def from_wkt(cls, text: Union[str, bytes]) -> "Geometry":
+        """From well-known text (shapely's to_wkt, PostGIS, QGIS): any case; Z, M and PostGIS's
+        SRID=n; prefix are dropped."""
+        data = text.encode("utf-8") if isinstance(text, str) else bytes(text)
+        out = ctypes.c_void_p()
+        _check(lib.wsiannotations_geometry_from_wkt(data, len(data), ctypes.byref(out)))
+        return cls(out.value)
+
+    def to_wkt(self) -> str:
+        """Well-known text in shapely's form, 2D: each number the shortest that reads back the same."""
+        out, size = ctypes.c_void_p(), ctypes.c_size_t()
+        _check(lib.wsiannotations_geometry_to_wkt(self._h, ctypes.byref(out), ctypes.byref(size)))
+        return _capi.take_string(out.value, size.value)
+
+    @property
+    def wkt(self) -> str:
+        """to_wkt(), as shapely names it."""
+        return self.to_wkt()
 
     def to_geojson(self) -> str:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
@@ -646,6 +666,77 @@ def union(geometries: Iterable[Any]) -> Geometry:
     return Geometry(out.value)
 
 
+_FAMILIES = {None: 0, "points": 1, "lines": 2, "polygons": 3}
+
+
+def _family(family: Optional[str]) -> int:
+    if family not in _FAMILIES:
+        raise ValueError(f"family must be None, 'points', 'lines' or 'polygons', not {family!r}")
+    return _FAMILIES[family]
+
+
+def _array(np, address: int, ctype, count: int, dtype):
+    """A numpy copy of count values the library holds at address."""
+    if not count:
+        return np.empty(0, dtype=dtype)
+    return np.frombuffer((ctype * count).from_address(address), dtype=dtype).copy()
+
+
+def _take_ragged(h: int) -> tuple:
+    import numpy as np
+    try:
+        t, n, k, m = ctypes.c_int(), ctypes.c_size_t(), ctypes.c_size_t(), ctypes.c_size_t()
+        lib.wsiannotations_ragged_info(h, ctypes.byref(t), ctypes.byref(n), ctypes.byref(k), ctypes.byref(m))
+        coords = _array(np, lib.wsiannotations_ragged_coords(h), ctypes.c_double, 2 * n.value, np.float64)
+        offsets = []
+        for i in range(k.value):
+            size = ctypes.c_size_t()
+            addr = lib.wsiannotations_ragged_offsets(h, i, ctypes.byref(size))
+            offsets.append(_array(np, addr, ctypes.c_int64, size.value, np.int64))
+        index = _array(np, lib.wsiannotations_ragged_index(h), ctypes.c_int64, m.value, np.int64)
+        return t.value, coords.reshape(n.value, 2), tuple(offsets), index
+    finally:
+        lib.wsiannotations_ragged_free(h)
+
+
+def to_ragged_array(geometries: Iterable[GeometryLike], family: Optional[str] = None, return_index: bool = False):
+    """Many geometries as (geometry_type, coords, offsets), shapely's to_ragged_array (GeoArrow's
+    layout), which shapely.from_ragged_array takes as it is: geometry_type is shapely's
+    GeometryType as an int (0 Point, 1 LineString, 3 Polygon, 4-6 the Multi types; the Multi
+    type when any geometry is one), coords an N x 2 float64 array, offsets a tuple of int64
+    arrays. One family at a time: family "points", "lines" or "polygons" leaves the others
+    out; None (the default) needs every geometry in one family. return_index=True adds a
+    fourth item, the position of each geometry taken. Needs numpy."""
+    owned = [_geom(g) for g in geometries]
+    arr = (ctypes.c_void_p * max(len(owned), 1))(*[g._h for g in owned])
+    out = ctypes.c_void_p()
+    _check(lib.wsiannotations_ragged_from_geometries(arr, len(owned), _family(family), ctypes.byref(out)))
+    t, coords, offsets, index = _take_ragged(out.value)
+    return (t, coords, offsets, index) if return_index else (t, coords, offsets)
+
+
+def from_ragged_array(geometry_type: int, coords: Any, offsets: Sequence[Any]) -> List[Geometry]:
+    """Geometries from ragged arrays, shapely's from_ragged_array: what shapely.to_ragged_array
+    (or to_ragged_array here) returns. A third coordinate column (include_z) is dropped. Needs
+    numpy."""
+    import numpy as np
+    xy = np.asarray(coords, dtype=np.float64)
+    if xy.ndim != 2 or xy.shape[1] < 2:
+        raise ValueError("coords must be an N x 2 (or N x 3) array")
+    xy = np.ascontiguousarray(xy[:, :2])
+    offs = [np.ascontiguousarray(o, dtype=np.int64) for o in (offsets or ())]
+    ptrs = (ctypes.c_void_p * max(len(offs), 1))(*[o.ctypes.data for o in offs])
+    sizes = (ctypes.c_size_t * max(len(offs), 1))(*[len(o) for o in offs])
+    out, count = ctypes.c_void_p(), ctypes.c_size_t()
+    _check(lib.wsiannotations_geometries_from_ragged(int(geometry_type), xy.ctypes.data, len(xy), ptrs, sizes, len(offs),
+                                                     ctypes.byref(out), ctypes.byref(count)))
+    try:
+        handles = (ctypes.c_void_p * count.value).from_address(out.value) if count.value else []
+        return [Geometry(h) for h in handles]
+    finally:
+        lib.wsiannotations_free(out)
+
+
 class Feature:
     """A feature of a document (a view: the document holds the data)."""
 
@@ -918,6 +1009,18 @@ class Document:
     @property
     def layers(self) -> List[Layer]:
         return [Layer(self, i) for i in range(lib.wsiannotations_document_layer_count(self._h))]
+
+    def to_ragged_array(self, family: Optional[str] = None, layer: Optional[int] = None) -> tuple:
+        """The features' geometries as (geometry_type, coords, offsets, index), without a call
+        per feature: to_ragged_array's arrays (shapely.from_ragged_array takes the first three),
+        and index, each geometry's feature, counted over [f for l in doc.layers for f in
+        l.features] (or the one layer's features, with layer). A document often has points,
+        lines and polygons: family ("points", "lines" or "polygons") takes one of them. Needs
+        numpy."""
+        out = ctypes.c_void_p()
+        which = ctypes.c_size_t(-1).value if layer is None else layer
+        _check(lib.wsiannotations_ragged_from_document(self._h, which, _family(family), ctypes.byref(out)))
+        return _take_ragged(out.value)
 
     @property
     def units(self) -> Units:

@@ -944,10 +944,15 @@ FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
-    if (doc.layers.size() > 1)
-        drop("document", "layers", "GeoJSON has no layers: " + std::to_string(doc.layers.size()) + " merged, in order");
-    else if (doc.layers.size() == 1)
-        drop("document", "layers", "GeoJSON has no layers: layer " + doc.layers[0].id + "'s name and style aren't written");
+    // Plain GeoJSON names each feature's layer in a "layer" property, which our reader
+    // rebuilds layers from; QuPath has no layers, so its features are merged.
+    if (qupath && doc.layers.size() > 1)
+        drop("document", "layers", "QuPath has no layers: " + std::to_string(doc.layers.size()) + " merged, in order");
+    else if (qupath && doc.layers.size() == 1)
+        drop("document", "layers", "QuPath has no layers: layer " + doc.layers[0].id + "'s name and style aren't written");
+    else
+        for (const Layer& l : doc.layers)
+            drop(l.id, "layer style", "GeoJSON has no layers: the name is each feature's \"layer\" property; the style isn't written");
     if (!doc.classes.empty()) drop("document", "classes", "GeoJSON has no class list; features keep their classification");
     if (doc.slide) drop("document", "slide", "GeoJSON has no slide block: the slide's size and resolution aren't written");
     // A format's blocks on the document and layers, once per format (features keep theirs).
@@ -975,11 +980,19 @@ FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
     yyjson_mut_obj_add_str(m.get(), root, "type", "FeatureCollection");
     yyjson_mut_val* features = yyjson_mut_arr(m.get());
     yyjson_val* layers = yyjson_obj_get(yyjson_doc_get_root(in.get()), "layers");
+    // Each layer's "layer" value: its name, or its id when it has none or shares it (ids are
+    // unique, so the reader rebuilds the same layers).
+    std::map<std::string, int> nameCount;
+    for (const Layer& ly : doc.layers) nameCount[ly.name]++;
+    std::vector<std::string> layerLabel;
+    for (const Layer& ly : doc.layers)
+        layerLabel.push_back(ly.name.empty() || nameCount[ly.name] > 1 ? ly.id : ly.name);
     size_t li = 0;
     yyjson_val* l;
     yyjson_arr_iter it = yyjson_arr_iter_with(layers);
     while ((l = yyjson_arr_iter_next(&it))) {
-        const Rgb c = doc.layers[li++].color;
+        const Layer& layer = doc.layers[li++];
+        const Rgb c = layer.color;
         yyjson_val* fc = yyjson_obj_get(l, "features");
         yyjson_val* f;
         yyjson_arr_iter fit = yyjson_arr_iter_with(yyjson_obj_get(fc, "features"));
@@ -990,7 +1003,11 @@ FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
                 props = yyjson_mut_obj(m.get());
                 yyjson_mut_obj_put(mf, yyjson_mut_str(m.get(), "properties"), props);
             }
-            // Plain readers keep the look: the layer's color (below).
+            // Plain readers keep the look: the layer's color (below), and its name.
+            if (!qupath && !yyjson_mut_obj_get(props, "layer")) {
+                const std::string& label = layerLabel[li - 1];
+                yyjson_mut_obj_add_strncpy(m.get(), props, "layer", label.c_str(), label.size());
+            }
             if (qupath) {
                 // QuPath imports only what has an objectType.
                 if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");

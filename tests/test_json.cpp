@@ -868,3 +868,99 @@ TEST_CASE("WKB: written little-endian ISO and read back; big-endian, Z, M and Po
     CHECK_THROWS_AS(readWkb(std::string("\x01\x02\x00\x00\x00\xff\xff\xff\xff", 9)), ReadError);
     CHECK_THROWS_AS(readWkb(""), ReadError);
 }
+
+TEST_CASE("Plain GeoJSON: each feature's layer in a \"layer\" property, and layers rebuilt from it on read") {
+    const ReadResult r = read(
+        R"({"layers":[{"id":"a","name":"Tumor","features":[)"
+        R"({"type":"Feature","id":"f1","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}},)"
+        R"({"type":"Feature","id":"f2","geometry":{"type":"Point","coordinates":[3,4]},"properties":{"x":1}}]},)"
+        R"({"id":"b","name":"Stroma","features":[)"
+        R"({"type":"Feature","id":"f3","geometry":{"type":"Point","coordinates":[5,6]},"properties":{}}]},)"
+        R"({"id":"c","name":"","features":[)"
+        R"({"type":"Feature","id":"f4","geometry":{"type":"Point","coordinates":[7,8]},"properties":{}}]}]})");
+    const FormatWriteResult w = writeGeojson(r.document);
+    CHECK(w.text.find(R"("properties":{"x":1,"layer":"Tumor")") != std::string::npos);
+    CHECK(w.text.find(R"("layer":"Stroma")") != std::string::npos);
+    CHECK(w.text.find(R"("layer":"c")") != std::string::npos);  // no name: the id
+    CHECK(writeQupath(r.document).text.find(R"("layer")") == std::string::npos);  // QuPath has no layers
+    const ReadResult back = read(w.text);
+    REQUIRE(back.document.layers.size() == 3);
+    CHECK(back.document.layers[0].name == "Tumor");
+    CHECK(back.document.layers[0].features.size() == 2);
+    CHECK(back.document.layers[0].features[1].properties == R"({"x":1,"color":[255,0,0]})");
+    CHECK(back.document.layers[1].name == "Stroma");
+    CHECK(back.document.layers[2].name == "c");
+    // Features without one stay in the file's layer, first.
+    const ReadResult mixed = read(
+        R"({"type":"FeatureCollection","features":[)"
+        R"({"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{"layer":"L"}},)"
+        R"({"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{"layer":7}}]})");
+    REQUIRE(mixed.document.layers.size() == 2);
+    CHECK(mixed.document.layers[0].features[0].properties == R"({"layer":7})");  // not a name: left alone
+    CHECK(mixed.document.layers[1].name == "L");
+    // Two layers with one name: ids, so they stay two.
+    const ReadResult twins = read(
+        R"({"layers":[{"id":"a","name":"T","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]},)"
+        R"({"id":"b","name":"T","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}]})");
+    CHECK(read(writeGeojson(twins.document).text).document.layers.size() == 2);
+}
+
+TEST_CASE("WKT: shapely's form written and read back; case, Z, M, SRID and both MULTIPOINT forms read; the rest refused") {
+    const Geometry mp = readGeometry(
+        R"({"type":"MultiPolygon","coordinates":[[[[0,0],[10,0],[10,10],[0,0]],[[1,1],[2,1],[2,2],[1,1]]],[[[20,20],[30,20],[30,30],[20,20]]]]})");
+    CHECK(writeWkt(mp) == "MULTIPOLYGON (((0 0, 10 0, 10 10, 0 0), (1 1, 2 1, 2 2, 1 1)), ((20 20, 30 20, 30 30, 20 20)))");
+    CHECK(readWkt(writeWkt(mp)).parts == mp.parts);
+    for (const char* gj : {R"({"type":"Point","coordinates":[1.5,-2.25]})", R"({"type":"LineString","coordinates":[[0,0],[0.1,0.2]]})",
+                           R"({"type":"Polygon","coordinates":[[[0,0],[5,0],[5,5],[0,0]]]})",
+                           R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})",
+                           R"({"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]})",
+                           R"({"type":"MultiPolygon","coordinates":[]})"}) {
+        const Geometry g = readGeometry(gj);
+        CHECK(writeGeometry(readWkt(writeWkt(g))) == writeGeometry(g));
+    }
+    CHECK(writeWkt(readGeometry(R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})")) == "MULTIPOINT ((1 2), (3 4))");
+    CHECK(writeWkt(readGeometry(R"({"type":"Point","coordinates":[0.1,1e20]})")) == "POINT (0.1 1e+20)");
+    CHECK(writeGeometry(readWkt("point(1 2)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("  POINT Z (1 2 3) ")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("POINTZM(1 2 3 4)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("POINT (1 2 3)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("SRID=4326;POINT(+1. .5)")) == R"({"type":"Point","coordinates":[1,0.5]})");
+    CHECK(writeGeometry(readWkt("MULTIPOINT (1 2, 3 4)")) == R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})");
+    CHECK(writeGeometry(readWkt("MULTIPOLYGON EMPTY")) == R"({"type":"MultiPolygon","coordinates":[]})");
+    CHECK(writeWkt(readWkt("POLYGON ((0 0, 1 0, 1 1))")) == "POLYGON ((0 0, 1 0, 1 1, 0 0))");  // closed, as GeoJSON's are
+    CHECK(writeGeometry(readWkt("MULTIPOLYGON Z EMPTY")) == R"({"type":"MultiPolygon","coordinates":[]})");
+    for (const char* bad : {"", "POINT EMPTY", "POLYGON EMPTY", "GEOMETRYCOLLECTION (POINT (1 2))", "POINT (1)", "POINT (1 2",
+                            "POINT (1 2) x", "POINT (nan 1)", "POINT (inf 1)", "POINT (1e 2)", "CIRCLE (1 2)", "POINT (1 2, 3 4)",
+                            "LINESTRING (1 2)", "SRID=1 POINT (1 2)", "POINT ZQ (1 2)"})
+        CHECK_THROWS_AS(readWkt(bad), ReadError);
+}
+
+TEST_CASE("Ragged arrays: one family in GeoArrow's layout, and back") {
+    const Geometry a = readGeometry(R"({"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,0]],[[1,1],[2,1],[2,2],[1,1]]]})");
+    const Geometry b = readGeometry(R"({"type":"MultiPolygon","coordinates":[[[[5,5],[6,5],[6,6],[5,5]]]]})");
+    const Geometry p = readGeometry(R"({"type":"Point","coordinates":[1,2]})");
+    const RaggedArrays r = toRagged({&a, &p, &b}, RaggedFamily::Polygons);
+    CHECK(r.type == 6);
+    CHECK(r.index == std::vector<int64_t>{0, 2});
+    CHECK(r.coords.size() == 2 * 12);
+    REQUIRE(r.offsets.size() == 3);
+    CHECK(r.offsets[0] == std::vector<int64_t>{0, 4, 8, 12});
+    CHECK(r.offsets[1] == std::vector<int64_t>{0, 2, 3});
+    CHECK(r.offsets[2] == std::vector<int64_t>{0, 1, 2});
+    CHECK_THROWS_AS(toRagged({&a, &p}), std::invalid_argument);
+    std::vector<std::pair<const int64_t*, size_t>> o;
+    for (const auto& v : r.offsets) o.emplace_back(v.data(), v.size());
+    const std::vector<Geometry> back = fromRagged(r.type, r.coords.data(), r.coords.size() / 2, o);
+    REQUIRE(back.size() == 2);
+    CHECK(back[0].type == GeometryType::MultiPolygon);
+    CHECK(back[0].parts == a.parts);
+    CHECK(back[1].parts == b.parts);
+    const RaggedArrays pts = toRagged({&p});
+    CHECK(pts.type == 0);
+    CHECK(pts.offsets.empty());
+    CHECK(fromRagged(0, pts.coords.data(), 1, {})[0].parts == p.parts);
+    CHECK_THROWS_AS(fromRagged(2, pts.coords.data(), 1, {}), std::invalid_argument);  // a LinearRing
+    CHECK_THROWS_AS(fromRagged(1, pts.coords.data(), 1, {}), std::invalid_argument);  // no offsets
+    const int64_t down[] = {0, 1, 0, 1};
+    CHECK_THROWS_AS(fromRagged(1, r.coords.data(), 1, {{down, 4}}), std::invalid_argument);
+}

@@ -68,6 +68,37 @@ std::string writeGeometry(const Geometry& g);
 Geometry readWkb(std::string_view data);
 std::string writeWkb(const Geometry& g);
 
+// And as well-known text (WKT, as shapely, GEOS, PostGIS and QGIS print it). readWkt takes
+// any case, Z, M and ZM (separate or glued on, as POINTZ), PostGIS's "SRID=n;" prefix, and
+// both forms of MULTIPOINT; it drops Z and M and loads what readGeometry would (EMPTY only
+// for the Multi* types). writeWkt writes shapely's form, 2D, each number the shortest that
+// reads back the same.
+Geometry readWkt(std::string_view text);
+std::string writeWkt(const Geometry& g);
+
+// Many geometries as ragged arrays: shapely's to_ragged_array and from_ragged_array, in
+// GeoArrow's layout. One family (points, lines or polygons) at a time; the Multi type when
+// any geometry is one. type is shapely's GeometryType: 0 Point, 1 LineString, 3 Polygon,
+// 4 MultiPoint, 5 MultiLineString, 6 MultiPolygon. coords are x, y pairs; each offset array
+// indexes the level below it (the first, the coordinates: ring or line starts; then
+// polygons' first rings; then members), and has one more entry than that level has items.
+// index is each geometry's position in the input.
+enum class RaggedFamily { Any, Points, Lines, Polygons };
+struct RaggedArrays {
+    int type = 3;
+    std::vector<double> coords;
+    std::vector<std::vector<int64_t>> offsets;
+    std::vector<int64_t> index;
+};
+// Any: the family every geometry is in (std::invalid_argument when there's more than one);
+// otherwise geometries of other families are left out (index says which were taken).
+RaggedArrays toRagged(const std::vector<const Geometry*>& geoms, RaggedFamily family = RaggedFamily::Any);
+// Back: std::invalid_argument for offsets that don't fit the coordinates, and for what the
+// model wouldn't load from GeoJSON (an empty point or polygon, a short line or ring). Rings
+// are closed, as on read.
+std::vector<Geometry> fromRagged(int type, const double* coords, size_t pointCount,
+                                 const std::vector<std::pair<const int64_t*, size_t>>& offsets);
+
 // The library's version, written as the document's writer.
 const char* libraryVersion();
 
