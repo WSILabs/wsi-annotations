@@ -24,6 +24,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
 | Geometry engine | **Clipper2**, not GEOS (2026-11-30). GEOS is GIS software (a port of JTS, LGPL 2.1); Clipper2 is built for clipping and offsetting drawn shapes, works on integers (no rounding failures, which the prior art hit in GEOS: `poly.buffer(-0.1)` to keep polygonize working), is Boost-licensed (static linking and WASM are free of conditions) and is what openscope-qt uses. What GEOS has and Clipper2 doesn't is added on top, starting with what the prior-art Python code used (step 4, operations); more as needed. Python users reach the rest of GEOS through shapely. |
 | Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
+| Layers and classes | **Separate concepts, both kept** (2026-12-02). A class is what a feature *is* (tumor, stroma: meaning, ML labels, codes); a layer is how the work is organized and where it came from (who or what drew it, which pass or model run), and is also a display group (visibility, lock, order). The same class appears in many layers and a layer holds many classes. Apps may hide either or both for a simpler experience (openscope-qt, by a setting: one layer, no classes, or neither, turned back on at any time or case by case); hiding is presentation only, so the file keeps both and nothing is lost. |
 | Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
 
 ## Consumers
@@ -337,6 +338,29 @@ writer, once there's output to check and corpus samples to derive it from:
   (WSILabs/openscope-qt#2).
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
+
+### 7. Later: layers and classes (spec 1.1)
+
+Desirable, not urgent (discussed 2026-12-02; see "Layers and classes" above). All additive,
+so a 1.1 minor version, and 1.0 files stay valid.
+
+- [ ] **Write the definitions into model.md:** class is meaning, layer is organization,
+      provenance and display group, so every reader and writer makes the same call.
+- [ ] **Provenance on layers:** optional fields for who or what made a layer (an
+      annotator; `manual`, `automatic` or `semiautomatic`; an algorithm's name and
+      version). DICOM's annotation groups have these, and HistomicsTK documents have a
+      creator; today they're kept only under the format's own block (`dicom`, ...).
+- [ ] **Codes on classes:** an optional `code` (scheme, value, meaning; SNOMED and the
+      like) so DICOM's coded categories survive conversion to and from other formats.
+- [ ] **Style from the class:** say in model.md that a layer's color is a fallback (for
+      features with no class or color, and for wsi-viewer, which has no classes); a
+      layer's own job is visibility, opacity and lock. Kept, since wsi-viewer uses it.
+- [ ] **Vendors with one grouping used both ways** (Aperio and HALO layers, ASAP groups:
+      sometimes "Tumor", sometimes "Region set 2"): a read option to take a file's groups
+      as classes or as layers, rather than one fixed guess per format.
+- [ ] **Hidden is not dropped:** a test that a document edited with layers or classes
+      hidden (everything added to one layer, no classification) keeps the existing layers
+      and classes intact, for apps that offer the simplified mode.
 
 ## Waiting on the maintainer
 
