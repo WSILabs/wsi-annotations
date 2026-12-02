@@ -195,6 +195,7 @@ const PropertyRule kPropertyRules[] = {
     {"objectType", Kind::Enum, 0, 0, {"annotation", "detection"}, "not annotation or detection"},
     {"created", Kind::Timestamp, 0, 0, {}, "not an ISO 8601 time"},
     {"type", Kind::Enum, 0, 0, {"arrow", "measure"}, "not arrow or measure"},
+    {"arrowhead", Kind::Enum, 0, 0, {"end", "start", "both"}, "not end, start or both"},
     {"arrowSize", Kind::Range, 4, 30, {}, "not a number"},
     {"markerShape", Kind::Enum, 0, 0, {"circle", "square", "diamond", "cross"}, "not circle, square, diamond or cross"},
     {"markerSize", Kind::Range, 4, 24, {}, "not a number"},
@@ -1040,9 +1041,9 @@ private:
 
         // QuPath keeps an annotation's description and its arrowheads in "metadata"
         // (formats.md, QuPath GeoJSON). The description is the model's description, and an
-        // arrowhead at the end (">") on a line is type "arrow"; both move out of metadata (the
-        // GeoJSON writer puts them back), which goes when nothing else is left in it. Heads at
-        // the start ("<") or both ends ("<>") have no model property and stay.
+        // arrowhead on a line makes it type "arrow": ">" at the end (the default), "<" arrowhead
+        // "start", "<>" arrowhead "both". Both move out of metadata (the GeoJSON writer puts
+        // them back), which goes when nothing else is left in it.
         if (yyjson_val* meta = yyjson_obj_get(props, "metadata"); yyjson_is_obj(meta)) {
             size_t moved = 0;
             yyjson_val* d = yyjson_obj_get(meta, "ANNOTATION_DESCRIPTION");
@@ -1052,9 +1053,11 @@ private:
                 ++moved;
             }
             yyjson_val* a = yyjson_obj_get(meta, "arrowhead");
-            if (yyjson_is_str(a) && str(a) == ">" && geom.type == GeometryType::LineString &&
-                !yyjson_obj_get(props, "type")) {
+            const std::string symbol = yyjson_is_str(a) ? str(a) : "";
+            if ((symbol == ">" || symbol == "<" || symbol == "<>") && geom.type == GeometryType::LineString &&
+                !yyjson_obj_get(props, "type") && !yyjson_obj_get(props, "arrowhead")) {
                 normalized(false, "type", "\"arrow\"");
+                if (symbol != ">") normalized(false, "arrowhead", symbol == "<" ? "\"start\"" : "\"both\"");
                 changes.push_back({2, "arrowhead", std::nullopt});
                 ++moved;
             }

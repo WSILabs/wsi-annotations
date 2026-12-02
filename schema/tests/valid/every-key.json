@@ -439,6 +439,7 @@
             },
             "properties": {
               "type": "arrow",
+              "arrowhead": "both",
               "arrowSize": 20
             }
           },

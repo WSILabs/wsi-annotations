@@ -147,7 +147,8 @@ writers write it back.** These are the ones with a defined meaning:
 | `isLocked` | bool | QuPath | The feature can't be edited or deleted. |
 | `objectType` | string | QuPath | `"annotation"` or `"detection"`. Plain GeoJSON writers add `"annotation"` when it's missing, so QuPath imports the file. |
 | `created` | string | openscope-qt | When it was made: ISO 8601, UTC, milliseconds. |
-| `type` | string | openscope-qt | What a line is: `"arrow"` (head at the last position) or `"measure"` (drawn with end ticks and its length). Absent for plain features. |
+| `type` | string | openscope-qt | What a line is: `"arrow"` (head at the last position, unless `arrowhead` says otherwise) or `"measure"` (drawn with end ticks and its length). Absent for plain features. |
+| `arrowhead` | string | QuPath | With `type: "arrow"`: where its heads are, `"end"` (the last position; the default, so usually absent), `"start"` (the first) or `"both"`. Formats whose arrows have one head at a fixed end get a start arrow reversed (the same picture) and lose the second head of a both (reported). |
 | `arrowSize` | number | openscope-qt | Arrowhead size in screen px, 4–30, default 15. |
 | `markerShape` | string | openscope-qt | Point marker: `"circle"` (default), `"square"`, `"diamond"`, `"cross"`. |
 | `markerSize` | number | openscope-qt | Point marker size in screen px, 4–24, default 10. |

@@ -824,8 +824,8 @@ def read_geojson(path, slide):
     after the file, properties as they are but QuPath 0.3's spellings (object_type,
     classification.colorRGB), and the classes the features name. Ids a feature lacks are
     generated as <tool>_<n>, counting from 0 (the readers' reproducible ids, model.md).
-    QuPath's metadata.ANNOTATION_DESCRIPTION becomes description, and its arrowhead ">" on a
-    line type "arrow", both moved out of metadata. A repeated key keeps its last value (as
+    QuPath's metadata.ANNOTATION_DESCRIPTION becomes description, and its arrowhead on a line
+    type "arrow" (">"; "<" with arrowhead "start", "<>" "both"), both moved out of metadata. A repeated key keeps its last value (as
     Python's json does), which the readers report."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if isinstance(data, list):  # QuPath's plain array of features
@@ -862,9 +862,13 @@ def read_geojson(path, slide):
             if isinstance(meta.get("ANNOTATION_DESCRIPTION"), str) and "description" not in props:
                 props["description"] = meta.pop("ANNOTATION_DESCRIPTION")
                 moved = True
-            if meta.get("arrowhead") == ">" and g["type"] == "LineString" and "type" not in props:
+            head = meta.get("arrowhead")
+            if head in (">", "<", "<>") and g["type"] == "LineString" and "type" not in props \
+                    and "arrowhead" not in props:
                 del meta["arrowhead"]
                 props["type"] = "arrow"
+                if head != ">":
+                    props["arrowhead"] = "start" if head == "<" else "both"
                 moved = True
             if moved and not meta:
                 del props["metadata"]

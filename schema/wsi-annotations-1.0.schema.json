@@ -193,6 +193,7 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
         },
         "type": { "enum": ["arrow", "measure"] },
+        "arrowhead": { "description": "With type arrow: its heads. end (the default), start or both.", "enum": ["end", "start", "both"] },
         "arrowSize": { "type": "number", "minimum": 4, "maximum": 30 },
         "markerShape": { "enum": ["circle", "square", "diamond", "cross"] },
         "markerSize": { "type": "number", "minimum": 4, "maximum": 24 },
