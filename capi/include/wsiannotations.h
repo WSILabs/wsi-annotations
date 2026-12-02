@@ -13,6 +13,7 @@
 #define WSIANNOTATIONS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #if defined(_WIN32)
 #  if defined(WSIANNOTATIONS_BUILDING)
@@ -229,6 +230,38 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_from_wkt(
 /* The geometry as WKT, shapely's form, 2D. Free *out with wsiannotations_free. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_wkt(
     const wsiannotations_geometry* g, char** out, size_t* size);
+
+/* Ragged arrays: many geometries of one family as one coordinate array and offset arrays
+ * (shapely's to_ragged_array, GeoArrow's layout). type is shapely's GeometryType: 0 Point,
+ * 1 LineString, 3 Polygon, 4 MultiPoint, 5 MultiLineString, 6 MultiPolygon; the Multi type
+ * when any geometry is one. family: 0 any (the one every geometry is in; more than one is
+ * WSIANNOTATIONS_ERROR_INVALID_ARGUMENT), 1 points, 2 lines, 3 polygons (the others are left
+ * out). Read the arrays with the accessors below, then free with wsiannotations_ragged_free. */
+typedef struct wsiannotations_ragged wsiannotations_ragged;
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_ragged_from_geometries(
+    const wsiannotations_geometry* const* geometries, size_t count, int family, wsiannotations_ragged** out);
+/* A document's features' geometries: one layer's, or every layer's in order (layer =
+ * (size_t)-1). The index counts features in that order. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_ragged_from_document(
+    const wsiannotations_document* doc, size_t layer, int family, wsiannotations_ragged** out);
+/* The type, and the arrays' lengths: point_count x, y pairs, offset_arrays offset arrays
+ * (0 to 3), geometry_count geometries (and index entries). */
+WSIANNOTATIONS_API void wsiannotations_ragged_info(const wsiannotations_ragged* r, int* type, size_t* point_count,
+                                                   size_t* offset_arrays, size_t* geometry_count);
+WSIANNOTATIONS_API const double* wsiannotations_ragged_coords(const wsiannotations_ragged* r);
+/* Offset array i (0 indexes the coordinates), and its length. */
+WSIANNOTATIONS_API const int64_t* wsiannotations_ragged_offsets(const wsiannotations_ragged* r, size_t i, size_t* size);
+/* Each geometry's position among the geometries (or features) given. */
+WSIANNOTATIONS_API const int64_t* wsiannotations_ragged_index(const wsiannotations_ragged* r);
+WSIANNOTATIONS_API void wsiannotations_ragged_free(wsiannotations_ragged* r);
+/* Geometries back from ragged arrays: coords[2 * point_count]; offsets[k] of
+ * offset_sizes[k] entries, k < offset_arrays. *out is a malloc'd array of *count geometries:
+ * free each with wsiannotations_geometry_free and the array with wsiannotations_free. Offsets
+ * that don't fit, and what GeoJSON wouldn't load (an empty point), are
+ * WSIANNOTATIONS_ERROR_INVALID_ARGUMENT. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometries_from_ragged(
+    int type, const double* coords, size_t point_count, const int64_t* const* offsets, const size_t* offset_sizes,
+    size_t offset_arrays, wsiannotations_geometry*** out, size_t* count);
 WSIANNOTATIONS_API void wsiannotations_geometry_free(wsiannotations_geometry* g);
 
 /* Area: outer rings minus holes; 0 for points and lines. In square pixels, or µm² with

@@ -25,6 +25,10 @@ struct wsiannotations_geometry {
     Geometry g;
 };
 
+struct wsiannotations_ragged {
+    RaggedArrays r;
+};
+
 namespace {
 
 thread_local std::string lastError;
@@ -401,6 +405,99 @@ wsiannotations_status wsiannotations_geometry_from_wkt(const char* data, size_t 
 wsiannotations_status wsiannotations_geometry_to_wkt(const wsiannotations_geometry* g, char** out, size_t* size) {
     if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
     return guarded([&] { return giveString(writeWkt(g->g), out, size); });
+}
+
+static bool raggedFamily(int family, RaggedFamily* out) {
+    if (family < 0 || family > 3) return false;
+    *out = RaggedFamily(family);
+    return true;
+}
+
+wsiannotations_status wsiannotations_ragged_from_geometries(const wsiannotations_geometry* const* geometries, size_t count,
+                                                            int family, wsiannotations_ragged** out) {
+    RaggedFamily f;
+    if (!out || (!geometries && count)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (!raggedFamily(family, &f)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "family is 0 to 3");
+    *out = nullptr;
+    return guarded([&] {
+        std::vector<const Geometry*> gs;
+        gs.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            if (!geometries[i]) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null geometry");
+            gs.push_back(&geometries[i]->g);
+        }
+        *out = new wsiannotations_ragged{toRagged(gs, f)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_ragged_from_document(const wsiannotations_document* doc, size_t layer, int family,
+                                                          wsiannotations_ragged** out) {
+    RaggedFamily f;
+    if (!doc || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    if (!raggedFamily(family, &f)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "family is 0 to 3");
+    if (layer != size_t(-1) && layer >= doc->doc.layers.size())
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "no such layer");
+    *out = nullptr;
+    return guarded([&] {
+        std::vector<const Geometry*> gs;
+        for (size_t li = 0; li < doc->doc.layers.size(); ++li)
+            if (layer == size_t(-1) || li == layer)
+                for (const Feature& ft : doc->doc.layers[li].features) gs.push_back(&ft.geometry);
+        *out = new wsiannotations_ragged{toRagged(gs, f)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+void wsiannotations_ragged_info(const wsiannotations_ragged* r, int* type, size_t* point_count, size_t* offset_arrays,
+                                size_t* geometry_count) {
+    if (type) *type = r ? r->r.type : -1;
+    if (point_count) *point_count = r ? r->r.coords.size() / 2 : 0;
+    if (offset_arrays) *offset_arrays = r ? r->r.offsets.size() : 0;
+    if (geometry_count) *geometry_count = r ? r->r.index.size() : 0;
+}
+
+const double* wsiannotations_ragged_coords(const wsiannotations_ragged* r) { return r ? r->r.coords.data() : nullptr; }
+
+const int64_t* wsiannotations_ragged_offsets(const wsiannotations_ragged* r, size_t i, size_t* size) {
+    if (!r || i >= r->r.offsets.size()) {
+        if (size) *size = 0;
+        return nullptr;
+    }
+    if (size) *size = r->r.offsets[i].size();
+    return r->r.offsets[i].data();
+}
+
+const int64_t* wsiannotations_ragged_index(const wsiannotations_ragged* r) { return r ? r->r.index.data() : nullptr; }
+
+void wsiannotations_ragged_free(wsiannotations_ragged* r) { delete r; }
+
+wsiannotations_status wsiannotations_geometries_from_ragged(int type, const double* coords, size_t point_count,
+                                                            const int64_t* const* offsets, const size_t* offset_sizes,
+                                                            size_t offset_arrays, wsiannotations_geometry*** out,
+                                                            size_t* count) {
+    if (!out || !count || (offset_arrays && (!offsets || !offset_sizes)))
+        return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    *count = 0;
+    return guarded([&] {
+        std::vector<std::pair<const int64_t*, size_t>> o;
+        for (size_t k = 0; k < offset_arrays; ++k) o.emplace_back(offsets[k], offset_sizes[k]);
+        std::vector<Geometry> gs = fromRagged(type, coords, point_count, o);
+        auto** arr = static_cast<wsiannotations_geometry**>(std::malloc((gs.size() ? gs.size() : 1) * sizeof(void*)));
+        if (!arr) return fail(WSIANNOTATIONS_ERROR_INTERNAL, "out of memory");
+        size_t made = 0;
+        try {
+            for (; made < gs.size(); ++made) arr[made] = new wsiannotations_geometry{std::move(gs[made])};
+        } catch (...) {
+            for (size_t i = 0; i < made; ++i) delete arr[i];
+            std::free(arr);
+            throw;
+        }
+        *out = arr;
+        *count = made;
+        return WSIANNOTATIONS_OK;
+    });
 }
 
 wsiannotations_status wsiannotations_geometry_area(const wsiannotations_geometry* g, const wsiannotations_units* units,

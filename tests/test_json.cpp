@@ -934,3 +934,33 @@ TEST_CASE("WKT: shapely's form written and read back; case, Z, M, SRID and both 
                             "LINESTRING (1 2)", "SRID=1 POINT (1 2)", "POINT ZQ (1 2)"})
         CHECK_THROWS_AS(readWkt(bad), ReadError);
 }
+
+TEST_CASE("Ragged arrays: one family in GeoArrow's layout, and back") {
+    const Geometry a = readGeometry(R"({"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,0]],[[1,1],[2,1],[2,2],[1,1]]]})");
+    const Geometry b = readGeometry(R"({"type":"MultiPolygon","coordinates":[[[[5,5],[6,5],[6,6],[5,5]]]]})");
+    const Geometry p = readGeometry(R"({"type":"Point","coordinates":[1,2]})");
+    const RaggedArrays r = toRagged({&a, &p, &b}, RaggedFamily::Polygons);
+    CHECK(r.type == 6);
+    CHECK(r.index == std::vector<int64_t>{0, 2});
+    CHECK(r.coords.size() == 2 * 12);
+    REQUIRE(r.offsets.size() == 3);
+    CHECK(r.offsets[0] == std::vector<int64_t>{0, 4, 8, 12});
+    CHECK(r.offsets[1] == std::vector<int64_t>{0, 2, 3});
+    CHECK(r.offsets[2] == std::vector<int64_t>{0, 1, 2});
+    CHECK_THROWS_AS(toRagged({&a, &p}), std::invalid_argument);
+    std::vector<std::pair<const int64_t*, size_t>> o;
+    for (const auto& v : r.offsets) o.emplace_back(v.data(), v.size());
+    const std::vector<Geometry> back = fromRagged(r.type, r.coords.data(), r.coords.size() / 2, o);
+    REQUIRE(back.size() == 2);
+    CHECK(back[0].type == GeometryType::MultiPolygon);
+    CHECK(back[0].parts == a.parts);
+    CHECK(back[1].parts == b.parts);
+    const RaggedArrays pts = toRagged({&p});
+    CHECK(pts.type == 0);
+    CHECK(pts.offsets.empty());
+    CHECK(fromRagged(0, pts.coords.data(), 1, {})[0].parts == p.parts);
+    CHECK_THROWS_AS(fromRagged(2, pts.coords.data(), 1, {}), std::invalid_argument);  // a LinearRing
+    CHECK_THROWS_AS(fromRagged(1, pts.coords.data(), 1, {}), std::invalid_argument);  // no offsets
+    const int64_t down[] = {0, 1, 0, 1};
+    CHECK_THROWS_AS(fromRagged(1, r.coords.data(), 1, {{down, 4}}), std::invalid_argument);
+}
