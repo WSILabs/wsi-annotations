@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "yyjson.h"
@@ -34,6 +36,61 @@ DocPtr parse(std::string_view text) {
                                        nullptr, &err);
     if (!doc) throw ReadError("not JSON: " + std::string(err.msg) + " at byte " + std::to_string(err.pos));
     return DocPtr(doc);
+}
+
+// ---- repeated keys ------------------------------------------------------------------------
+//
+// JSON says keys should be unique and doesn't say what a repeat means; QuPath writes some
+// (its "metadata" twice when measurements are exported). Readers keep the last value, as
+// QuPath's own reader (Gson) and most others do, in the first one's place.
+
+bool hasRepeatedKeys(yyjson_val* v) {
+    if (yyjson_is_arr(v)) {
+        size_t i, n;
+        yyjson_val* e;
+        yyjson_arr_foreach(v, i, n, e) if (hasRepeatedKeys(e)) return true;
+    } else if (yyjson_is_obj(v)) {
+        std::unordered_set<std::string_view> seen;
+        size_t i, n;
+        yyjson_val *k, *e;
+        yyjson_obj_foreach(v, i, n, k, e) {
+            if (!seen.insert(std::string_view(yyjson_get_str(k), yyjson_get_len(k))).second) return true;
+            if (hasRepeatedKeys(e)) return true;
+        }
+    }
+    return false;
+}
+
+yyjson_mut_val* withoutRepeats(yyjson_mut_doc* m, yyjson_val* v, const std::string& path,
+                               std::vector<std::pair<std::string, std::string>>* found) {
+    if (yyjson_is_arr(v)) {
+        yyjson_mut_val* a = yyjson_mut_arr(m);
+        size_t i, n;
+        yyjson_val* e;
+        yyjson_arr_foreach(v, i, n, e) yyjson_mut_arr_append(a, withoutRepeats(m, e, path + "/" + std::to_string(i), found));
+        return a;
+    }
+    if (!yyjson_is_obj(v)) return yyjson_val_mut_copy(m, v);
+    std::vector<std::pair<std::string_view, yyjson_val*>> items;
+    std::unordered_map<std::string_view, size_t> last;
+    size_t i, n;
+    yyjson_val *k, *e;
+    yyjson_obj_foreach(v, i, n, k, e) {
+        const std::string_view key(yyjson_get_str(k), yyjson_get_len(k));
+        last[key] = items.size();
+        items.push_back({key, e});
+    }
+    yyjson_mut_val* o = yyjson_mut_obj(m);
+    std::unordered_set<std::string_view> done;
+    for (const auto& [key, unused] : items) {
+        (void)unused;
+        if (!done.insert(key).second) continue;
+        const std::string sub = path + "/" + std::string(key);
+        yyjson_val* value = items[last[key]].second;
+        if (value != unused) found->push_back({std::string(key), sub});
+        yyjson_mut_obj_add(o, yyjson_mut_strncpy(m, key.data(), key.size()), withoutRepeats(m, value, sub, found));
+    }
+    return o;
 }
 
 std::string toText(yyjson_val* v) {
@@ -617,6 +674,19 @@ public:
 
     ReadResult read(std::string_view text) {
         DocPtr doc = parse(text);
+        if (hasRepeatedKeys(yyjson_doc_get_root(doc.get()))) {
+            std::vector<std::pair<std::string, std::string>> found;
+            MutDocPtr m(yyjson_mut_doc_new(nullptr));
+            yyjson_mut_doc_set_root(m.get(), withoutRepeats(m.get(), yyjson_doc_get_root(doc.get()), "", &found));
+            doc.reset(yyjson_mut_doc_imut_copy(m.get(), nullptr));
+            if (!doc) throw std::bad_alloc();
+            const size_t shown = std::min<size_t>(found.size(), 20);
+            for (size_t i = 0; i < shown; ++i)
+                warn("duplicate-key", "key \"" + found[i].first + "\" appears more than once; the last is kept",
+                     found[i].second);
+            if (found.size() > shown)
+                warn("duplicate-key", std::to_string(found.size() - shown) + " more repeated keys; the last of each is kept", "");
+        }
         yyjson_val* root = yyjson_doc_get_root(doc.get());
         ReadResult r;
         if (yyjson_is_arr(root)) {
@@ -862,7 +932,7 @@ private:
 
     // A change to one defined property: its new value as JSON, or nothing to drop it.
     struct Change {
-        bool inClassification;
+        int owner;  // 0 the properties, 1 their classification, 2 their metadata (QuPath)
         const char* key;
         std::optional<std::string> json;
     };
@@ -968,12 +1038,37 @@ private:
         }
         if (!className.empty()) featureClasses_.push_back({className, classColor});
 
+        // QuPath keeps an annotation's description and its arrowheads in "metadata"
+        // (formats.md, QuPath GeoJSON). The description is the model's description, and an
+        // arrowhead at the end (">") on a line is type "arrow"; both move out of metadata (the
+        // GeoJSON writer puts them back), which goes when nothing else is left in it. Heads at
+        // the start ("<") or both ends ("<>") have no model property and stay.
+        if (yyjson_val* meta = yyjson_obj_get(props, "metadata"); yyjson_is_obj(meta)) {
+            size_t moved = 0;
+            yyjson_val* d = yyjson_obj_get(meta, "ANNOTATION_DESCRIPTION");
+            if (yyjson_is_str(d) && !yyjson_obj_get(props, "description")) {
+                normalized(false, "description", toText(d));
+                changes.push_back({2, "ANNOTATION_DESCRIPTION", std::nullopt});
+                ++moved;
+            }
+            yyjson_val* a = yyjson_obj_get(meta, "arrowhead");
+            if (yyjson_is_str(a) && str(a) == ">" && geom.type == GeometryType::LineString &&
+                !yyjson_obj_get(props, "type")) {
+                normalized(false, "type", "\"arrow\"");
+                changes.push_back({2, "arrowhead", std::nullopt});
+                ++moved;
+            }
+            if (moved && moved == yyjson_obj_size(meta)) changes.push_back({0, "metadata", std::nullopt});
+        }
+
         if (changes.empty()) return toText(props);
         MutDocPtr m(yyjson_mut_doc_new(nullptr));
         yyjson_mut_val* obj = yyjson_val_mut_copy(m.get(), props);
         yyjson_mut_doc_set_root(m.get(), obj);
         for (const Change& c : changes) {
-            yyjson_mut_val* owner = c.inClassification ? yyjson_mut_obj_get(obj, "classification") : obj;
+            yyjson_mut_val* owner = c.owner == 1   ? yyjson_mut_obj_get(obj, "classification")
+                                    : c.owner == 2 ? yyjson_mut_obj_get(obj, "metadata")
+                                                   : obj;
             if (!owner) continue;
             if (!c.json) {
                 yyjson_mut_obj_remove_key(owner, c.key);

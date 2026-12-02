@@ -140,7 +140,7 @@ writers write it back.** These are the ones with a defined meaning:
 | Property | Type | From | Meaning |
 |----------|------|------|---------|
 | `name` | string | QuPath | Display name. |
-| `description` | string | NDPA | Free text about the feature (NDPA's `details`). |
+| `description` | string | NDPA, QuPath | Free text about the feature (NDPA's `details`, QuPath's description in `metadata`). |
 | `classification` | `{name, color}` | QuPath | The feature's class. `color` is `[r, g, b]`. |
 | `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. |
 | `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |

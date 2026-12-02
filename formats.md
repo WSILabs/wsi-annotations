@@ -30,8 +30,8 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Feature class | ~ as a property | ✓ `classification` | ~ as a property | ~ layer name or attribute | ✗ |
 | Feature color | ~ as a property | ✓ | ✓ | ✗ per layer only | ✓ |
 | Layers | ✗ | ✗ | ✓ | ✓ | ✗ |
-| Name / text | ~ as a property | ✓ `name` | ~ as a property | ✓ region `Text` | ✓ `title`, `details` |
-| Arrows | ~ `type: arrow` | ~ property only | ✓ `type: arrow` | ~ 2 points only | ~ 2 points only |
+| Name / text | ~ as a property | ✓ `name`, `metadata` description | ~ as a property | ✓ region `Text` | ✓ `title`, `details` |
+| Arrows | ~ `type: arrow` | ✓ `metadata.arrowhead` | ✓ `type: arrow` | ~ 2 points only | ~ 2 points only |
 | Measurements | ~ `type: measure` | ~ property only | ? | ~ ruler, 2 points | ~ ruler, 2 points |
 | Circles | ~ polygon + hint | ~ polygon + hint | ~ polygon + hint | ~ as an ellipse | ✓ center + radius |
 | Ellipses | ~ polygon + hint | ~ polygon + hint | ~ polygon + hint | ✓ box corners | ✗ polygon |
@@ -80,17 +80,38 @@ A `FeatureCollection` with the canonical features; the property bag goes through
 
 ## QuPath GeoJSON
 
-The same file as plain GeoJSON, read with QuPath's property meanings.
+The same file as plain GeoJSON, read with QuPath's property meanings. From QuPath 0.7.0's
+exports of one annotation of each kind (`corpus/formats/qupath/`), checked against its
+snapshot:
 
+- **Export forms:** File > Export objects as GeoJSON writes a plain array of features by
+  default, or a `FeatureCollection`; either reads the same. "Pretty JSON" only indents.
+  **"Exclude measurements" also drops `metadata`**, and with it descriptions and
+  arrowheads, so prefer the default.
+- **Repeated keys:** with measurements included, QuPath writes `"metadata"` twice in each
+  feature that has it (the same value both times). Readers keep the last value of any
+  repeated key, as QuPath's own reader does, and report a `duplicate-key` warning.
+- **Ids** are UUIDs. **Rectangles** are 5-position polygons, **ellipses** 101-position
+  rings with no hint, **holes** interior rings, **lines and polylines** `LineString`s (one
+  drawn closed by hand stays a line), **points** a `Point` each or a `MultiPoint` for a
+  points annotation.
 - `classification {name, color}`, `name`, `color`, `isLocked`, `objectType`
-  (`annotation`, `detection`, also `cell`, `tile`, `tma`?) have meanings in QuPath.
+  (`annotation`, `detection`, also `cell`, `tile`, `tma`?) have meanings in QuPath. A
+  feature's own `color` is drawn over its class's.
+- **`metadata`** holds QuPath's other annotation fields:
+  - `ANNOTATION_DESCRIPTION`, the description, is read as `description`.
+  - `arrowhead` on a line: `">"` a head at the last position, `"<"` at the first, `"<>"`
+    at both. `">"` is read as `type: "arrow"` (the model's arrow has its head at the last
+    position); `"<"` and `"<>"` have no model property and stay in `metadata`.
+  - Both move out of `metadata` when read (it goes when nothing else is left), and the
+    GeoJSON writer puts them back, so a file comes back as QuPath wrote it.
 - **QuPath 0.3's spellings,** `object_type` and the classification's `colorRGB` (packed
   ARGB), are read as `objectType` and `color` (model.md). QuPath's changelog has the
   switch to `object_type` in 0.3.0 and to `objectType` and `color` in 0.4.0; its current
   reader still takes `object_type`, with a warning.
-- **To check:** whether QuPath keeps other properties on import and re-export; how it
-  handles `MultiPoint` (its points annotations) and `LineString`; its measurement block
-  (`measurements`).
+- **To check:** whether QuPath keeps other properties on import and re-export; a
+  multipolygon (merged annotations); its measurement block (`measurements`, which these
+  annotations didn't have).
 
 ## wsi-viewer
 
