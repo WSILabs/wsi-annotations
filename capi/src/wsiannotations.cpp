@@ -364,6 +364,31 @@ wsiannotations_status wsiannotations_geometry_to_geojson(const wsiannotations_ge
 
 void wsiannotations_geometry_free(wsiannotations_geometry* g) { delete g; }
 
+wsiannotations_status wsiannotations_geometry_from_wkb(const unsigned char* data, size_t size,
+                                                       wsiannotations_geometry** out) {
+    if (!out || (!data && size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        const char* bytes = data ? reinterpret_cast<const char*>(data) : "";
+        *out = new wsiannotations_geometry{readWkb(std::string_view(bytes, size))};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_geometry_to_wkb(const wsiannotations_geometry* g, unsigned char** out, size_t* size) {
+    if (!g || !out || !size) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        const std::string w = writeWkb(g->g);
+        auto* p = static_cast<unsigned char*>(std::malloc(w.size() ? w.size() : 1));
+        if (!p) return fail(WSIANNOTATIONS_ERROR_INTERNAL, "out of memory");
+        std::memcpy(p, w.data(), w.size());
+        *out = p;
+        *size = w.size();
+        return WSIANNOTATIONS_OK;
+    });
+}
+
 wsiannotations_status wsiannotations_geometry_area(const wsiannotations_geometry* g, const wsiannotations_units* units,
                                                    double* out) {
     if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
@@ -485,6 +510,22 @@ wsiannotations_status wsiannotations_simplify(const wsiannotations_geometry* g, 
         *out = new wsiannotations_geometry{std::move(r)};
         return WSIANNOTATIONS_OK;
     });
+}
+
+wsiannotations_status wsiannotations_fill_holes(const wsiannotations_geometry* g, double max_area,
+                                                const wsiannotations_units* units, wsiannotations_geometry** out) {
+    if (!out || !g) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (!g->g.isArea()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "fill holes takes areas");
+    return guarded([&] { return give(geometry::fillHoles(g->g.toMultiPolygon(), max_area, unitsOf(units)), out); });
+}
+
+wsiannotations_status wsiannotations_remove_small_pieces(const wsiannotations_geometry* g, double min_area,
+                                                         const wsiannotations_units* units, wsiannotations_geometry** out) {
+    if (!out || !g) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (!g->g.isArea()) return fail(WSIANNOTATIONS_ERROR_GEOMETRY, "remove small pieces takes areas");
+    return guarded([&] { return give(geometry::removeSmallPieces(g->g.toMultiPolygon(), min_area, unitsOf(units)), out); });
 }
 
 wsiannotations_status wsiannotations_split(const wsiannotations_geometry* areas,

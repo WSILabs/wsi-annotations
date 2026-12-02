@@ -1,0 +1,84 @@
+{
+  "description": "With no limit every hole is filled: the 10 x 10 square comes back whole.",
+  "operation": "fill-holes",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        [
+          [
+            6,
+            6
+          ],
+          [
+            9,
+            6
+          ],
+          [
+            9,
+            9
+          ],
+          [
+            6,
+            9
+          ],
+          [
+            6,
+            6
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {},
+  "expect": {
+    "area": 100,
+    "polygons": 1,
+    "holes": 0,
+    "tolerance": 1e-09
+  }
+}

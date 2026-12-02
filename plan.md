@@ -214,7 +214,8 @@ Steps:
       **Split** (2026-12-01): plain and QuPath GeoJSON are separate writers (`geojson`,
       `qupath`), and readers report which a file is.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
-      in and out of the C API. **Done** but WKB (GeoJSON geometries cross today).
+      in and out of the C API. **Done**; WKB too (2026-12-01): C API and Python, checked
+      against shapely both ways.
 - [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
       freehand outlines), fill holes, remove small holes and pieces, split (including
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
@@ -230,8 +231,9 @@ Steps:
       **Done** (2026-11-30), in all three targets with corpus fixtures: union, difference,
       intersection, symmetric difference, offset, buffer, simplify, split along lines,
       area, perimeter and length; and with the GEOS work below, make valid, convex hull and
-      affine transforms. **Left:** fill holes, and remove small holes and pieces (rings at a
-      distance are `buffer` and `difference`).
+      affine transforms. Fill holes, and remove small holes and pieces: **done** (2026-12-01),
+      in all three targets with corpus fixtures (rings at a distance are `buffer` and
+      `difference`).
 - [x] What GEOS has and Clipper2 doesn't, built on Clipper2, in the order
       [operations.md](operations.md) sets out (every shapely 2.2 function, with its
       disposition): P1 predicates, with `dwithin` and bulk queries over an internal

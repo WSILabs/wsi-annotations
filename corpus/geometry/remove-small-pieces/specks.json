@@ -1,0 +1,91 @@
+{
+  "description": "Specks of 1 and 4 px^2 beside a 100 px^2 square: a minimum of 2 keeps the square and the 4.",
+  "operation": "remove-small-pieces",
+  "input": [
+    {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              20,
+              20
+            ],
+            [
+              21,
+              20
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              20,
+              21
+            ],
+            [
+              20,
+              20
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              30,
+              30
+            ],
+            [
+              32,
+              30
+            ],
+            [
+              32,
+              32
+            ],
+            [
+              30,
+              32
+            ],
+            [
+              30,
+              30
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "minArea": 2
+  },
+  "expect": {
+    "area": 104,
+    "polygons": 2,
+    "tolerance": 1e-09
+  }
+}

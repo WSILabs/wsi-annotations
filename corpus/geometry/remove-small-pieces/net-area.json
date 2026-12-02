@@ -1,0 +1,63 @@
+{
+  "description": "A piece's area has its holes subtracted: a 10 x 10 ring around an 8 x 8 hole is 36 px^2, under a minimum of 50.",
+  "operation": "remove-small-pieces",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            1,
+            1
+          ],
+          [
+            9,
+            1
+          ],
+          [
+            9,
+            9
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "minArea": 50
+  },
+  "expect": {
+    "area": 0,
+    "polygons": 0,
+    "tolerance": 1e-09
+  }
+}

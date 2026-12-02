@@ -37,7 +37,7 @@ __all__ = ["Document", "Mask", "Layer", "Feature", "Geometry", "Issue", "WsiAnno
            "bounds", "envelope", "clip_by_rect", "centroid", "point_on_surface", "maximum_inscribed_circle",
            "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
            "minimum_width", "minimum_bounding_circle", "Overlap", "overlap", "iou", "dice", "hausdorff_distance",
-           "concave_hull", "is_valid", "is_valid_reason", "make_valid", "affine_transform", "translate", "scale",
+           "concave_hull", "is_valid", "is_valid_reason", "make_valid", "fill_holes", "remove_small_pieces", "affine_transform", "translate", "scale",
            "rotate", "skew",
            "__version__", "spec_version"]
 
@@ -137,6 +137,21 @@ class Geometry:
         _check(lib.wsiannotations_geometry_from_geojson(data, len(data), ctypes.byref(out)))
         return cls(out.value)
 
+    @classmethod
+    def from_wkb(cls, data: bytes) -> "Geometry":
+        """From well-known binary (shapely's to_wkb, PostGIS, GDAL): either byte order; Z and M
+        values are dropped."""
+        data = bytes(data)
+        out = ctypes.c_void_p()
+        _check(lib.wsiannotations_geometry_from_wkb(data, len(data), ctypes.byref(out)))
+        return cls(out.value)
+
+    def to_wkb(self) -> bytes:
+        """Well-known binary: little-endian, ISO, 2D (shapely.from_wkb takes it)."""
+        out, size = ctypes.c_void_p(), ctypes.c_size_t()
+        _check(lib.wsiannotations_geometry_to_wkb(self._h, ctypes.byref(out), ctypes.byref(size)))
+        return _capi.take_bytes(out.value, size.value)
+
     def to_geojson(self) -> str:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_geometry_to_geojson(self._h, ctypes.byref(out), ctypes.byref(size)))
@@ -183,7 +198,12 @@ GeometryLike = Union[Geometry, dict, str, bytes, Any]
 
 
 def _geom(g: GeometryLike) -> Geometry:
-    return g if isinstance(g, Geometry) else Geometry.from_geojson(g)
+    if isinstance(g, Geometry):
+        return g
+    wkb = getattr(g, "wkb", None)  # shapely: binary is quicker than GeoJSON text, and exact
+    if isinstance(wkb, bytes):
+        return Geometry.from_wkb(wkb)
+    return Geometry.from_geojson(g)
 
 
 def _result(call, *args) -> Geometry:
@@ -551,6 +571,21 @@ def make_valid(geometry: GeometryLike) -> Geometry:
     method) on each part, then union_all. Parts that collapse to lines are dropped."""
     g = _geom(geometry)
     return _result(lib.wsiannotations_make_valid, g._h)
+
+
+def fill_holes(geometry: GeometryLike, max_area: Optional[float] = None, units: Optional[Units] = None) -> Geometry:
+    """The areas with their holes filled: all of them, or those of at most max_area (square
+    pixels, or µm² with units). Areas are read as make_valid reads them; an island in a filled
+    hole merges into what now surrounds it. QuPath's "Fill holes"."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_fill_holes, g._h, float("inf") if max_area is None else max_area, _units(units))
+
+
+def remove_small_pieces(geometry: GeometryLike, min_area: float, units: Optional[Units] = None) -> Geometry:
+    """The areas without their parts smaller than min_area (each part's area with its holes
+    subtracted; square pixels, or µm² with units): specks left by a brush, a wand or a model."""
+    g = _geom(geometry)
+    return _result(lib.wsiannotations_remove_small_pieces, g._h, min_area, _units(units))
 
 
 def affine_transform(geometry: GeometryLike, matrix: Iterable[float]) -> Geometry:

@@ -78,6 +78,8 @@ function run(op, input, params) {
     case 'buffer': return geo.buffer(input[0], params.distance, opts);
     case 'simplify': return geo.simplify(input[0], params.tolerance, opts);
     case 'split': return geo.split(input[0], input.slice(1));
+    case 'fill-holes': return geo.fillHoles(input[0], params.maxArea ?? Infinity, opts);
+    case 'remove-small-pieces': return geo.removeSmallPieces(input[0], params.minArea, opts);
     default: return undefined;
   }
 }
@@ -86,7 +88,7 @@ const supported = new Set(['union', 'difference', 'intersection', 'symmetric-dif
   'split', 'predicates', 'distance', 'select', 'bounds', 'clip-by-rect', 'centroid', 'point-on-surface',
   'maximum-inscribed-circle', 'convex-hull', 'feret-diameter', 'minimum-width', 'minimum-rotated-rectangle',
   'minimum-bounding-circle', 'overlap', 'hausdorff-distance', 'concave-hull', 'is-valid', 'make-valid',
-  'affine-transform']);
+  'affine-transform', 'fill-holes', 'remove-small-pieces']);
 const fixtures = join(root, 'corpus', 'geometry');
 for (const op of existsSync(fixtures) ? readdirSync(fixtures).sort() : []) {
   for (const file of readdirSync(join(fixtures, op)).filter((f) => f.endsWith('.json')).sort()) {

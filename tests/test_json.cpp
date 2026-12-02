@@ -830,3 +830,41 @@ TEST_CASE("Plain GeoJSON writer: properties as the model has them, nothing of Qu
     CHECK(back.document.layers[0].features[0].properties ==
           R"({"description":"text","type":"arrow","arrowhead":"start","color":[0,255,0]})");
 }
+
+TEST_CASE("WKB: written little-endian ISO and read back; big-endian, Z, M and PostGIS's SRID read; the rest refused") {
+    const Geometry g = readGeometry(R"({"type":"MultiPolygon","coordinates":[[[[0,0],[10,0],[10,10],[0,0]],)"
+                                    R"([[1,1],[2,1],[2,2],[1,1]]],[[[20,20],[30,20],[30,30],[20,20]]]]})");
+    const std::string w = writeWkb(g);
+    CHECK(w[0] == 1);
+    CHECK(readWkb(w).parts == g.parts);
+    CHECK(readWkb(w).type == GeometryType::MultiPolygon);
+    for (const char* text : {R"({"type":"Point","coordinates":[1.5,-2]})", R"({"type":"LineString","coordinates":[[0,0],[1,1]]})",
+                             R"({"type":"MultiPoint","coordinates":[[0,0],[1,1]]})",
+                             R"({"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]})"}) {
+        const Geometry h = readGeometry(text);
+        CHECK(writeGeometry(readWkb(writeWkb(h))) == writeGeometry(h));
+    }
+    // Big-endian POINT (1 2).
+    const std::string be("\x00\x00\x00\x00\x01\x3f\xf0\x00\x00\x00\x00\x00\x00\x40\x00\x00\x00\x00\x00\x00\x00", 21);
+    CHECK(writeGeometry(readWkb(be)) == R"({"type":"Point","coordinates":[1,2]})");
+    // ISO POINT Z (1 2 3): type 1001; the Z is dropped.
+    std::string z("\x01\xe9\x03\x00\x00", 5);
+    for (double v : {1.0, 2.0, 3.0}) z.append(reinterpret_cast<const char*>(&v), 8);
+    CHECK(writeGeometry(readWkb(z)) == R"({"type":"Point","coordinates":[1,2]})");
+    // PostGIS: POINT with an SRID (flag 0x20000000), then the SRID.
+    std::string e("\x01\x01\x00\x00\x20\xe6\x10\x00\x00", 9);
+    for (double v : {1.0, 2.0}) e.append(reinterpret_cast<const char*>(&v), 8);
+    CHECK(writeGeometry(readWkb(e)) == R"({"type":"Point","coordinates":[1,2]})");
+    // Refused: cut short, bytes left over, a GeometryCollection, an empty point, a huge count.
+    CHECK_THROWS_AS(readWkb(w.substr(0, w.size() - 1)), ReadError);
+    CHECK_THROWS_AS(readWkb(w + "x"), ReadError);
+    CHECK_THROWS_AS(readWkb(std::string("\x01\x07\x00\x00\x00\x00\x00\x00\x00", 9)), ReadError);
+    std::string empty("\x01\x01\x00\x00\x00", 5);
+    for (int i = 0; i < 2; ++i) {
+        const double nan = std::nan("");
+        empty.append(reinterpret_cast<const char*>(&nan), 8);
+    }
+    CHECK_THROWS_AS(readWkb(empty), ReadError);
+    CHECK_THROWS_AS(readWkb(std::string("\x01\x02\x00\x00\x00\xff\xff\xff\xff", 9)), ReadError);
+    CHECK_THROWS_AS(readWkb(""), ReadError);
+}

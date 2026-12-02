@@ -9,6 +9,7 @@
 // so a 200 µm buffer is round in µm (an ellipse in pixels).
 #pragma once
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -265,6 +266,21 @@ Validity validity(const MultiPolygon& areas);
 // count once). In shapely's terms, its "linework" make_valid on each part, then a union.
 // Parts that collapse to lines or points are dropped.
 MultiPolygon makeValid(const MultiPolygon& areas);
+
+// ---- holes and small pieces ----
+
+// The areas with their holes filled: all of them, or those of at most maxArea (square
+// pixels, or µm² with units). Areas are read as makeValid reads them; a part that sat in a
+// filled hole merges into what now surrounds it. QuPath's "Fill holes", and with a limit the
+// hole half of its "Remove fragments & holes". std::invalid_argument for a negative or NaN
+// limit.
+MultiPolygon fillHoles(const MultiPolygon& areas, double maxArea = std::numeric_limits<double>::infinity(),
+                       const Units& units = {});
+
+// The areas without their parts smaller than minArea (each part's area with its holes
+// subtracted; square pixels, or µm² with units): specks left by a brush, a wand or a model.
+// The other half of QuPath's "Remove fragments & holes". Read as makeValid reads them.
+MultiPolygon removeSmallPieces(const MultiPolygon& areas, double minArea, const Units& units = {});
 
 // ---- affine transforms (operations.md, P9) ----
 

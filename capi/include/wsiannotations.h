@@ -213,6 +213,14 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_from_geojson(
 /* The geometry as a GeoJSON geometry object. Free *out with wsiannotations_free. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_geojson(
     const wsiannotations_geometry* g, char** out, size_t* size);
+/* A geometry from well-known binary (WKB): either byte order, ISO or PostGIS types; Z and M
+ * values are dropped. What the model can't hold (a GeometryCollection, an empty point) is
+ * WSIANNOTATIONS_ERROR_PARSE. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_from_wkb(
+    const unsigned char* data, size_t size, wsiannotations_geometry** out);
+/* The geometry as WKB: little-endian, ISO, 2D. Free *out with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_wkb(
+    const wsiannotations_geometry* g, unsigned char** out, size_t* size);
 WSIANNOTATIONS_API void wsiannotations_geometry_free(wsiannotations_geometry* g);
 
 /* Area: outer rings minus holes; 0 for points and lines. In square pixels, or µm² with
@@ -259,6 +267,19 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_buffer(
  * than 4 points are left as they are (as Clipper2). The result has the input's type. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_simplify(
     const wsiannotations_geometry* g, double tolerance, const wsiannotations_units* units,
+    wsiannotations_geometry** out);
+
+/* Areas with their holes filled: those of at most max_area (square pixels, or µm² with
+ * units; INFINITY for all of them). A part that sat in a filled hole merges into what
+ * surrounds it. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_fill_holes(
+    const wsiannotations_geometry* g, double max_area, const wsiannotations_units* units,
+    wsiannotations_geometry** out);
+
+/* Areas without their parts smaller than min_area (holes subtracted; square pixels, or µm²
+ * with units). */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_remove_small_pieces(
+    const wsiannotations_geometry* g, double min_area, const wsiannotations_units* units,
     wsiannotations_geometry** out);
 
 /* Cuts areas along lines (each a LineString or MultiLineString), as openscope-qt does: the

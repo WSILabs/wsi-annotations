@@ -1,0 +1,90 @@
+{
+  "description": "At 0.5 um/px the holes are 1 and 2.25 um^2: a limit of 1.5 um^2 fills the first.",
+  "operation": "fill-holes",
+  "input": [
+    {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        [
+          [
+            6,
+            6
+          ],
+          [
+            9,
+            6
+          ],
+          [
+            9,
+            9
+          ],
+          [
+            6,
+            9
+          ],
+          [
+            6,
+            6
+          ]
+        ]
+      ]
+    }
+  ],
+  "params": {
+    "maxArea": 1.5,
+    "units": {
+      "mppX": 0.5,
+      "mppY": 0.5
+    }
+  },
+  "expect": {
+    "area": 91,
+    "polygons": 1,
+    "holes": 1,
+    "tolerance": 1e-09
+  }
+}

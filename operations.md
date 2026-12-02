@@ -75,6 +75,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `split` | **Have** | Along lines, including a line that ends exactly on the boundary. |
 | `make_valid` | **Have** | Each part's rings even-odd, then the parts merged: shapely's default (linework) on each part, then a union. So overlapping parts merge (as shapely's structure method) and a hole crossing its shell adds its outside part (as linework). |
 | `convex_hull` | **Have** | Monotone chain on the vertices (done with P5, which needs it). |
+| (none) | **Have** | `fill_holes` (all holes, or those up to an area; an island in a filled hole merges in) and `remove_small_pieces` (parts under an area, holes subtracted): QuPath's "Fill holes" and "Remove fragments & holes". In shapely: rebuilding polygons from their exteriors, and filtering `geoms` by area. px² or µm². |
 | `concave_hull` | **Have** | GEOS's method: our own Delaunay triangulation (Bowyer-Watson) of the vertices, border triangles eroded longest edge first down to the ratio, one polygon without holes. Areas within a few percent of shapely's on random points (equal-length edges may break ties differently). |
 | `envelope` | **Have** | |
 | `clip_by_rect` | **Have** | Clipper2's general intersection, after box tests (most shapes are wholly inside a tile or miss it); holes kept. Not Clipper2's `RectClip`: with GCC 15 and recent AppleClang at `-O3` it put a corner one grid unit off. Cut points land on the 1/256 px grid. |
@@ -167,7 +168,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `points`, `linestrings`, `linearrings`, `polygons`, `multi*`, `box`, `empty`, `shape`, `mapping` | Model | Geometry comes from documents, GeoJSON or `__geo_interface__`. A `box` helper may come with P3. |
 | `geometrycollections` | Skip | Not in the model (model.md). |
 | `from_geojson`, `to_geojson` | **Have** | |
-| `from_wkb`, `to_wkb` | Model | Planned interop (plan.md, step 4). |
+| `from_wkb`, `to_wkb` | **Have** | C API `wsiannotations_geometry_from_wkb`/`_to_wkb`, Python `Geometry.from_wkb`/`to_wkb` (and shapely geometries cross as WKB into every operation). Reads either byte order, ISO or PostGIS types, and drops Z and M; writes little-endian ISO 2D. Not in the browser build, where geometry is GeoJSON. |
 | `from_wkt`, `to_wkt` | Later | |
 | `from_ragged_array`, `to_ragged_array` | Later | Fast numpy exchange for many features in Python. |
 | `prepare`, `destroy_prepared` | Internal | `select` prepares the region once. |

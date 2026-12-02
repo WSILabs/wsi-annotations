@@ -13,6 +13,7 @@
 // Geometry fixtures (corpus/geometry/<operation>/*.json): area, polygon and hole counts.
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -280,6 +281,11 @@ Result run(const std::string& op, const std::vector<Geometry>& in, yyjson_val* p
             r.isLines = true;
             for (const auto& l : linesOf(in.at(0))) r.lines.push_back(geometry::simplify(l, tol, unitsOf(params)));
         }
+    } else if (op == "fill-holes") {
+        r.areas = geometry::fillHoles(area(0), num(params, "maxArea", std::numeric_limits<double>::infinity()),
+                                      unitsOf(params));
+    } else if (op == "remove-small-pieces") {
+        r.areas = geometry::removeSmallPieces(area(0), num(params, "minArea", 0), unitsOf(params));
     } else if (op == "split") {
         std::vector<geometry::Line> cuts;
         for (size_t i = 1; i < in.size(); ++i)
