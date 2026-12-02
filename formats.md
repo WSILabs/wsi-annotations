@@ -94,7 +94,8 @@ snapshot:
 - **Ids** are UUIDs. **Rectangles** are 5-position polygons, **ellipses** 101-position
   rings with no hint, **holes** interior rings, **lines and polylines** `LineString`s (one
   drawn closed by hand stays a line), **points** a `Point` each or a `MultiPoint` for a
-  points annotation.
+  points annotation, **several areas in one annotation** (brushed apart, or merged) a
+  `MultiPolygon`, holes and all. QuPath clips annotations to the slide.
 - `classification {name, color}`, `name`, `color`, `isLocked`, `objectType`
   (`annotation`, `detection`, also `cell`, `tile`, `tma`?) have meanings in QuPath. A
   feature's own `color` is drawn over its class's.
@@ -109,9 +110,8 @@ snapshot:
   ARGB), are read as `objectType` and `color` (model.md). QuPath's changelog has the
   switch to `object_type` in 0.3.0 and to `objectType` and `color` in 0.4.0; its current
   reader still takes `object_type`, with a warning.
-- **To check:** whether QuPath keeps other properties on import and re-export; a
-  multipolygon (merged annotations); its measurement block (`measurements`, which these
-  annotations didn't have).
+- **To check:** whether QuPath keeps other properties on import and re-export; its
+  measurement block (`measurements`, which these annotations didn't have).
 
 ## wsi-viewer
 
