@@ -362,6 +362,26 @@ so a 1.1 minor version, and 1.0 files stay valid.
       hidden (everything added to one layer, no classification) keeps the existing layers
       and classes intact, for apps that offer the simplified mode.
 
+Semantic annotations (discussed 2026-12-02): case-specific tool kits, such as a colon cancer
+kit based on the CAP checklist, whose annotations would fill in synoptic answers: a tumor
+greatest-dimension measure, a pT3 depth-of-invasion pin, a PNI pin, and lymph node dots
+counted across slides. The kits, the rollup rules (deepest pin, largest size, node counts)
+and the report stay in the app. The model needs only the items below, plus codes on classes
+above. This is for a possible mockup or publication, not a real LIS link. DICOM ANN has
+most of it already: coded categories and types, measurements, and specimen identifiers.
+
+- [ ] **A coded value on a feature:** an optional answer (scheme, code, meaning), such as
+      pT3 on a depth-of-invasion pin or positive on a node. Make it generic rather than
+      tied to CAP, so ICCR or a lab's own list work too.
+- [ ] **The kit or protocol on the layer:** which kit and version made it (for example,
+      a CAP template version), as part of layer provenance, along with status (proposed or
+      confirmed, by whom, when).
+- [ ] **Case, part and block identifiers** on the document or image, so a case's slides
+      can be rolled up together. This is the one real gap.
+- [ ] **Images other than slides:** mark a gross photo as one, with its mm per pixel and
+      how that was calibrated (a ruler in the image, a fixed camera). Sizes are computed
+      from the geometry and that calibration, never stored.
+
 ## Waiting on the maintainer
 
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;
