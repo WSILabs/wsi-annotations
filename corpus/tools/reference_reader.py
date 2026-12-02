@@ -823,9 +823,15 @@ def read_geojson(path, slide):
     """formats.md, "Plain GeoJSON" and "QuPath GeoJSON": a FeatureCollection in one layer named
     after the file, properties as they are but QuPath 0.3's spellings (object_type,
     classification.colorRGB), and the classes the features name. Ids a feature lacks are
-    generated as <tool>_<n>, counting from 0 (the readers' reproducible ids, model.md)."""
+    generated as <tool>_<n>, counting from 0 (the readers' reproducible ids, model.md).
+    QuPath's metadata.ANNOTATION_DESCRIPTION becomes description, and its arrowhead ">" on a
+    line type "arrow", both moved out of metadata. A repeated key keeps its last value (as
+    Python's json does), which the readers report."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    items = data["features"] if data.get("type") == "FeatureCollection" else [data]
+    if isinstance(data, list):  # QuPath's plain array of features
+        items = data
+    else:
+        items = data["features"] if data.get("type") == "FeatureCollection" else [data]
     tools = {"Point": "point", "MultiPoint": "point", "LineString": "line", "MultiLineString": "line"}
     features, classes, seen = [], [], set()
     n = 0
@@ -850,6 +856,20 @@ def read_geojson(path, slide):
                 seen.add(cls["name"])
                 c = cls.get("color", [128, 128, 128])
                 classes.append({"name": cls["name"], "color": "#%02x%02x%02x" % tuple(c[:3])})
+        meta = props.get("metadata")
+        if isinstance(meta, dict):
+            meta, moved = dict(meta), False
+            if isinstance(meta.get("ANNOTATION_DESCRIPTION"), str) and "description" not in props:
+                props["description"] = meta.pop("ANNOTATION_DESCRIPTION")
+                moved = True
+            if meta.get("arrowhead") == ">" and g["type"] == "LineString" and "type" not in props:
+                del meta["arrowhead"]
+                props["type"] = "arrow"
+                moved = True
+            if moved and not meta:
+                del props["metadata"]
+            else:
+                props["metadata"] = meta
         features.append(feature(fid, g["type"], g["coordinates"], props))
     extra = {"classes": classes} if classes else None
     return document(dict(slide or {}), [layer("layer_0", Path(path).name, "#ff0000", features, fill_opacity=0.3)],
@@ -934,7 +954,7 @@ def read_ndpa(path, slide):
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
            "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
            "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom),
-           "geojson": (".geojson", read_geojson)}
+           "geojson": (".geojson", read_geojson), "qupath": (".geojson", read_geojson)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

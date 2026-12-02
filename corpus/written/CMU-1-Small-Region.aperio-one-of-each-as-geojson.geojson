@@ -2523,7 +2523,6 @@
       },
       "properties": {
         "name": "arrow 1 text",
-        "type": "arrow",
         "aperio": {
           "attributes": {
             "Id": "1",
@@ -2551,6 +2550,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "arrowhead": ">"
+        },
         "color": [
           0,
           255,

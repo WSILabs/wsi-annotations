@@ -748,3 +748,33 @@ TEST_CASE("QuPath 0.3's spellings: object_type and classification.colorRGB read 
     CHECK(r.document.classes[0].color == Rgb{255, 247, 85});
     CHECK(r.issues.empty());
 }
+
+TEST_CASE("Repeated keys: the last value is kept, in the first one's place, and reported") {
+    const ReadResult r = read(R"([{"type":"Feature","id":"a","geometry":{"type":"Point","coordinates":[1,2]},)"
+                              R"("properties":{"metadata":{"x":1},"name":"n","metadata":{"x":2}}}])");
+    const Feature& f = onlyFeature(r);
+    CHECK(f.properties == R"({"metadata":{"x":2},"name":"n"})");
+    REQUIRE(r.issues.size() == 1);
+    CHECK(r.issues[0].code == "duplicate-key");
+    CHECK(r.issues[0].path == "/0/properties/metadata");
+}
+
+TEST_CASE("QuPath metadata: the description and an end arrowhead move to the model's keys, and back on write") {
+    const ReadResult r = read(
+        R"([{"type":"Feature","id":"a","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
+        R"("properties":{"metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}}},)"
+        R"({"type":"Feature","id":"b","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
+        R"("properties":{"metadata":{"arrowhead":"<>"}}},)"
+        R"({"type":"Feature","id":"c","geometry":{"type":"Polygon","coordinates":[[[0,0],[5,0],[5,5],[0,0]]]},)"
+        R"("properties":{"metadata":{"arrowhead":">","other":1}}}])");
+    REQUIRE(r.document.layers.size() == 1);
+    const auto& fs = r.document.layers[0].features;
+    CHECK(fs[0].properties == R"({"description":"text","type":"arrow"})");
+    CHECK(fs[1].properties == R"({"metadata":{"arrowhead":"<>"}})");  // no model key for heads at the start
+    CHECK(fs[2].properties == R"({"metadata":{"arrowhead":">","other":1}})");  // not a line
+    const FormatWriteResult w = writeGeojson(r.document);
+    CHECK(w.text.find(R"("metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"})") != std::string::npos);
+    const ReadResult back = read(w.text);
+    CHECK(back.document.layers[0].features[0].properties.find(R"("description":"text")") != std::string::npos);
+    CHECK(back.document.layers[0].features[0].properties.find(R"("type":"arrow")") != std::string::npos);
+}

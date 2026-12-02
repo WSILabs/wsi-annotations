@@ -338,9 +338,10 @@ writer, once there's output to check and corpus samples to derive it from:
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;
 tick them off here.
 
-- [ ] **QuPath samples** for `corpus/formats/qupath/`: a GeoJSON export from QuPath with
-      a few shapes (rectangle, ellipse, polygon with a hole, line, points), classes, and a
-      multipolygon, plus a screenshot. The reader is untested on real QuPath files.
+- [x] **QuPath samples** for `corpus/formats/qupath/`: QuPath 0.7.0's three export forms
+      and a snapshot (2026-12-01). Still wanted, optionally: a multipolygon (merge two
+      annotations), and a fresh window screenshot (`mainscreen-withui.png` predates the
+      arrow fix, so it isn't committed).
 - [ ] **wsi-viewer samples** for `corpus/formats/wsi-viewer/`, the same way.
 - [ ] **A real DSA export** (optional), if you have a DSA instance or access to one: an
       annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s

@@ -948,6 +948,32 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
             }
             // QuPath imports only what has an objectType; plain readers keep the look.
             if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
+            // The description and an arrow's head go where QuPath keeps them, in metadata
+            // (formats.md, QuPath GeoJSON); its reader, and ours, take them from there.
+            yyjson_mut_val* desc = yyjson_mut_obj_get(props, "description");
+            yyjson_mut_val* type = yyjson_mut_obj_get(props, "type");
+            yyjson_mut_val* geomType = yyjson_mut_obj_get(yyjson_mut_obj_get(mf, "geometry"), "type");
+            const bool arrow = yyjson_mut_is_str(type) && yyjson_mut_equals_str(type, "arrow") &&
+                               yyjson_mut_equals_str(geomType, "LineString");
+            if (yyjson_mut_is_str(desc) || arrow) {
+                yyjson_mut_val* meta = yyjson_mut_obj_get(props, "metadata");
+                if (!meta) {
+                    meta = yyjson_mut_obj(m.get());
+                    yyjson_mut_obj_add_val(m.get(), props, "metadata", meta);
+                }
+                if (yyjson_mut_is_obj(meta)) {
+                    if (yyjson_mut_is_str(desc) && !yyjson_mut_obj_get(meta, "ANNOTATION_DESCRIPTION")) {
+                        // A copy: a value can be in only one object.
+                        yyjson_mut_obj_put(meta, yyjson_mut_str(m.get(), "ANNOTATION_DESCRIPTION"),
+                                           yyjson_mut_val_mut_copy(m.get(), desc));
+                        yyjson_mut_obj_remove_key(props, "description");
+                    }
+                    if (arrow && !yyjson_mut_obj_get(meta, "arrowhead")) {
+                        yyjson_mut_obj_add_str(m.get(), meta, "arrowhead", ">");
+                        yyjson_mut_obj_remove_key(props, "type");
+                    }
+                }
+            }
             if (!yyjson_mut_obj_get(props, "color") && !yyjson_mut_obj_get(props, "classification")) {
                 yyjson_mut_val* rgb = yyjson_mut_arr(m.get());
                 for (int v : {int(c.r), int(c.g), int(c.b)}) yyjson_mut_arr_add_int(m.get(), rgb, v);

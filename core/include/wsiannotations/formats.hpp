@@ -108,7 +108,8 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
 
 // Plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): a FeatureCollection of every
 // layer's features in order, properties as they are, with objectType "annotation" added
-// when missing and the layer's color when a feature has neither a color nor a class. What
+// when missing and the layer's color when a feature has neither a color nor a class; a
+// description and an arrow's head go in QuPath's metadata (formats.md, QuPath GeoJSON). What
 // GeoJSON has no place for (layers, the class list, the slide block) is reported.
 FormatWriteResult writeGeojson(const Document& doc, bool pretty = false);
 
