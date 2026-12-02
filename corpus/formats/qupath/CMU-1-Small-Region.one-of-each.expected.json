@@ -587,9 +587,8 @@
                   160
                 ]
               },
-              "metadata": {
-                "arrowhead": "<>"
-              }
+              "type": "arrow",
+              "arrowhead": "both"
             }
           },
           {
@@ -7444,9 +7443,8 @@
                   0
                 ]
               },
-              "metadata": {
-                "arrowhead": "<"
-              }
+              "type": "arrow",
+              "arrowhead": "start"
             }
           }
         ]

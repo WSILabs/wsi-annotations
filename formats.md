@@ -101,8 +101,8 @@ snapshot:
 - **`metadata`** holds QuPath's other annotation fields:
   - `ANNOTATION_DESCRIPTION`, the description, is read as `description`.
   - `arrowhead` on a line: `">"` a head at the last position, `"<"` at the first, `"<>"`
-    at both. `">"` is read as `type: "arrow"` (the model's arrow has its head at the last
-    position); `"<"` and `"<>"` have no model property and stay in `metadata`.
+    at both. Read as `type: "arrow"`, with `arrowhead` `"start"` for `"<"` and `"both"` for
+    `"<>"` (model.md).
   - Both move out of `metadata` when read (it goes when nothing else is left), and the
     GeoJSON writer puts them back, so a file comes back as QuPath wrote it.
 - **QuPath 0.3's spellings,** `object_type` and the classification's `colorRGB` (packed

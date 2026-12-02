@@ -759,7 +759,7 @@ TEST_CASE("Repeated keys: the last value is kept, in the first one's place, and 
     CHECK(r.issues[0].path == "/0/properties/metadata");
 }
 
-TEST_CASE("QuPath metadata: the description and an end arrowhead move to the model's keys, and back on write") {
+TEST_CASE("QuPath metadata: the description and arrowheads move to the model's keys, and back on write") {
     const ReadResult r = read(
         R"([{"type":"Feature","id":"a","geometry":{"type":"LineString","coordinates":[[0,0],[5,5]]},)"
         R"("properties":{"metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"}}},)"
@@ -770,11 +770,38 @@ TEST_CASE("QuPath metadata: the description and an end arrowhead move to the mod
     REQUIRE(r.document.layers.size() == 1);
     const auto& fs = r.document.layers[0].features;
     CHECK(fs[0].properties == R"({"description":"text","type":"arrow"})");
-    CHECK(fs[1].properties == R"({"metadata":{"arrowhead":"<>"}})");  // no model key for heads at the start
+    CHECK(fs[1].properties == R"({"type":"arrow","arrowhead":"both"})");
     CHECK(fs[2].properties == R"({"metadata":{"arrowhead":">","other":1}})");  // not a line
     const FormatWriteResult w = writeGeojson(r.document);
     CHECK(w.text.find(R"("metadata":{"ANNOTATION_DESCRIPTION":"text","arrowhead":">"})") != std::string::npos);
+    CHECK(w.text.find(R"("metadata":{"arrowhead":"<>"})") != std::string::npos);
     const ReadResult back = read(w.text);
     CHECK(back.document.layers[0].features[0].properties.find(R"("description":"text")") != std::string::npos);
     CHECK(back.document.layers[0].features[0].properties.find(R"("type":"arrow")") != std::string::npos);
+}
+
+TEST_CASE("arrowhead: one-headed formats reverse a start arrow and report the second head of a both") {
+    const ReadResult r = read(
+        R"([{"type":"Feature","id":"s","geometry":{"type":"LineString","coordinates":[[0,0],[10,0]]},)"
+        R"("properties":{"type":"arrow","arrowhead":"start"}},)"
+        R"({"type":"Feature","id":"b","geometry":{"type":"LineString","coordinates":[[0,5],[10,5]]},)"
+        R"("properties":{"type":"arrow","arrowhead":"both"}},)"
+        R"({"type":"Feature","id":"x","geometry":{"type":"LineString","coordinates":[[0,9],[10,9]]},)"
+        R"("properties":{"type":"arrow","arrowhead":"sideways"}}])");
+    CHECK(hasIssue(r, "property-dropped"));  // "sideways"
+    const FormatWriteResult w = writeHistomicstk(r.document);
+    ReadOptions o;
+    const ReadResult back = readAnnotations(w.text, o);
+    REQUIRE(back.document.layers.size() == 1);
+    const auto& fs = back.document.layers[0].features;
+    REQUIRE(fs.size() == 3);
+    // The start arrow comes back reversed: its head (the end now) where the start was.
+    CHECK(fs[0].geometry.parts[0][0].back() == geometry::Point{0, 0});
+    CHECK(fs[0].properties.find("arrowhead") == std::string::npos);
+    CHECK(fs[1].geometry.parts[0][0].back() == geometry::Point{10, 5});
+    size_t both = 0;
+    for (const Drop& d : w.drops) both += d.where == "b" && d.what == "arrowhead";
+    CHECK(both == 1);
+    // The document itself isn't changed.
+    CHECK(r.document.layers[0].features[0].properties.find("\"arrowhead\":\"start\"") != std::string::npos);
 }

@@ -9,6 +9,7 @@
 #include <map>
 #include <random>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -151,7 +152,7 @@ double openLength(const geometry::Ring& r) {
 
 // Properties every writer understands; the rest are reported when a format can't hold them.
 bool known(const std::string& key, std::initializer_list<const char*> more) {
-    for (const char* k : {"name", "description", "classification", "color", "type", "shape", "radius"})
+    for (const char* k : {"name", "description", "classification", "color", "type", "arrowhead", "shape", "radius"})
         if (key == k) return true;
     for (const char* k : more)
         if (key == k) return true;
@@ -213,11 +214,50 @@ std::string joined(const std::vector<std::string>& v) {
 
 // ---- Aperio ---------------------------------------------------------------------------------
 
-FormatWriteResult writeAperio(const Document& doc) {
+// For formats whose arrows have one head, at a fixed end (Aperio, NDPA, HistomicsTK): a copy
+// of the document with every arrow's head at its last position, its arrowhead key gone. A head
+// at the start reverses the line (the same picture); heads at both ends keep the end one, and
+// the other is reported. Nothing to change: no copy.
+static std::optional<Document> headsAtEnd(const Document& doc, std::vector<Drop>& drops) {
+    std::optional<Document> out;
+    for (size_t li = 0; li < doc.layers.size(); ++li)
+        for (size_t fi = 0; fi < doc.layers[li].features.size(); ++fi) {
+            const Feature& f = doc.layers[li].features[fi];
+            if (f.properties.find("\"arrowhead\"") == std::string::npos) continue;
+            std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(
+                yyjson_read(f.properties.data(), f.properties.size(), 0), yyjson_doc_free);
+            yyjson_val* root = d ? yyjson_doc_get_root(d.get()) : nullptr;
+            yyjson_val* head = yyjson_is_obj(root) ? yyjson_obj_get(root, "arrowhead") : nullptr;
+            if (!head || str(yyjson_obj_get(root, "type")) != "arrow") continue;
+            if (!out) out = doc;
+            Feature& g = out->layers[li].features[fi];
+            const std::string h = str(head);
+            if (h == "start" && (g.geometry.type == GeometryType::LineString ||
+                                 g.geometry.type == GeometryType::MultiLineString)) {
+                for (auto& part : g.geometry.parts)
+                    for (auto& line : part) std::reverse(line.begin(), line.end());
+            } else if (h == "both") {
+                drops.push_back({f.id, "arrowhead", "one head per arrow: the one at the end is written"});
+            }
+            std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_doc_mut_copy(d.get(), nullptr),
+                                                                       yyjson_mut_doc_free);
+            yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(m.get()), "arrowhead");
+            size_t len = 0;
+            char* s = yyjson_mut_write(m.get(), 0, &len);
+            if (!s) throw std::runtime_error("writing properties failed");
+            g.properties.assign(s, len);
+            std::free(s);
+        }
+    return out;
+}
+
+FormatWriteResult writeAperio(const Document& input) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> heads = headsAtEnd(input, out.drops);
+    const Document& doc = heads ? *heads : input;
     pugi::xml_document x;
     pugi::xml_node root = x.append_child("Annotations");
     const Extra* docAperio = extraOf(doc.extra, "aperio");
@@ -483,11 +523,13 @@ FormatWriteResult writeAperio(const Document& doc) {
 
 // ---- NDPA ----------------------------------------------------------------------------------
 
-FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slideOverride) {
+FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& slideOverride) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> heads = headsAtEnd(input, out.drops);
+    const Document& doc = heads ? *heads : input;
     const Slide s = slideOverride ? *slideOverride : doc.slide.value_or(Slide{});
     std::string missing;
     for (const auto& [v, name] : {std::pair{s.width, "width"}, {s.height, "height"}, {s.mppX, "mppX"}, {s.mppY, "mppY"},
@@ -969,8 +1011,13 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty) {
                         yyjson_mut_obj_remove_key(props, "description");
                     }
                     if (arrow && !yyjson_mut_obj_get(meta, "arrowhead")) {
-                        yyjson_mut_obj_add_str(m.get(), meta, "arrowhead", ">");
+                        yyjson_mut_val* head = yyjson_mut_obj_get(props, "arrowhead");
+                        const char* symbol = yyjson_mut_equals_str(head, "start")  ? "<"
+                                             : yyjson_mut_equals_str(head, "both") ? "<>"
+                                                                                   : ">";
+                        yyjson_mut_obj_add_str(m.get(), meta, "arrowhead", symbol);
                         yyjson_mut_obj_remove_key(props, "type");
+                        yyjson_mut_obj_remove_key(props, "arrowhead");
                     }
                 }
             }
@@ -1076,11 +1123,13 @@ const char* const kGeometryKeys[] = {"type", "center", "width", "height", "rotat
 
 }  // namespace
 
-FormatWriteResult writeHistomicstk(const Document& doc) {
+FormatWriteResult writeHistomicstk(const Document& input) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> heads = headsAtEnd(input, out.drops);
+    const Document& doc = heads ? *heads : input;
     foreignBlocks(doc, "histomicstk", drop);
     if (!doc.classes.empty()) drop("document", "classes", "HistomicsTK has no class list; elements keep their class as group");
     for (const Extra& e : doc.extra)
