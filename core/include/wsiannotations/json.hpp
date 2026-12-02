@@ -68,6 +68,14 @@ std::string writeGeometry(const Geometry& g);
 Geometry readWkb(std::string_view data);
 std::string writeWkb(const Geometry& g);
 
+// And as well-known text (WKT, as shapely, GEOS, PostGIS and QGIS print it). readWkt takes
+// any case, Z, M and ZM (separate or glued on, as POINTZ), PostGIS's "SRID=n;" prefix, and
+// both forms of MULTIPOINT; it drops Z and M and loads what readGeometry would (EMPTY only
+// for the Multi* types). writeWkt writes shapely's form, 2D, each number the shortest that
+// reads back the same.
+Geometry readWkt(std::string_view text);
+std::string writeWkt(const Geometry& g);
+
 // The library's version, written as the document's writer.
 const char* libraryVersion();
 

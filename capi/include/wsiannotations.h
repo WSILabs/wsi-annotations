@@ -221,6 +221,14 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_from_wkb(
 /* The geometry as WKB: little-endian, ISO, 2D. Free *out with wsiannotations_free. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_wkb(
     const wsiannotations_geometry* g, unsigned char** out, size_t* size);
+/* A geometry from well-known text (WKT): any case; Z, M and PostGIS's SRID=n; prefix are
+ * dropped. What the model can't hold (a GeometryCollection, an empty point) is
+ * WSIANNOTATIONS_ERROR_PARSE. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_from_wkt(
+    const char* data, size_t size, wsiannotations_geometry** out);
+/* The geometry as WKT, shapely's form, 2D. Free *out with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_geometry_to_wkt(
+    const wsiannotations_geometry* g, char** out, size_t* size);
 WSIANNOTATIONS_API void wsiannotations_geometry_free(wsiannotations_geometry* g);
 
 /* Area: outer rings minus holes; 0 for points and lines. In square pixels, or µm² with

@@ -27,6 +27,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         (void)writeWkb(readWkb(text));
     } catch (const ReadError&) {
     }
+    // And as WKT: what comes back must write back, and read back the same.
+    try {
+        const Geometry g = readWkt(text);
+        if (!(readWkt(writeWkt(g)).parts == g.parts)) __builtin_trap();
+    } catch (const ReadError&) {
+    }
     try {
         const ReadResult r = readAnnotations(text, o);
         (void)writeJson(r.document);

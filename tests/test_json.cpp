@@ -904,3 +904,33 @@ TEST_CASE("Plain GeoJSON: each feature's layer in a \"layer\" property, and laye
         R"({"id":"b","name":"T","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}]})");
     CHECK(read(writeGeojson(twins.document).text).document.layers.size() == 2);
 }
+
+TEST_CASE("WKT: shapely's form written and read back; case, Z, M, SRID and both MULTIPOINT forms read; the rest refused") {
+    const Geometry mp = readGeometry(
+        R"({"type":"MultiPolygon","coordinates":[[[[0,0],[10,0],[10,10],[0,0]],[[1,1],[2,1],[2,2],[1,1]]],[[[20,20],[30,20],[30,30],[20,20]]]]})");
+    CHECK(writeWkt(mp) == "MULTIPOLYGON (((0 0, 10 0, 10 10, 0 0), (1 1, 2 1, 2 2, 1 1)), ((20 20, 30 20, 30 30, 20 20)))");
+    CHECK(readWkt(writeWkt(mp)).parts == mp.parts);
+    for (const char* gj : {R"({"type":"Point","coordinates":[1.5,-2.25]})", R"({"type":"LineString","coordinates":[[0,0],[0.1,0.2]]})",
+                           R"({"type":"Polygon","coordinates":[[[0,0],[5,0],[5,5],[0,0]]]})",
+                           R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})",
+                           R"({"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]})",
+                           R"({"type":"MultiPolygon","coordinates":[]})"}) {
+        const Geometry g = readGeometry(gj);
+        CHECK(writeGeometry(readWkt(writeWkt(g))) == writeGeometry(g));
+    }
+    CHECK(writeWkt(readGeometry(R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})")) == "MULTIPOINT ((1 2), (3 4))");
+    CHECK(writeWkt(readGeometry(R"({"type":"Point","coordinates":[0.1,1e20]})")) == "POINT (0.1 1e+20)");
+    CHECK(writeGeometry(readWkt("point(1 2)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("  POINT Z (1 2 3) ")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("POINTZM(1 2 3 4)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("POINT (1 2 3)")) == R"({"type":"Point","coordinates":[1,2]})");
+    CHECK(writeGeometry(readWkt("SRID=4326;POINT(+1. .5)")) == R"({"type":"Point","coordinates":[1,0.5]})");
+    CHECK(writeGeometry(readWkt("MULTIPOINT (1 2, 3 4)")) == R"({"type":"MultiPoint","coordinates":[[1,2],[3,4]]})");
+    CHECK(writeGeometry(readWkt("MULTIPOLYGON EMPTY")) == R"({"type":"MultiPolygon","coordinates":[]})");
+    CHECK(writeWkt(readWkt("POLYGON ((0 0, 1 0, 1 1))")) == "POLYGON ((0 0, 1 0, 1 1, 0 0))");  // closed, as GeoJSON's are
+    CHECK(writeGeometry(readWkt("MULTIPOLYGON Z EMPTY")) == R"({"type":"MultiPolygon","coordinates":[]})");
+    for (const char* bad : {"", "POINT EMPTY", "POLYGON EMPTY", "GEOMETRYCOLLECTION (POINT (1 2))", "POINT (1)", "POINT (1 2",
+                            "POINT (1 2) x", "POINT (nan 1)", "POINT (inf 1)", "POINT (1e 2)", "CIRCLE (1 2)", "POINT (1 2, 3 4)",
+                            "LINESTRING (1 2)", "SRID=1 POINT (1 2)", "POINT ZQ (1 2)"})
+        CHECK_THROWS_AS(readWkt(bad), ReadError);
+}

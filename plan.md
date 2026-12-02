@@ -216,7 +216,7 @@ Steps:
       layer in a `layer` property, and the reader rebuilds layers from it (2026-12-02).
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API. **Done**; WKB too (2026-12-01): C API and Python, checked
-      against shapely both ways.
+      against shapely both ways; and WKT (2026-12-02), the same way.
 - [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
       freehand outlines), fill holes, remove small holes and pieces, split (including
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex

@@ -169,7 +169,7 @@ How each would be built on Clipper2 is noted where it isn't obvious.
 | `geometrycollections` | Skip | Not in the model (model.md). |
 | `from_geojson`, `to_geojson` | **Have** | |
 | `from_wkb`, `to_wkb` | **Have** | C API `wsiannotations_geometry_from_wkb`/`_to_wkb`, Python `Geometry.from_wkb`/`to_wkb` (and shapely geometries cross as WKB into every operation). Reads either byte order, ISO or PostGIS types, and drops Z and M; writes little-endian ISO 2D. Not in the browser build, where geometry is GeoJSON. |
-| `from_wkt`, `to_wkt` | Later | |
+| `from_wkt`, `to_wkt` | **Have** | C API `wsiannotations_geometry_from_wkt`/`_to_wkt`, Python `Geometry.from_wkt`/`to_wkt` (and `.wkt`). Reads any case, Z, M and ZM (dropped), PostGIS's `SRID=n;` prefix and both forms of `MULTIPOINT`; writes shapely's form, 2D, each number the shortest that reads back the same. Not in the browser build, where geometry is GeoJSON. |
 | `from_ragged_array`, `to_ragged_array` | Later | Fast numpy exchange for many features in Python. |
 | `prepare`, `destroy_prepared` | Internal | `select` prepares the region once. |
 

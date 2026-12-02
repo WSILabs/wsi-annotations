@@ -152,6 +152,26 @@ class Geometry:
         _check(lib.wsiannotations_geometry_to_wkb(self._h, ctypes.byref(out), ctypes.byref(size)))
         return _capi.take_bytes(out.value, size.value)
 
+    @classmethod
+    def from_wkt(cls, text: Union[str, bytes]) -> "Geometry":
+        """From well-known text (shapely's to_wkt, PostGIS, QGIS): any case; Z, M and PostGIS's
+        SRID=n; prefix are dropped."""
+        data = text.encode("utf-8") if isinstance(text, str) else bytes(text)
+        out = ctypes.c_void_p()
+        _check(lib.wsiannotations_geometry_from_wkt(data, len(data), ctypes.byref(out)))
+        return cls(out.value)
+
+    def to_wkt(self) -> str:
+        """Well-known text in shapely's form, 2D: each number the shortest that reads back the same."""
+        out, size = ctypes.c_void_p(), ctypes.c_size_t()
+        _check(lib.wsiannotations_geometry_to_wkt(self._h, ctypes.byref(out), ctypes.byref(size)))
+        return _capi.take_string(out.value, size.value)
+
+    @property
+    def wkt(self) -> str:
+        """to_wkt(), as shapely names it."""
+        return self.to_wkt()
+
     def to_geojson(self) -> str:
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_geometry_to_geojson(self._h, ctypes.byref(out), ctypes.byref(size)))

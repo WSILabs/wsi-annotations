@@ -389,6 +389,20 @@ wsiannotations_status wsiannotations_geometry_to_wkb(const wsiannotations_geomet
     });
 }
 
+wsiannotations_status wsiannotations_geometry_from_wkt(const char* data, size_t size, wsiannotations_geometry** out) {
+    if (!out || (!data && size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        *out = new wsiannotations_geometry{readWkt(std::string_view(data ? data : "", size))};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_geometry_to_wkt(const wsiannotations_geometry* g, char** out, size_t* size) {
+    if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    return guarded([&] { return giveString(writeWkt(g->g), out, size); });
+}
+
 wsiannotations_status wsiannotations_geometry_area(const wsiannotations_geometry* g, const wsiannotations_units* units,
                                                    double* out) {
     if (!g || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
