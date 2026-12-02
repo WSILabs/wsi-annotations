@@ -39,7 +39,7 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Lock | ~ as a property | ✓ `isLocked` | ✗ (ours adds `locked`) | ~ layer `ReadOnly` | ✗ |
 | Other properties | ✓ | ? | ✓ | ~ string attributes | ✗ |
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | nm from slide center |
-| The library | reads | reads | reads, writes (canonical) | reads, writes | reads, writes |
+| The library | reads, writes (`geojson`) | reads, writes (`qupath`) | reads, writes (canonical) | reads, writes | reads, writes |
 
 | | HALO XML | ASAP XML | HistomicsTK JSON | BioImagene XML | DICOM ANN |
 |--|:--:|:--:|:--:|:--:|:--:|
@@ -67,15 +67,20 @@ The rest are still to research. Every row is to be confirmed against corpus file
 
 A `FeatureCollection` with the canonical features; the property bag goes through as-is.
 
-- **Written** by the library (format `"geojson"`, a `.geojson` file in Python), one writer
-  for plain and QuPath GeoJSON, since they're the same file.
+- **Which GeoJSON:** a file is QuPath's when any feature has QuPath's `objectType` (or 0.3's
+  `object_type`), which QuPath always writes; otherwise it's plain GeoJSON. Readers report
+  `"qupath"` or `"geojson"` (canonical JSON, a document with `layers`, is `"json"`). Both
+  read the same way, but QuPath's `metadata` fields (below) are taken only from QuPath's
+  features: `metadata` is a name other tools use too.
+- **Written** by the library as format `"geojson"` (a `.geojson` file in Python): properties
+  as the model has them (`description`, `type`, `arrowhead`), nothing of QuPath's added.
+  QuPath's form is its own writer, `"qupath"` (below).
 - **Dropped on write,** and reported: layers (a layer's name and style), the class list, the
   slide block, and document and layer properties. Features of every layer go out in layer
   order, their properties as they are (format blocks included). **Open:** add an optional
   `layer` property (layer id or name) so a round trip can rebuild layers?
-- **Added on write:** `objectType: "annotation"` when missing, and the layer's color as
-  the feature's `color` when it has no class or color of its own (what openscope-qt does,
-  so QuPath and others keep the look).
+- **Added on write:** the layer's color as the feature's `color` when it has no class or
+  color of its own (what openscope-qt does, so other apps keep the look).
 - **On read:** one layer named after the file.
 
 ## QuPath GeoJSON
@@ -110,6 +115,9 @@ snapshot:
   ARGB), are read as `objectType` and `color` (model.md). QuPath's changelog has the
   switch to `object_type` in 0.3.0 and to `objectType` and `color` in 0.4.0; its current
   reader still takes `object_type`, with a warning.
+- **Written** by the library as format `"qupath"` (Python: `format="qupath"`): the plain
+  writer's collection, plus `objectType: "annotation"` when missing (QuPath imports only
+  what has one), and the description and arrowheads moved into `metadata`.
 - **To check:** whether QuPath keeps other properties on import and re-export; its
   measurement block (`measurements`, which these annotations didn't have).
 
@@ -320,7 +328,7 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
 
 ### HALO's GeoJSON export
 
-HALO also exports GeoJSON (`corpus/formats/geojson/CMU-1-Small-Region.halo-one-of-each.geojson`,
+HALO also exports GeoJSON (`corpus/formats/qupath/CMU-1-Small-Region.halo-one-of-each.geojson`,
 the same 52 regions). It's QuPath 0.3's form, so the library reads it as GeoJSON, but it
 loses much of what the XML has: prefer the XML.
 

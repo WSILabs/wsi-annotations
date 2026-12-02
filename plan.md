@@ -211,6 +211,8 @@ Steps:
       first reader on (`fuzz/`, with regressions in `fuzz/regressions/`).
 - [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers. **Done** but
       writing plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): reading takes both.
+      **Split** (2026-12-01): plain and QuPath GeoJSON are separate writers (`geojson`,
+      `qupath`), and readers report which a file is.
 - [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API. **Done** but WKB (GeoJSON geometries cross today).
 - [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting

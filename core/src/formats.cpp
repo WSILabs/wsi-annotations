@@ -243,7 +243,23 @@ Format detectFormat(std::string_view data) {
         if (yyjson_is_obj(v) && yyjson_is_arr(yyjson_obj_get(v, "elements")) && !yyjson_obj_get(v, "layers") &&
             !yyjson_obj_get(v, "type"))
             return Format::Histomicstk;
-        return Format::Json;
+        // Canonical JSON is a document with layers; anything else is GeoJSON, QuPath's when a
+        // feature carries its objectType (or 0.3's object_type), which QuPath always writes.
+        yyjson_val* root = d ? yyjson_doc_get_root(d.get()) : nullptr;
+        if (!d || (yyjson_is_obj(root) && yyjson_obj_get(root, "layers"))) return Format::Json;
+        yyjson_val* features = yyjson_is_arr(root) ? root : yyjson_is_obj(root) ? yyjson_obj_get(root, "features") : nullptr;
+        auto qupath = [](yyjson_val* f) {
+            yyjson_val* p = yyjson_is_obj(f) ? yyjson_obj_get(f, "properties") : nullptr;
+            return yyjson_is_obj(p) && (yyjson_obj_get(p, "objectType") || yyjson_obj_get(p, "object_type"));
+        };
+        if (yyjson_is_arr(features)) {
+            size_t k, n;
+            yyjson_val* f;
+            yyjson_arr_foreach(features, k, n, f) if (qupath(f)) return Format::Qupath;
+        } else if (qupath(root)) {
+            return Format::Qupath;
+        }
+        return Format::Geojson;
     }
     if (data[i] != '<') return Format::Unknown;
     // The root element: skip the declaration, comments and doctype.
@@ -284,6 +300,8 @@ Format detectFormat(std::string_view data) {
 const char* formatName(Format f) {
     switch (f) {
     case Format::Json: return "json";
+    case Format::Geojson: return "geojson";
+    case Format::Qupath: return "qupath";
     case Format::Aperio: return "aperio";
     case Format::Ndpa: return "ndpa";
     case Format::Halo: return "halo";
@@ -297,7 +315,9 @@ const char* formatName(Format f) {
 
 ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     switch (detectFormat(data)) {
-    case Format::Json: {
+    case Format::Json:
+    case Format::Geojson:
+    case Format::Qupath: {
         ReadResult r = readJson(data, options);
         applySlide(&r.document, options, &r.issues);
         return r;

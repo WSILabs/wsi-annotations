@@ -76,9 +76,8 @@ def _same(a, b, tol, path=""):
 def test_format_sample_reads_as_expected(sample):
     path, stem, case = sample
     doc = wa.Document.read(path, slide=SLIDES.get(stem), reproducible_ids=True)
-    # GeoJSON of any flavor is read as JSON.
-    assert doc.format == {"geojson": "json", "qupath": "json", "wsi-viewer": "json"}.get(path.parent.name,
-                                                                                         path.parent.name)
+    # wsi-viewer's files are canonical JSON; the folder names the rest.
+    assert doc.format == {"wsi-viewer": "json"}.get(path.parent.name, path.parent.name)
     ours = json.loads(doc.to_json())
     expected = json.loads((path.parent / f"{stem}.{case}.expected.json").read_text(encoding="utf-8"))
     ours.pop("wsiAnnotations"), expected.pop("wsiAnnotations")  # the writer is ours

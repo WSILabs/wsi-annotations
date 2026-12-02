@@ -145,7 +145,7 @@ writers write it back.** These are the ones with a defined meaning:
 | `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. |
 | `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |
 | `isLocked` | bool | QuPath | The feature can't be edited or deleted. |
-| `objectType` | string | QuPath | `"annotation"` or `"detection"`. Plain GeoJSON writers add `"annotation"` when it's missing, so QuPath imports the file. |
+| `objectType` | string | QuPath | `"annotation"` or `"detection"`. The QuPath GeoJSON writer adds `"annotation"` when it's missing, so QuPath imports the file. Its presence marks a feature, and a file, as QuPath's. |
 | `created` | string | openscope-qt | When it was made: ISO 8601, UTC, milliseconds. |
 | `type` | string | openscope-qt | What a line is: `"arrow"` (head at the last position, unless `arrowhead` says otherwise) or `"measure"` (drawn with end ticks and its length). Absent for plain features. |
 | `arrowhead` | string | QuPath | With `type: "arrow"`: where its heads are, `"end"` (the last position; the default, so usually absent), `"start"` (the first) or `"both"`. Formats whose arrows have one head at a fixed end get a start arrow reversed (the same picture) and lose the second head of a both (reported). |
