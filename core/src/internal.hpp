@@ -19,4 +19,8 @@ geometry::Ring rotated(geometry::Ring r, double cx, double cy, double rotation);
 // the form has none. False for anything else.
 bool dsaColor(const std::string& s, Rgb* rgb, double* alpha);
 
+// A polygon with holes as one open ring, each hole joined to the outline by a cut walked in
+// and back out (COCO's polygons have no holes). Fills the same under even-odd and nonzero.
+geometry::Ring keyhole(const geometry::Polygon& poly);
+
 }  // namespace wsiannotations::detail

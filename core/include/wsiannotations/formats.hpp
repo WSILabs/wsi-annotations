@@ -117,4 +117,64 @@ FormatWriteResult writeGeojson(const Document& doc, bool pretty = false);
 // An element read from a file is written back as it was when it still fits the feature.
 FormatWriteResult writeHistomicstk(const Document& doc);
 
+// ---- Export for machine learning: COCO and label masks (formats.md, "COCO and masks") ----
+
+// What a feature is labeled by. Auto: its class (properties.classification.name) when it
+// has one, else its layer's name. Feature (masks only): each feature its own value, an
+// instance mask.
+enum class LabelBy { Auto, Class, Layer, Feature };
+
+struct LabelOptions {
+    LabelBy by = LabelBy::Auto;
+    // The labels, in order: values (mask) and category ids (COCO) are 1, 2, ... in this
+    // order, the same on every slide. Features whose label isn't listed are left out. When
+    // empty: the document's classes, then other labels as they appear (Feature: the
+    // features in order).
+    std::vector<std::string> names;
+};
+
+struct CocoOptions {
+    LabelOptions labels;
+    double downsample = 1;                    // output pixels are this many level-0 pixels wide
+    std::optional<geometry::Bounds> region;   // level-0 px; default the slide (else 0,0 to the features' far corner)
+    double tileSize = 0;                      // output px; 0: one image, the whole region
+    double tileOverlap = 0;                   // output px, between neighboring tiles
+    bool emptyTiles = false;                  // keep tiles with no annotation
+    std::string imageName = "slide.png";      // file_name; a tile's is <stem>_<x>_<y><ext>, x and y in level-0 px
+    int decimals = 2;                         // coordinates, area and boxes rounded to this many
+};
+// COCO object detection / instance segmentation JSON: an image per tile (or one for the
+// whole region), a category per label, and an annotation per area feature (per tile it
+// reaches, clipped to it) with its polygons, holes joined to the outline by a cut so they
+// stay holes. Areas are read as every operation reads them (makeValid), so a self-crossing
+// outline's polygons and area are what's filled, as in the mask. Lines and points have no place and are reported, as is anything unlabeled.
+FormatWriteResult writeCoco(const Document& doc, const CocoOptions& options = {});
+
+struct MaskOptions {
+    LabelOptions labels;
+    double downsample = 1;
+    std::optional<geometry::Bounds> region;   // as CocoOptions
+    double lineWidth = 0;                     // output px; lines are drawn this wide, or left out when 0
+};
+// A label mask: row-major, one value per pixel (0 background), little-endian when wider
+// than a byte. A pixel takes a feature's value when its center is inside the feature
+// (holes excluded); later features paint over earlier ones.
+struct Mask {
+    size_t width = 0, height = 0;
+    int bytesPerPixel = 1;           // 1, 2 or 4: the fewest that hold every value
+    std::vector<uint8_t> pixels;
+    std::vector<std::string> labels;  // value i + 1 is labels[i]
+    std::vector<Drop> drops;
+};
+// Throws std::invalid_argument for an empty region or a mask over 4 GiB.
+Mask rasterize(const Document& doc, const MaskOptions& options = {});
+// A grayscale PNG (8- or 16-bit) of a mask; std::invalid_argument for a 4-byte one.
+std::string encodePng(const Mask& mask);
+
+// The options as JSON objects (the C API's form; keys in formats.md); std::invalid_argument
+// for a key or value it doesn't know.
+CocoOptions cocoOptionsFromJson(const std::string& json);
+// With png, also takes "png": true or false (the C API's choice of output) into *png.
+MaskOptions maskOptionsFromJson(const std::string& json, bool* png = nullptr);
+
 }  // namespace wsiannotations

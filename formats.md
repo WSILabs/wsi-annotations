@@ -571,12 +571,71 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
 - The corpus samples come back the same, but for the synthetic one's 2-point polygon, which
   reads as a line and so goes out as one.
 
+## COCO and masks
+
+Export for machine learning, one way: nothing reads these back. Both label features the same
+way, and both cover the slide (its size from the slide block, else 0,0 to the features' far
+corner) or a `region` (x, y, width, height in level-0 pixels), at a `downsample` (output
+pixels are that many level-0 pixels wide).
+
+**Labels.** By class (`properties.classification.name`), else the layer's name (`auto`, the
+default); by class only; by layer; or, for masks, by feature (an instance mask). Values and
+category ids are 1, 2, ... in order: the document's classes first, then other labels as
+features name them. Each feature gets one whether or not it's drawn, so drawing lines or not
+doesn't renumber anything. Give `labels`, a list of names, to fix the order across slides (a
+training set needs the same value for "tumor" on every slide); features with other labels are
+then left out and reported as `unlabeled`.
+
+**Areas** are read as every operation reads them (operations.md, `makeValid`): each polygon's
+rings even-odd, then its parts merged. A self-crossing freehand outline covers what it
+encloses, in the mask and in COCO alike.
+
+### Masks
+
+- A pixel takes a feature's value when its center is inside the feature, holes excluded. So
+  a 4 x 4 square from (2, 2) to (6, 6) is exactly 16 pixels, and a hole shows whatever lies
+  under it. Later features paint over earlier ones, in layer and feature order.
+- **Lines** are drawn `line_width` output pixels wide (round ends), or left out (reported)
+  when it's 0, the default. **Points** are always left out (reported).
+- **Pixels:** 1 byte when the labels fit (255 or fewer), else 2, else 4, little-endian, row
+  by row. Python: `Document.to_mask()` returns them (`Mask.to_numpy()` gives an array),
+  `Document.write_mask(path)` a grayscale PNG, 8- or 16-bit, with no palette; over 65535
+  labels needs the raw pixels. The PNG encoder is ours (a fixed-Huffman deflate, which
+  compresses masks well enough), so there's no zlib dependency.
+- At most 4 GiB of pixels: a whole slide at full resolution usually needs a `downsample` or
+  a `region`.
+
+### COCO
+
+[COCO](https://cocodataset.org/#format-data)'s object detection and instance segmentation
+JSON, as Detectron2, MMDetection, torchvision and pycocotools read it.
+
+- **Images:** one for the slide or region, or with `tile_size` (output pixels) one per
+  tile, `tile_overlap` pixels shared with each neighbor. Every tile is the full size: one at
+  the right or bottom edge reaches past the slide as padding, and its annotations stop at
+  the slide's edge. Tiles with no annotation are left out unless `empty_tiles`. Each image
+  has COCO's `id`, `file_name`, `width` and `height`, and ours: `x` and `y` (its corner in
+  level-0 pixels) and `downsample`, which say where to cut it from the slide. A tile's
+  `file_name` is `image_name` with `_<x>_<y>` before its extension (`slide_4096_8192.png`).
+- **Categories:** one per label (above), `supercategory` empty.
+- **Annotations:** one per area feature per image it reaches, cut to the image: COCO's
+  `segmentation` (polygons, one per part), `area` (of the cut shape, holes subtracted),
+  `bbox` (x, y, width, height), `iscrowd` 0, and our `feature_id`, the feature it came from.
+  Coordinates, areas and boxes are rounded to `decimals` (2).
+- **Holes:** COCO's polygons have none, and listing a hole as one more polygon fills it
+  (pycocotools merges a segmentation's polygons). So each hole is joined to the outline by
+  a cut: the ring walks from the outline to the hole's leftmost point, around the hole the
+  other way, and back the same way. A segment walked twice adds nothing to the fill, under
+  even-odd or nonzero, so the hole stays empty and the area is right. The cut shows as a
+  hairline when the polygon is drawn as an outline. RLE would also do, but needs the whole
+  image's size per annotation; polygons stay readable.
+- **Lines and points** have no place and are reported (`line`, `point`).
+
 ## Not yet researched
 
 In rough priority order:
 
 1. **Roche current software (uPath, navify)**: unknown whether it can export annotations
    to a portable file at all.
-2. **COCO and masks**: export for ML.
-3. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
+2. Maybe later: Sedeen session XML, OME-XML ROIs (OMERO, Bio-Formats), ImageJ ROI sets,
    SlideRunner SQLite (MIDOG), TIAToolbox's annotation store.

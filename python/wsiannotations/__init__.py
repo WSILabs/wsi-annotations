@@ -25,12 +25,12 @@ in µm.
 import ctypes
 import json
 import os
-from typing import Any, Iterable, List, NamedTuple, Optional, Union
+from typing import Any, Iterable, List, NamedTuple, Optional, Sequence, Union
 
 from . import _capi
 from ._capi import lib
 
-__all__ = ["Document", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Slide", "Units", "microns",
+__all__ = ["Document", "Mask", "Layer", "Feature", "Geometry", "Issue", "WsiAnnotationsError", "Slide", "Units", "microns",
            "union", "difference", "intersection", "symmetric_difference", "offset", "buffer", "simplify",
            "split", "area", "length", "intersects", "disjoint", "touches", "within", "covered_by", "contains",
            "covers", "equals", "dwithin", "distance", "nearest_points", "shortest_line", "select", "select_points",
@@ -668,6 +668,35 @@ def _flags(best_effort: bool, reproducible_ids: bool) -> int:
     return (_capi.READ_BEST_EFFORT if best_effort else 0) | (_capi.READ_REPRODUCIBLE_IDS if reproducible_ids else 0)
 
 
+class Mask:
+    """A label mask from Document.to_mask: `width` x `height` pixels, row by row, each
+    `bytes_per_pixel` wide (little-endian), in `data`; value i + 1 is `labels[i]`, 0 the
+    background. `drops` is what wasn't drawn."""
+
+    def __init__(self, data: bytes, info: dict):
+        self.data = data
+        self.width = info["width"]
+        self.height = info["height"]
+        self.bytes_per_pixel = info["bytes_per_pixel"]
+        self.labels = info["labels"]
+        self.drops = info["drops"]
+
+    def to_numpy(self):
+        """The mask as a height x width numpy array of uint8, uint16 or uint32."""
+        import numpy as np
+        dtype = {1: np.uint8, 2: "<u2", 4: "<u4"}[self.bytes_per_pixel]
+        return np.frombuffer(self.data, dtype=dtype).reshape(self.height, self.width).astype(
+            {1: np.uint8, 2: np.uint16, 4: np.uint32}[self.bytes_per_pixel], copy=False)
+
+    def __getitem__(self, xy) -> int:
+        """The value at (x, y)."""
+        x, y = xy
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            raise IndexError("outside the mask")
+        at = (y * self.width + x) * self.bytes_per_pixel
+        return int.from_bytes(self.data[at:at + self.bytes_per_pixel], "little")
+
+
 class Document:
     """An annotation document in the canonical model (model.md)."""
 
@@ -752,17 +781,82 @@ class Document:
         dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))
         return payload, dropped
 
+    def to_coco(self, downsample: float = 1, tile_size: float = 0, tile_overlap: float = 0, label_by: str = "auto",
+                labels: Optional[Sequence[str]] = None, region: Optional[Sequence[float]] = None,
+                empty_tiles: bool = False, image_name: str = "slide.png", decimals: int = 2) -> tuple:
+        """(text, drops): COCO JSON for training (formats.md, "COCO and masks"). An image per
+        tile_size x tile_size tile (output pixels, tile_overlap between neighbors; 0: one image,
+        the whole slide or region), at `downsample`; a category per label, by class ("auto": the
+        class, else the layer's name; "class"; "layer"), ids in the order of `labels` when given
+        (then features with other labels are left out); an annotation per area feature per tile,
+        clipped to it, holes kept by cuts. `region` is (x, y, width, height) in level-0 pixels.
+        Each image has its level-0 "x", "y" and "downsample", to cut it from the slide; each
+        annotation its "feature_id"."""
+        options = {"downsample": downsample, "tile_size": tile_size, "tile_overlap": tile_overlap,
+                   "label_by": label_by, "empty_tiles": empty_tiles, "image_name": image_name, "decimals": decimals}
+        if labels is not None:
+            options["labels"] = list(labels)
+        if region is not None:
+            options["region"] = [float(v) for v in region]
+        out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
+        _check(lib.wsiannotations_document_write_coco(self._h, json.dumps(options).encode(), ctypes.byref(out),
+                                                      ctypes.byref(size), ctypes.byref(drops)))
+        text = _capi.take_string(out.value, size.value)
+        dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))
+        return text, dropped
+
+    def _mask(self, png: bool, downsample, region, label_by, labels, line_width):
+        options = {"downsample": downsample, "label_by": label_by, "line_width": line_width, "png": png}
+        if labels is not None:
+            options["labels"] = list(labels)
+        if region is not None:
+            options["region"] = [float(v) for v in region]
+        out, size, info = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
+        _check(lib.wsiannotations_document_mask(self._h, json.dumps(options).encode(), ctypes.byref(out),
+                                                ctypes.byref(size), ctypes.byref(info)))
+        data = _capi.take_bytes(out.value, size.value)
+        meta = json.loads(_capi.take_string(info.value, len(ctypes.string_at(info.value))))
+        return data, meta
+
+    def to_mask(self, downsample: float = 1, region: Optional[Sequence[float]] = None, label_by: str = "auto",
+                labels: Optional[Sequence[str]] = None, line_width: float = 0) -> "Mask":
+        """A label mask (formats.md, "COCO and masks"): 0 background, then a value per label, by
+        class ("auto": the class, else the layer's name; "class"; "layer"; "feature": one value
+        per feature, an instance mask), in the order of `labels` when given (then features with
+        other labels are left out). A pixel takes a feature's value when its center is inside it,
+        holes excluded; later features paint over earlier ones. The whole slide (or `region`,
+        (x, y, width, height) in level-0 pixels) at `downsample`; lines `line_width` output pixels
+        wide, or left out when 0."""
+        data, meta = self._mask(False, downsample, region, label_by, labels, line_width)
+        return Mask(data, meta)
+
+    def write_mask(self, path: Union[str, os.PathLike], downsample: float = 1,
+                   region: Optional[Sequence[float]] = None, label_by: str = "auto",
+                   labels: Optional[Sequence[str]] = None, line_width: float = 0) -> "Mask":
+        """Writes to_mask's mask as a grayscale PNG (8-bit, or 16-bit past 255 labels) and returns
+        it without its pixels (labels and drops)."""
+        data, meta = self._mask(True, downsample, region, label_by, labels, line_width)
+        with open(path, "wb") as f:
+            f.write(data)
+        return Mask(b"", meta)
+
     def write(self, path: Union[str, os.PathLike], format: Optional[str] = None, slide: Optional[Slide] = None,
               pretty: bool = True, dicom_slide: Union[str, os.PathLike, bytes, None] = None) -> list:
         """Writes the file, in the format its name says (.xml Aperio, .ndpa NDPA, .geojson GeoJSON,
         .dcm DICOM, else canonical JSON) unless `format` says (an ASAP file is .xml too: say
-        format="asap"; a HistomicsTK file is .json: say format="histomicstk"); DICOM needs
+        format="asap"; a HistomicsTK file is .json: say format="histomicstk", COCO
+        format="coco", with to_coco's defaults); DICOM needs
         `dicom_slide` (see to_dicom);
         returns what the format couldn't hold."""
         if format is None:
             name = os.fspath(path).lower()
             format = ("aperio" if name.endswith(".xml") else "ndpa" if name.endswith(".ndpa")
                       else "geojson" if name.endswith(".geojson") else "dicom" if name.endswith(".dcm") else "json")
+        if format == "coco":  # to_coco's defaults
+            text, drops = self.to_coco()
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text + "\n")
+            return drops
         if format == "dicom":  # binary; dicom_slide is the slide's DICOM file (see to_dicom)
             payload, drops = self.to_dicom(dicom_slide)
             with open(path, "wb") as f:
