@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <stdexcept>
 
 #include "clipper2/clipper.h"
 #include "wsiannotations/geometry.hpp"
@@ -73,7 +74,16 @@ struct Frame {
     Point out(const Point& p) const { return {p.x / sx, p.y / sy}; }
 };
 
-inline C::Point64 toPoint(const Point& p) { return {std::llround(p.x * kScale), std::llround(p.y * kScale)}; }
+// Clipper2 works in 64-bit integers up to INT64_MAX / 4; a quarter of that leaves room for
+// offsets and its own arithmetic. About 2e15 px, far past any slide: beyond it (or NaN) is
+// refused, not wrapped.
+inline constexpr double kMaxScaled = double(INT64_MAX >> 4);
+inline int64_t toScaled(double v) {
+    const double s = v * kScale;
+    if (!(std::fabs(s) <= kMaxScaled)) throw std::invalid_argument("coordinate out of range");
+    return std::llround(s);
+}
+inline C::Point64 toPoint(const Point& p) { return {toScaled(p.x), toScaled(p.y)}; }
 inline Point fromPoint(const C::Point64& q) { return {double(q.x) / kScale, double(q.y) / kScale}; }
 
 inline C::Path64 toPath(const std::vector<Point>& pts, bool closed, const Frame& f) {

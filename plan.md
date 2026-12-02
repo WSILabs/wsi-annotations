@@ -299,7 +299,11 @@ apps.
 5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
    sample. Current Roche/VENTANA software only if it
    turns out to export portable files.
-6. COCO and mask export for ML.
+6. COCO and mask export for ML. **Done** (2026-12-01): `writeCoco` (one image, or tiles
+   with overlap, cut to them; holes as cuts, since COCO's polygons have none) and
+   `rasterize` (label and instance masks, pixel centers, later on top) with a PNG encoder of
+   our own; formats.md "COCO and masks". Checked against a plain point-in-polygon fill in
+   the Python tests.
 
 The full list, with the maybes, is in [formats.md](formats.md#not-yet-researched).
 

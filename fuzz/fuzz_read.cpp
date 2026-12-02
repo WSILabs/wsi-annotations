@@ -3,6 +3,7 @@
 // seeded with the corpus's files (fuzz/README.md).
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <string_view>
 
 #include "wsiannotations/formats.hpp"
@@ -29,6 +30,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         (void)writeAsap(r.document);
         (void)writeGeojson(r.document);
         (void)writeHistomicstk(r.document);
+        try {
+            CocoOptions c;
+            (void)writeCoco(r.document, c);
+            c.tileSize = 4096;
+            c.tileOverlap = 256;
+            (void)writeCoco(r.document, c);
+            MaskOptions m;  // a small region: the slide at full size would be 2 GB
+            m.region = geometry::Bounds{0, 0, 256, 256};
+            m.lineWidth = 3;
+            (void)encodePng(rasterize(r.document, m));
+            m.labels.by = LabelBy::Feature;
+            (void)rasterize(r.document, m);
+        } catch (const std::invalid_argument&) {
+            // A 32-bit instance mask has no PNG; options a document can't take are refused.
+        }
         (void)writeDicom(r.document);  // without a slide: a document read from DICOM, else needs-slide
     } catch (const ReadError&) {
         // Unreadable input is reported, not a crash.

@@ -218,3 +218,37 @@ TEST_CASE("C API: predicates, distance, select") {
           WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
     for (wsiannotations_geometry* g : {sq, edge, far}) wsiannotations_geometry_free(g);
 }
+
+TEST_CASE("C API: COCO and masks, options as JSON") {
+    const char* in = R"({"slide":{"width":8,"height":4},"layers":[{"id":"l","name":"L","features":[)"
+                     R"({"type":"Feature","id":"a","properties":{},"geometry":{"type":"Polygon","coordinates":)"
+                     R"([[[0,0],[4,0],[4,4],[0,4],[0,0]]]}}]}]})";
+    wsiannotations_document* doc = nullptr;
+    REQUIRE(wsiannotations_document_read_json(in, std::strlen(in), nullptr, 0, &doc) == WSIANNOTATIONS_OK);
+
+    char *out = nullptr, *drops = nullptr;
+    size_t size = 0;
+    REQUIRE(wsiannotations_document_write_coco(doc, R"({"tile_size": 4})", &out, &size, &drops) == WSIANNOTATIONS_OK);
+    CHECK(std::string(out).find(R"("file_name":"slide_0_0.png")") != std::string::npos);
+    CHECK(std::string(drops) == "[]");
+    wsiannotations_free(out);
+    wsiannotations_free(drops);
+    CHECK(wsiannotations_document_write_coco(doc, R"({"tiles": 4})", &out, &size, nullptr) ==
+          WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
+    CHECK(std::string(wsiannotations_last_error()).find("tiles") != std::string::npos);
+
+    unsigned char* pixels = nullptr;
+    char* info = nullptr;
+    REQUIRE(wsiannotations_document_mask(doc, nullptr, &pixels, &size, &info) == WSIANNOTATIONS_OK);
+    CHECK(size == 32);
+    CHECK(pixels[0] == 1);
+    CHECK(pixels[4] == 0);
+    CHECK(std::string(info) == R"({"width":8,"height":4,"bytes_per_pixel":1,"labels":["L"],"drops":[]})");
+    wsiannotations_free(pixels);
+    wsiannotations_free(info);
+    REQUIRE(wsiannotations_document_mask(doc, R"({"png": true, "downsample": 2})", &pixels, &size, nullptr) ==
+            WSIANNOTATIONS_OK);
+    CHECK(std::memcmp(pixels, "\x89PNG", 4) == 0);
+    wsiannotations_free(pixels);
+    wsiannotations_document_free(doc);
+}

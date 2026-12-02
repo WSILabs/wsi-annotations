@@ -50,6 +50,8 @@ _SIGNATURES = {
         ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_size_p, c_void_pp]),
     "wsiannotations_document_write_dicom": (
         ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, c_void_pp, c_size_p, c_void_pp]),
+    "wsiannotations_document_write_coco": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, c_void_pp, c_size_p, c_void_pp]),
+    "wsiannotations_document_mask": (ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, c_void_pp, c_size_p, c_void_pp]),
     "wsiannotations_document_read": (
         ctypes.c_int,
         [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_char_pp]),

@@ -16,6 +16,8 @@ namespace wsiannotations::geometry {
 
 // Clipper64 units per level-0 pixel: 1/256 px resolution, as openscope-qt uses.
 inline constexpr double kScale = 256;
+// Operations on Clipper2 throw std::invalid_argument for a coordinate beyond about 2e15 px
+// (or NaN), which its 64-bit integers can't hold with room to work.
 
 struct Point {
     double x = 0;

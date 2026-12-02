@@ -162,6 +162,24 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write(
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write_dicom(
     const wsiannotations_document* doc, const char* slide, size_t slide_size, char** out, size_t* size, char** drops);
 
+/* Writes the document as COCO JSON for machine learning (formats.md, "COCO and masks").
+ * options is a JSON object or null for the defaults: "label_by" ("auto", "class" or
+ * "layer"), "labels" (a list of names: category ids in that order), "downsample", "region"
+ * ([x, y, width, height], level-0 px), "tile_size" and "tile_overlap" (output px; 0: one
+ * image), "empty_tiles", "image_name", "decimals". *drops as wsiannotations_document_write.
+ * Free *out and *drops with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_write_coco(
+    const wsiannotations_document* doc, const char* options, char** out, size_t* size, char** drops);
+
+/* A label mask of the document (formats.md, "COCO and masks"): *out gets its pixels, row by
+ * row, little-endian when wider than a byte, or a PNG file when options has "png": true.
+ * options is a JSON object or null: "label_by" ("auto", "class", "layer" or "feature"),
+ * "labels", "downsample", "region", "line_width" (output px; 0 leaves lines out), "png".
+ * *info gets {"width", "height", "bytes_per_pixel", "labels", "drops"}, labels naming
+ * values 1, 2, ... Free *out and *info with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_mask(
+    const wsiannotations_document* doc, const char* options, unsigned char** out, size_t* size, char** info);
+
 /* What the reader fixed, skipped or couldn't use. The strings belong to the document. */
 WSIANNOTATIONS_API size_t wsiannotations_document_issue_count(const wsiannotations_document* doc);
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_issue(

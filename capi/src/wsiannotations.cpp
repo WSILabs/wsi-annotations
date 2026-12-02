@@ -260,6 +260,44 @@ wsiannotations_status wsiannotations_document_write_dicom(const wsiannotations_d
     });
 }
 
+wsiannotations_status wsiannotations_document_write_coco(const wsiannotations_document* doc, const char* options,
+                                                         char** out, size_t* size, char** drops) {
+    if (!doc || !out) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (drops) *drops = nullptr;
+    return guarded([&] {
+        const FormatWriteResult w = writeCoco(doc->doc, cocoOptionsFromJson(options ? options : ""));
+        if (drops)
+            if (auto st = giveString(dropsJson(w.drops), drops, nullptr)) return st;
+        return giveString(w.text, out, size);
+    });
+}
+
+wsiannotations_status wsiannotations_document_mask(const wsiannotations_document* doc, const char* options,
+                                                   unsigned char** out, size_t* size, char** info) {
+    if (!doc || !out || !size) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    if (info) *info = nullptr;
+    return guarded([&] {
+        bool png = false;
+        const Mask m = rasterize(doc->doc, maskOptionsFromJson(options ? options : "", &png));
+        std::string text = "{\"width\":" + std::to_string(m.width) + ",\"height\":" + std::to_string(m.height) +
+                           ",\"bytes_per_pixel\":" + std::to_string(m.bytesPerPixel) + ",\"labels\":[";
+        for (size_t i = 0; i < m.labels.size(); ++i) text += (i ? "," : "") + jsonQuote(m.labels[i]);
+        text += "],\"drops\":" + dropsJson(m.drops) + "}";
+        if (info)
+            if (auto st = giveString(text, info, nullptr)) return st;
+        const std::string pngBytes = png ? encodePng(m) : std::string();
+        const size_t n = png ? pngBytes.size() : m.pixels.size();
+        auto* p = static_cast<unsigned char*>(std::malloc(n ? n : 1));
+        if (!p) return fail(WSIANNOTATIONS_ERROR_INTERNAL, "out of memory");
+        if (n) std::memcpy(p, png ? reinterpret_cast<const unsigned char*>(pngBytes.data()) : m.pixels.data(), n);
+        *out = p;
+        *size = n;
+        return WSIANNOTATIONS_OK;
+    });
+}
+
 size_t wsiannotations_document_issue_count(const wsiannotations_document* doc) { return doc ? doc->issues.size() : 0; }
 
 wsiannotations_status wsiannotations_document_issue(const wsiannotations_document* doc, size_t index,
