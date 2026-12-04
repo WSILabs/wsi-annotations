@@ -395,7 +395,7 @@ TEST_CASE("Writers write coordinates as plain decimals, never with an exponent")
 }
 
 TEST_CASE("Aperio: freehand rings repeat their first vertex, since ImageScope doesn't join them") {
-    // A triangle with a triangular hole, from GeoJSON: both written as Type 0, both closed.
+    // A triangle with a triangular hole, from GeoJSON (no unclosed hint): both closed.
     const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"
                                   R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[100,0],[0,100],[0,0]],)"
                                   R"([[10,10],[40,10],[10,40],[10,10]]]},"properties":{}}]}]})")
@@ -412,6 +412,73 @@ TEST_CASE("Aperio: freehand rings repeat their first vertex, since ImageScope do
     const Document back = readAperio(xml).document;
     CHECK(back.layers[0].features[0].geometry.parts[0][0].size() == 4);
     CHECK(back.layers[0].features[0].geometry.parts[0][1].size() == 4);
+    CHECK(back.layers[0].features[0].properties.find("unclosed") == std::string::npos);
+}
+
+TEST_CASE("unclosed: areas drawn open are read as such, and written back open") {
+    // ImageScope: an open pen region, a closed one, and an open negative region inside the
+    // closed one (a hole, ring 1).
+    const std::string xml = R"(<Annotations MicronsPerPixel="0.5"><Annotation Id="1"><Regions>)"
+                            R"(<Region Id="1" Type="0" NegativeROA="0"><Vertices><Vertex X="0" Y="0"/><Vertex X="100" Y="0"/>)"
+                            R"(<Vertex X="100" Y="100"/></Vertices></Region>)"
+                            R"(<Region Id="2" Type="0" NegativeROA="0"><Vertices><Vertex X="200" Y="0"/><Vertex X="400" Y="0"/>)"
+                            R"(<Vertex X="400" Y="200"/><Vertex X="200" Y="0"/></Vertices></Region>)"
+                            R"(<Region Id="3" Type="0" NegativeROA="1"><Vertices><Vertex X="300" Y="20"/><Vertex X="380" Y="20"/>)"
+                            R"(<Vertex X="380" Y="100"/></Vertices></Region>)"
+                            R"(</Regions></Annotation></Annotations>)";
+    const ReadResult r = readAperio(xml);
+    REQUIRE(r.document.layers[0].features.size() == 2);
+    CHECK(r.document.layers[0].features[0].properties.find(R"("unclosed":[0])") != std::string::npos);
+    CHECK(r.document.layers[0].features[1].properties.find(R"("unclosed":[1])") != std::string::npos);
+    // Written back, each ring as it was drawn: 3, 4 and 3 vertices.
+    const std::string out = writeAperio(r.document).text;
+    size_t at = 0;
+    std::vector<size_t> counts;
+    while ((at = out.find("<Vertices>", at)) != std::string::npos) {
+        const size_t end = out.find("</Vertices>", at);
+        size_t n = 0;
+        for (size_t v = out.find("<Vertex ", at); v != std::string::npos && v < end; v = out.find("<Vertex ", v + 1)) ++n;
+        counts.push_back(n);
+        at = end;
+    }
+    CHECK(counts == std::vector<size_t>{3, 4, 3});
+
+    // HALO: a polygon drawn open and one drawn closed.
+    const std::string halo = R"(<Annotations><Annotation Name="a" LineColor="255" Visible="True"><Regions>)"
+                             R"(<Region Type="Polygon" NegativeROA="0"><Vertices><V X="0" Y="0"/><V X="100" Y="0"/><V X="100" Y="100"/></Vertices></Region>)"
+                             R"(<Region Type="Polygon" NegativeROA="0"><Vertices><V X="200" Y="0"/><V X="300" Y="0"/><V X="300" Y="100"/><V X="200" Y="0"/></Vertices></Region>)"
+                             R"(</Regions></Annotation></Annotations>)";
+    const ReadResult h = readHalo(halo);
+    CHECK(h.document.layers[0].features[0].properties.find(R"("unclosed":[0])") != std::string::npos);
+    CHECK(h.document.layers[0].features[1].properties.find("unclosed") == std::string::npos);
+    // Formats with no open areas write it closed, and say so.
+    CHECK(dropKinds(writeAsap(h.document)).count("halo_1_1:shape hint"));
+    CHECK(!dropKinds(writeAsap(h.document)).count("halo_1_2:shape hint"));
+}
+
+TEST_CASE("unclosed: what isn't a ring number is repaired away; a ring the polygon lacks is kept") {
+    auto read = [](const std::string& geometry, const std::string& hint) {
+        return readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p","geometry":)" + geometry +
+                        R"(,"properties":{"unclosed":)" + hint + "}}]}]}");
+    };
+    const std::string box = R"({"type":"Polygon","coordinates":[[[0,0],[9,0],[9,9],[0,9],[0,0]],[[1,1],[2,1],[2,2],[1,1]]]})";
+    ReadResult r = read(box, "[1,0]");
+    CHECK(r.document.layers[0].features[0].properties == R"({"unclosed":[0,1]})");
+    REQUIRE(r.issues.size() == 1);
+    CHECK(r.issues[0].code == "property-repaired");
+    r = read(box, R"([0,0,5,"x",-1])");
+    CHECK(r.document.layers[0].features[0].properties == R"({"unclosed":[0,5]})");
+    r = read(box, "[1]");
+    CHECK(r.document.layers[0].features[0].properties == R"({"unclosed":[1]})");
+    CHECK(r.issues.empty());
+    // Like other hints, one that doesn't fit is kept and ignored: writers close every ring.
+    r = read(R"({"type":"LineString","coordinates":[[0,0],[1,1]]})", "[0]");
+    CHECK(r.document.layers[0].features[0].properties == R"({"unclosed":[0]})");
+    CHECK(r.issues.empty());
+    r = read(box, "true");
+    CHECK(r.document.layers[0].features[0].properties == "{}");
+    REQUIRE(r.issues.size() == 1);
+    CHECK(r.issues[0].code == "property-dropped");
 }
 
 TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined group is ungrouped") {

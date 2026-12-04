@@ -151,8 +151,21 @@ double openLength(const geometry::Ring& r) {
 }
 
 // Properties every writer understands; the rest are reported when a format can't hold them.
+// The rings a feature's "unclosed" hint names (model.md, "Shape hints"): numbered in order,
+// each part's outer ring and then its holes.
+std::set<size_t> unclosedRings(const Json& props) {
+    std::set<size_t> out;
+    yyjson_val* list = props.get("unclosed");
+    size_t i, m;
+    yyjson_val* e;
+    if (yyjson_is_arr(list))
+        yyjson_arr_foreach(list, i, m, e) if (yyjson_is_uint(e) || (yyjson_is_sint(e) && yyjson_get_sint(e) >= 0))
+            out.insert(size_t(yyjson_get_uint(e)));
+    return out;
+}
+
 bool known(const std::string& key, std::initializer_list<const char*> more) {
-    for (const char* k : {"name", "description", "classification", "color", "type", "arrowhead", "shape", "radius"})
+    for (const char* k : {"name", "description", "classification", "color", "type", "arrowhead", "shape", "radius", "unclosed"})
         if (key == k) return true;
     for (const char* k : more)
         if (key == k) return true;
@@ -434,6 +447,7 @@ FormatWriteResult writeAperio(const Document& input) {
             if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
             if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
             if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
+            const std::set<size_t> unclosed = unclosedRings(props);
 
             const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
             yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
@@ -468,8 +482,16 @@ FormatWriteResult writeAperio(const Document& input) {
                 break;
             default: {
                 yyjson_val* holes = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "holes") : nullptr;
-                size_t holeIndex = 0;
+                size_t holeIndex = 0, ringBase = 0;
                 for (const auto& part : f.geometry.parts) {
+                    // ImageScope draws a freehand region's vertices as listed, without joining the last to
+                    // the first: a ring drawn closed repeats its first vertex, one drawn open (the
+                    // unclosed hint) doesn't.
+                    auto drawn = [&](const geometry::Ring& ring, size_t number) {
+                        geometry::Ring r = ring;
+                        if (!unclosed.count(number)) r.push_back(ring.front());
+                        return r;
+                    };
                     const geometry::Ring outer = openRing(part[0]);
                     const double area = std::abs(geometry::ringArea(outer));
                     if ((hint == "ellipse" || circle) && outer.size() >= 3) {
@@ -489,16 +511,18 @@ FormatWriteResult writeAperio(const Document& input) {
                             }
                             return true;
                         }();
-                        // The type it was read with, when that still fits; else rectangle or freehand.
-                        const std::string t = keptType == "0" || (keptType == "1" && rect) ? keptType : rect ? "1" : "0";
+                        // The type it was read with, when that still fits; else rectangle or freehand. A
+                        // rectangle (which ImageScope closes itself) is never drawn open.
+                        const bool open = unclosed.count(ringBase) > 0;
+                        const std::string t =
+                            keptType == "0" || (keptType == "1" && rect && !open) ? keptType : rect && !open ? "1" : "0";
                         geometry::Ring closedOuter = outer;
                         closedOuter.push_back(outer.front());
-                        // ImageScope draws a freehand region's vertices as listed, without joining the last
-                        // to the first, so a closed ring repeats its first vertex. One read from an Aperio
-                        // file keeps the form it was drawn in.
-                        const bool asDrawn = t == "1" || keptType == "0";
-                        region(kept, want, t, name, negative, asDrawn ? outer : closedOuter,
-                               t == "1" ? openLength(closedOuter) : openLength(asDrawn ? outer : closedOuter), area, extra);
+                        if (t == "1")
+                            region(kept, want, t, name, negative, outer, openLength(closedOuter), area, extra);
+                        else
+                            region(kept, want, t, name, negative, drawn(outer, ringBase), openLength(drawn(outer, ringBase)),
+                                   area, extra);
                     }
                     // Holes as negative regions, with what the reader kept of each.
                     for (size_t h = 1; h < part.size(); ++h, ++holeIndex) {
@@ -512,12 +536,11 @@ FormatWriteResult writeAperio(const Document& input) {
                             region(hk, "", "2", holeName, true, {{cx - rx, cy - ry}, {cx + rx, cy + ry}},
                                    pi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry))), pi * rx * ry, {});
                         } else {
-                            // Closed for ImageScope, as above, unless read from an Aperio file.
-                            geometry::Ring drawn = ring;
-                            if (!yyjson_is_obj(hk)) drawn.push_back(ring.front());
-                            region(hk, "", "0", holeName, true, drawn, openLength(drawn), std::abs(geometry::ringArea(ring)), {});
+                            const geometry::Ring r = drawn(ring, ringBase + h);
+                            region(hk, "", "0", holeName, true, r, openLength(r), std::abs(geometry::ringArea(ring)), {});
                         }
                     }
+                    ringBase += part.size();
                 }
             }
             }
@@ -575,6 +598,8 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             rgbOf(props.get("color"), &color);
             if (const auto others = otherProperties(props, {"ndpa", "negative"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
+            if (!unclosedRings(props).empty())
+                drop(f.id, "shape hint", "NDPA has no area drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 drop(f.id, "negative", "NDPA has no exclusion regions: written as an ordinary one");
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c)) drop(f.id, "classification", "NDPA has no classes");
@@ -873,6 +898,7 @@ FormatWriteResult writeAsap(const Document& doc) {
         }
         if (const auto others = otherProperties(props, {"asap", "negative"}); !others.empty())
             drop(f.id, "properties", "not in ASAP: " + joined(others));
+        if (!unclosedRings(props).empty()) drop(f.id, "shape hint", "ASAP has no area drawn open: written closed");
         if (yyjson_is_true(props.get("negative")))
             drop(f.id, "negative", "ASAP has no exclusion regions: written as an ordinary one");
         for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
@@ -1209,6 +1235,8 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                 drop(f.id, "properties", "not in HistomicsTK: " + joined(others));
             if (type == "measure") drop(f.id, "type", "HistomicsTK has no measurement: written as a line");
             if (hint == "spline") drop(f.id, "shape hint", "HistomicsTK has no spline: written as the polygon through its points");
+            if (!unclosedRings(props).empty())
+                drop(f.id, "shape hint", "HistomicsTK has no area drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 drop(f.id, "negative", "HistomicsTK has no exclusion regions: written as an ordinary one");
             if (f.geometry.parts.size() > 1)
@@ -1631,6 +1659,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
             if (type == "measure") count("type", "DICOM has no rulers: written as lines");
             if (hint == "spline") count("shape hint", "DICOM has no splines: written as the polygon through the points");
             if (circle) count("shape hint", "DICOM has no circles: written as ellipses");
+            if (!unclosedRings(props).empty()) count("shape hint", "DICOM has no areas drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 count("negative", "DICOM Simple annotations have no exclusions: written as ordinary regions");
             if (f.geometry.parts.size() > 1) count("multipart", "parts written as separate annotations");

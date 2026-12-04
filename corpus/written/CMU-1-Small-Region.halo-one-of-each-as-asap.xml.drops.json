@@ -15,6 +15,11 @@
     "detail": "ASAP has no exclusion regions: written as an ordinary one"
   },
   {
+    "where": "halo_1_24",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
     "where": "halo_2_1",
     "what": "shape hint",
     "detail": "ASAP has no ellipse, circle or square: written as a polygon"
@@ -35,9 +40,24 @@
     "detail": "ASAP has no ellipse, circle or square: written as a polygon"
   },
   {
+    "where": "halo_5_6",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "halo_5_7",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
     "where": "halo_5_7",
     "what": "negative",
     "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
+    "where": "halo_5_8",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
   },
   {
     "where": "halo_5_8",
@@ -46,8 +66,18 @@
   },
   {
     "where": "halo_7_1",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "halo_7_1",
     "what": "negative",
     "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
+    "where": "halo_8_1",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
   },
   {
     "where": "halo_8_1",
@@ -78,5 +108,20 @@
     "where": "halo_10_3",
     "what": "holes",
     "detail": "ASAP has no holes: the outer ring only"
+  },
+  {
+    "where": "halo_10_5",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "halo_10_6",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "halo_10_7",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
   }
 ]

@@ -1041,6 +1041,38 @@ private:
             }
         }
 
+        // unclosed: which rings are drawn open (model.md, "Shape hints"), numbered across the
+        // polygon's parts. What isn't a ring number (not a non-negative integer), repeated or out
+        // of order is repaired away; the hint is dropped when none is left. A number the polygon
+        // has no ring for is kept, and ignored, like any hint that doesn't fit.
+        if (yyjson_val* u = yyjson_obj_get(props, "unclosed")) {
+            std::vector<size_t> ok;
+            bool clean = yyjson_is_arr(u);
+            size_t i, m;
+            yyjson_val* e;
+            if (yyjson_is_arr(u)) {
+                yyjson_arr_foreach(u, i, m, e) {
+                    const bool number = yyjson_is_uint(e) || (yyjson_is_sint(e) && yyjson_get_sint(e) >= 0);
+                    const size_t n = number ? size_t(yyjson_get_uint(e)) : 0;
+                    if (number && (ok.empty() || n > ok.back())) {
+                        ok.push_back(n);
+                    } else {
+                        clean = false;
+                        if (number && std::find(ok.begin(), ok.end(), n) == ok.end()) {
+                            ok.insert(std::upper_bound(ok.begin(), ok.end(), n), n);
+                        }
+                    }
+                }
+            }
+            if (ok.empty()) {
+                dropped(false, "unclosed", u, "not a list of ring numbers");
+            } else if (!clean) {
+                std::string list = "[";
+                for (size_t n : ok) list += (list.size() > 1 ? "," : "") + std::to_string(n);
+                repaired(false, "unclosed", u, list + "]");
+            }
+        }
+
         // QuPath 0.3's spelling of objectType (current QuPath still reads it): taken as
         // objectType when it's a value that has, else left as an unknown property.
         if (yyjson_val* old = yyjson_obj_get(props, "object_type"); old && !yyjson_obj_get(props, "objectType")) {

@@ -26,6 +26,9 @@ Checked:
   the 14 pins as numbered points, and the ruler at 678.9 µm. Only HALO's own attributes
   were dropped, as its `.drops.json` says. **But** freehand rings drawn closed in HALO
   were open in ImageScope (the yellow concentric outlines, the inner squares): ImageScope
-  doesn't join a freehand region's last vertex to its first (formats.md, Aperio, "Closed
-  freehand rings"). The writer now repeats the first vertex. The screenshot is from before
-  that fix; open the file again to confirm.
+  doesn't join a freehand region's last vertex to its first, and the writer left the
+  closing vertex off every ring. Readers now keep which rings were drawn open (the
+  `unclosed` hint, model.md "Shape hints"), and the writer closes the rest (formats.md,
+  Aperio, "Open and closed freehand rings"). The screenshot is from before that fix; open
+  the file again to confirm: HALO's nine open outlines (the big one around the tissue
+  among them) should stay open, and everything else close.

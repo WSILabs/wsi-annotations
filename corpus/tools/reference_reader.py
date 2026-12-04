@@ -130,6 +130,8 @@ def absorb_negatives(features, key):
             if hosts:
                 host = min(hosts, key=lambda h: ring_area(h["geometry"]["coordinates"][0]))
                 host["geometry"]["coordinates"].append(ring)
+                if f["properties"].get("unclosed"):  # drawn open: the hole's ring number
+                    host["properties"].setdefault("unclosed", []).append(len(host["geometry"]["coordinates"]) - 1)
                 hole = dict(f["properties"][key])
                 if f["properties"].get("name"):
                     hole["name"] = f["properties"]["name"]
@@ -223,6 +225,8 @@ def read_aperio(path, slide):
             else:                                           # 0 freehand, 1 rectangle
                 if kind not in ("0", "1"):
                     warnings.append(f"region {fid} has unknown Type {kind}; read as a polygon")
+                if kind == "0" and vertices[0] != vertices[-1]:  # ImageScope draws it open
+                    props["unclosed"] = [0]
                 geom = ("Polygon", [closed(vertices)])
             for at in (region_attributes if region_attributes is not None else []):
                 column = columns.get(at.get("Name"))
@@ -277,7 +281,10 @@ def read_halo(path, slide):
             elif kind == "Rectangle" and len(vertices) >= 3:
                 geom = ("Polygon", [closed(vertices)])
             elif kind == "Polygon" and len(closed(vertices)) >= 4:
-                # An area, closed or not: HALO measures the closed polygon (formats.md).
+                # An area, closed or not: HALO measures the closed polygon (formats.md), and
+                # draws one whose last vertex isn't its first open.
+                if vertices[0] != vertices[-1]:
+                    props["unclosed"] = [0]
                 geom = ("Polygon", [closed(vertices)])
             else:
                 if kind != "Polygon":

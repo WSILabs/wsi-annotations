@@ -5950,6 +5950,9 @@
               ]
             },
             "properties": {
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -14438,6 +14441,9 @@
               ]
             },
             "properties": {
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -14519,6 +14525,9 @@
             },
             "properties": {
               "negative": true,
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -14820,6 +14829,9 @@
             },
             "properties": {
               "negative": true,
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -15221,6 +15233,9 @@
             },
             "properties": {
               "negative": true,
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -15352,6 +15367,9 @@
             },
             "properties": {
               "negative": true,
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -16991,6 +17009,9 @@
               ]
             },
             "properties": {
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -17459,6 +17480,9 @@
               ]
             },
             "properties": {
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",
@@ -17715,6 +17739,9 @@
               ]
             },
             "properties": {
+              "unclosed": [
+                0
+              ],
               "halo": {
                 "attributes": {
                   "Type": "Polygon",

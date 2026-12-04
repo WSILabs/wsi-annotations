@@ -162,7 +162,7 @@ implements and the corpus's expected JSON follows.
 
   | Region `Type` | Geometry |
   |---------------|----------|
-  | 0 freehand, 1 rectangle | `Polygon`, ring closed. |
+  | 0 freehand, 1 rectangle | `Polygon`, ring closed. A freehand region whose last vertex isn't its first is drawn open by ImageScope: `unclosed: [0]` (model.md, "Shape hints"), or its ring number on the host when it's a hole. |
   | 2 ellipse | `Polygon`: the 128-segment ellipse in the two corners' box, with `shape: "ellipse"`. |
   | 3 arrow | `LineString`, **reversed** (Aperio's head is the first vertex, ours the last), with `type: "arrow"`. |
   | 4 ruler | `LineString`, with `type: "measure"`. |
@@ -206,13 +206,12 @@ implements and the corpus's expected JSON follows.
   freehand lines get `NegativeROA="1"`; a point, arrow or ruler can't be one, so it's
   written as an ordinary one and reported. NDPA and ASAP have no exclusions: their writers
   write the feature as an ordinary one and report it.
-- **Closed freehand rings** (found 2026-12-03, in ImageScope): ImageScope draws a freehand
-  region's vertices as listed and doesn't join the last to the first, though it counts the
-  area as closed. Its own pen regions are open as drawn. So writers repeat the first vertex
-  at the end of a polygon's ring (and its holes), and `Length` then includes the closing
-  segment, matching what ImageScope draws. Regions read from an Aperio file keep the form
-  they had, so ImageScope's own files are written back unchanged. Readers take a repeated
-  vertex as the ring's closure.
+- **Open and closed freehand rings** (found 2026-12-03, in ImageScope): ImageScope draws a
+  freehand region's vertices as listed and doesn't join the last to the first, though it
+  counts the area as closed. So a ring drawn closed repeats its first vertex at the end,
+  and one with the `unclosed` hint (model.md, "Shape hints") doesn't; `Length` is the path
+  as written, either way. Rectangles (Type 1) ImageScope closes itself; one drawn open is
+  written as freehand. ImageScope's own files, and HALO's, come back as they were drawn.
 - **Multi-part:** one region per part; the parts' connection is lost, and reported.
 - **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the
@@ -320,7 +319,9 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
   - `Polygon`: an **area**, closed by the reader when its last vertex isn't its first. HALO
     draws an unclosed one open, but measures it closed: its area is the closed polygon's,
     its length the open path's (settled 2026-12-01 against HALO's region table: three open
-    shapes, ends 2.5 to 127 µm apart, each with the closed polygon's area to 0.01 µm²). Its
+    shapes, ends 2.5 to 127 µm apart, each with the closed polygon's area to 0.01 µm²). One
+    drawn open gets `unclosed: [0]` (or its ring number on the host, as a hole), as in
+    Aperio; HALO repeats the first vertex of one drawn closed. Its
     freehand line tool saves as `Polygon` too, so a "line" drawn with it is an area as well.
     Fewer than 3 distinct vertices: a line.
   - `Rectangle`: 5 vertices, closed.

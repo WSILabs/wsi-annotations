@@ -1,0 +1,50 @@
+{
+  "_expectWarning": "unclosed hint doesn't fit: rings [1] of 1",
+  "wsiAnnotations": {
+    "version": "1.0"
+  },
+  "layers": [
+    {
+      "id": "l",
+      "name": "l",
+      "color": "#ff0000",
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "open_1",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "unclosed": [
+                1
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

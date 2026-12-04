@@ -357,6 +357,9 @@
       },
       "properties": {
         "name": "pospen text",
+        "unclosed": [
+          0
+        ],
         "aperio": {
           "attributes": {
             "Id": "1",
@@ -2220,6 +2223,9 @@
       "properties": {
         "name": "neg pen text",
         "negative": true,
+        "unclosed": [
+          0
+        ],
         "aperio": {
           "attributes": {
             "Id": "2",
