@@ -33,3 +33,12 @@ Checked:
   here): the concentric outlines, their holes and the inner squares close, and what HALO
   drew open (the big outline around the tissue, the small loops, the green shapes at the
   bottom) stays open. Matches HALO.
+- `CMU-1-Small-Region.asap-one-of-each-as-aperio.xml` in ImageScope (2026-12-03): every
+  shape from ASAP's screenshot is there: the two magenta rectangles, the yellow rectangle,
+  both yellow polygons closed, the three rulers (56.40 and 63.04 µm readable; 57.59 under
+  the labels), and the dots as counter marks. As expected from formats.md and the
+  `.drops.json`: the spline is the polygon through its points; the two point sets are
+  separate marks; features drawn in their own colors in ASAP (the ungrouped blue, navy and
+  cream points) are in their layer's yellow, since ImageScope draws only layer colors (the
+  colors are in each region's `Color` column); and ASAP's names ("Annotation 0", …) show
+  as ImageScope's region labels, which ASAP hides.
