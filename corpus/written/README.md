@@ -45,3 +45,7 @@ Checked:
   as ImageScope's region labels. ASAP names every annotation itself and doesn't draw the
   names; ImageScope draws a region's `Text` beside it. Left as is (2026-12-03): `Text` is
   ImageScope's name, and names from other formats are meant to be seen.
+- `CMU-1.ndpa-one-of-each-as-ndpa.ndpa` in NDP.view 2 (2026-12-03): the same as NDP.view's
+  own screenshot of the sample. Every shape is in place in its color, with its title, the
+  three markers (pin, flag, marker), and NDP.view's own measurements unchanged (8.39 mm²
+  and 1.63 mm, 19.7 mm² and 18 mm, 16.5 mm, 2.58 mm² and 6.55 mm, 23.7 mm² and 19.7 mm).
