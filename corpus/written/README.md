@@ -19,4 +19,9 @@ for (ImageScope `CMU-1-Small-Region.xml`, NDP.view `CMU-1.ndpi.ndpa`; ASAP opens
 in QuPath, open the slide and drag the `.geojson` onto it, or File > Import objects from
 file), then keep a screenshot here as `<file>.png`.
 
-None checked yet.
+Checked:
+
+- `CMU-1-Small-Region.halo-one-of-each-as-aperio.xml` in ImageScope (2026-12-03): every
+  shape from HALO's screenshot is there, holes drawn as ImageScope's dashed negative regions,
+  the 14 pins as numbered points, and the ruler at 678.9 µm. Only HALO's own attributes
+  were dropped, as its `.drops.json` says.
