@@ -65,6 +65,13 @@ the origin shared with NDPI tags 65422/65423 (X/Y offset from slide center). Con
 NDPA to pixels needs the slide's MPP, size and center offset (see
 [ndpa-annotation-format.md](ndpa-annotation-format.md) and [model.md](model.md#slide-geometry)).
 
+## License
+
+GPL-3.0-or-later ([LICENSE](LICENSE)): the library, the C API, the Python package, the
+browser build, the schema and the docs. Bundled libraries keep their own licenses
+(`third_party/`: Clipper2 BSL-1.0, pugixml and yyjson MIT, doctest MIT), and so do the
+corpus's public samples ([corpus/SOURCES.md](corpus/SOURCES.md): MIT and CC BY 4.0).
+
 ## Related
 
 In [wsi-knowledge](https://github.com/WSILabs/wsi-knowledge):
