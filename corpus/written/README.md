@@ -24,4 +24,8 @@ Checked:
 - `CMU-1-Small-Region.halo-one-of-each-as-aperio.xml` in ImageScope (2026-12-03): every
   shape from HALO's screenshot is there, holes drawn as ImageScope's dashed negative regions,
   the 14 pins as numbered points, and the ruler at 678.9 µm. Only HALO's own attributes
-  were dropped, as its `.drops.json` says.
+  were dropped, as its `.drops.json` says. **But** freehand rings drawn closed in HALO
+  were open in ImageScope (the yellow concentric outlines, the inner squares): ImageScope
+  doesn't join a freehand region's last vertex to its first (formats.md, Aperio, "Closed
+  freehand rings"). The writer now repeats the first vertex. The screenshot is from before
+  that fix; open the file again to confirm.

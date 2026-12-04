@@ -394,6 +394,26 @@ TEST_CASE("Writers write coordinates as plain decimals, never with an exponent")
     CHECK(xml.find("e+") == std::string::npos);
 }
 
+TEST_CASE("Aperio: freehand rings repeat their first vertex, since ImageScope doesn't join them") {
+    // A triangle with a triangular hole, from GeoJSON: both written as Type 0, both closed.
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"
+                                  R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[100,0],[0,100],[0,0]],)"
+                                  R"([[10,10],[40,10],[10,40],[10,10]]]},"properties":{}}]}]})")
+                             .document;
+    const std::string xml = writeAperio(doc).text;
+    auto count = [&](const std::string& s) {
+        size_t n = 0;
+        for (size_t at = xml.find(s); at != std::string::npos; at = xml.find(s, at + 1)) ++n;
+        return n;
+    };
+    CHECK(count("<Vertex X=\"0\" Y=\"0\"") == 2);
+    CHECK(count("<Vertex X=\"10\" Y=\"10\"") == 2);
+    // Read back, it's the same polygon: the reader takes a repeated vertex as the ring's closure.
+    const Document back = readAperio(xml).document;
+    CHECK(back.layers[0].features[0].geometry.parts[0][0].size() == 4);
+    CHECK(back.layers[0].features[0].geometry.parts[0][1].size() == 4);
+}
+
 TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined group is ungrouped") {
     const std::string xml = R"(<?xml version="1.0"?>
 <ASAP_Annotations>

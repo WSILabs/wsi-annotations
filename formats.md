@@ -206,6 +206,13 @@ implements and the corpus's expected JSON follows.
   freehand lines get `NegativeROA="1"`; a point, arrow or ruler can't be one, so it's
   written as an ordinary one and reported. NDPA and ASAP have no exclusions: their writers
   write the feature as an ordinary one and report it.
+- **Closed freehand rings** (found 2026-12-03, in ImageScope): ImageScope draws a freehand
+  region's vertices as listed and doesn't join the last to the first, though it counts the
+  area as closed. Its own pen regions are open as drawn. So writers repeat the first vertex
+  at the end of a polygon's ring (and its holes), and `Length` then includes the closing
+  segment, matching what ImageScope draws. Regions read from an Aperio file keep the form
+  they had, so ImageScope's own files are written back unchanged. Readers take a repeated
+  vertex as the ring's closure.
 - **Multi-part:** one region per part; the parts' connection is lost, and reported.
 - **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the

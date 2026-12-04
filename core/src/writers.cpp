@@ -493,8 +493,12 @@ FormatWriteResult writeAperio(const Document& input) {
                         const std::string t = keptType == "0" || (keptType == "1" && rect) ? keptType : rect ? "1" : "0";
                         geometry::Ring closedOuter = outer;
                         closedOuter.push_back(outer.front());
-                        region(kept, want, t, name, negative, outer, t == "1" ? openLength(closedOuter) : openLength(outer),
-                               area, extra);
+                        // ImageScope draws a freehand region's vertices as listed, without joining the last
+                        // to the first, so a closed ring repeats its first vertex. One read from an Aperio
+                        // file keeps the form it was drawn in.
+                        const bool asDrawn = t == "1" || keptType == "0";
+                        region(kept, want, t, name, negative, asDrawn ? outer : closedOuter,
+                               t == "1" ? openLength(closedOuter) : openLength(asDrawn ? outer : closedOuter), area, extra);
                     }
                     // Holes as negative regions, with what the reader kept of each.
                     for (size_t h = 1; h < part.size(); ++h, ++holeIndex) {
@@ -508,7 +512,10 @@ FormatWriteResult writeAperio(const Document& input) {
                             region(hk, "", "2", holeName, true, {{cx - rx, cy - ry}, {cx + rx, cy + ry}},
                                    pi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry))), pi * rx * ry, {});
                         } else {
-                            region(hk, "", "0", holeName, true, ring, openLength(ring), std::abs(geometry::ringArea(ring)), {});
+                            // Closed for ImageScope, as above, unless read from an Aperio file.
+                            geometry::Ring drawn = ring;
+                            if (!yyjson_is_obj(hk)) drawn.push_back(ring.front());
+                            region(hk, "", "0", holeName, true, drawn, openLength(drawn), std::abs(geometry::ringArea(ring)), {});
                         }
                     }
                 }
