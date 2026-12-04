@@ -230,7 +230,9 @@ def read_aperio(path, slide):
                 geom = ("Polygon", [closed(vertices)])
             for at in (region_attributes if region_attributes is not None else []):
                 column = columns.get(at.get("Name"))
-                if column == "Class" and at.get("Value"):
+                if column == "Description" and at.get("Value"):  # ImageScope's own column
+                    props["description"] = at.get("Value")
+                elif column == "Class" and at.get("Value"):
                     props["classification"] = {"name": at.get("Value")}
                 elif column == "Color" and len(at.get("Value") or "") == 7:
                     props["color"] = hex_to_rgb(at.get("Value"))

@@ -150,7 +150,8 @@ double openLength(const geometry::Ring& r) {
     return l;
 }
 
-// Properties every writer understands; the rest are reported when a format can't hold them.
+// Properties every writer understands; the rest are reported when a format can't hold them
+// (a description only where the format has one: Aperio, NDPA, the GeoJSONs).
 // The rings a feature's "unclosed" hint names (model.md, "Shape hints"): numbered in order,
 // each part's outer ring and then its holes.
 std::set<size_t> unclosedRings(const Json& props) {
@@ -165,7 +166,7 @@ std::set<size_t> unclosedRings(const Json& props) {
 }
 
 bool known(const std::string& key, std::initializer_list<const char*> more) {
-    for (const char* k : {"name", "description", "classification", "color", "type", "arrowhead", "shape", "radius", "unclosed"})
+    for (const char* k : {"name", "classification", "color", "type", "arrowhead", "shape", "radius", "unclosed"})
         if (key == k) return true;
     for (const char* k : more)
         if (key == k) return true;
@@ -436,10 +437,11 @@ FormatWriteResult writeAperio(const Document& input) {
             const std::string hint = str(props.get("shape"));
             const bool circle = yyjson_is_num(props.get("radius"));
             std::vector<std::pair<std::string, std::string>> extra;
+            if (const std::string d = str(props.get("description")); !d.empty()) extra.push_back({"Description", d});
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
                 extra.push_back({"Class", str(yyjson_obj_get(c, "name"))});
             if (Rgb c; rgbOf(props.get("color"), &c)) extra.push_back({"Color", hexColor(c)});
-            if (const auto others = otherProperties(props, {"aperio", "negative"}); !others.empty())
+            if (const auto others = otherProperties(props, {"aperio", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in Aperio: " + joined(others));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (f.geometry.parts.size() > 1)
@@ -596,7 +598,7 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             const bool circle = yyjson_is_num(props.get("radius"));
             Rgb color = l.color;
             rgbOf(props.get("color"), &color);
-            if (const auto others = otherProperties(props, {"ndpa", "negative"}); !others.empty())
+            if (const auto others = otherProperties(props, {"ndpa", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
             if (!unclosedRings(props).empty())
                 drop(f.id, "shape hint", "NDPA has no area drawn open: written closed");

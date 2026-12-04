@@ -41,4 +41,6 @@ Checked:
   separate marks; features drawn in their own colors in ASAP (the ungrouped blue, navy and
   cream points) are in their layer's yellow, since ImageScope draws only layer colors (the
   colors are in each region's `Color` column); and ASAP's names ("Annotation 0", …) show
-  as ImageScope's region labels, which ASAP hides.
+  as ImageScope's region labels. ASAP names every annotation itself and doesn't draw the
+  names; ImageScope draws a region's `Text` beside it. Left as is (2026-12-03): `Text` is
+  ImageScope's name, and names from other formats are meant to be seen.

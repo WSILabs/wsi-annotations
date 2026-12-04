@@ -387,6 +387,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "positive pen desc"
+        },
         "color": [
           0,
           255,
@@ -2253,6 +2256,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "neg pen desc"
+        },
         "color": [
           0,
           255,
@@ -2306,6 +2312,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "ruler desc"
+        },
         "color": [
           255,
           255,
@@ -2372,6 +2381,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "some rects desc"
+        },
         "color": [
           255,
           0,
@@ -2438,6 +2450,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "some rects desc"
+        },
         "color": [
           255,
           0,
@@ -2504,6 +2519,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "some rects desc"
+        },
         "color": [
           255,
           0,
@@ -2557,6 +2575,7 @@
         },
         "objectType": "annotation",
         "metadata": {
+          "ANNOTATION_DESCRIPTION": "arrow 1 desc",
           "arrowhead": ">"
         },
         "color": [
@@ -3180,6 +3199,9 @@
           ]
         },
         "objectType": "annotation",
+        "metadata": {
+          "ANNOTATION_DESCRIPTION": "Appears on Printed Report"
+        },
         "color": [
           255,
           0,

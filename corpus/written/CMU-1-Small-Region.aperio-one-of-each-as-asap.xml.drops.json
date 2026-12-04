@@ -6,8 +6,18 @@
   },
   {
     "where": "aperio_1_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_1_1",
     "what": "shape hint",
     "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "aperio_1_2",
+    "what": "properties",
+    "detail": "not in ASAP: description"
   },
   {
     "where": "aperio_1_2",
@@ -20,6 +30,31 @@
     "detail": "ASAP has no exclusion regions: written as an ordinary one"
   },
   {
+    "where": "aperio_2_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_2",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_3",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_4_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
     "where": "aperio_4_1",
     "what": "open line",
     "detail": "ASAP's only open line is a measurement: written as one"
@@ -28,5 +63,10 @@
     "where": "aperio_7_1",
     "what": "shape hint",
     "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "aperio_10_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
   }
 ]

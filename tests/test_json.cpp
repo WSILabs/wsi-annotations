@@ -415,6 +415,23 @@ TEST_CASE("Aperio: freehand rings repeat their first vertex, since ImageScope do
     CHECK(back.layers[0].features[0].properties.find("unclosed") == std::string::npos);
 }
 
+TEST_CASE("Aperio: ImageScope's Description column is the feature's description, both ways") {
+    const std::string xml = R"(<Annotations MicronsPerPixel="0.5"><Annotation Id="1"><Regions><RegionAttributeHeaders>)"
+                            R"(<AttributeHeader Id="9998" Name="Text"/><AttributeHeader Id="1" Name="Description"/>)"
+                            R"(</RegionAttributeHeaders><Region Id="1" Type="5" Text="a pin"><Attributes>)"
+                            R"(<Attribute Name="1" Id="0" Value="what it marks"/></Attributes>)"
+                            R"(<Vertices><Vertex X="1" Y="2"/></Vertices></Region></Regions></Annotation></Annotations>)";
+    const ReadResult r = readAperio(xml);
+    CHECK(r.document.layers[0].features[0].properties.find(R"("description":"what it marks")") != std::string::npos);
+    // From GeoJSON: written in the Description column, and read back.
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"
+                                  R"("geometry":{"type":"Point","coordinates":[1,2]},"properties":{"description":"note"}}]}]})")
+                             .document;
+    const FormatWriteResult w = writeAperio(doc);
+    CHECK(w.text.find(R"(Name="1" Id="0" Value="note")") != std::string::npos);
+    CHECK(readAperio(w.text).document.layers[0].features[0].properties.find(R"("description":"note")") != std::string::npos);
+}
+
 TEST_CASE("unclosed: areas drawn open are read as such, and written back open") {
     // ImageScope: an open pen region, a closed one, and an open negative region inside the
     // closed one (a hole, ring 1).

@@ -537,7 +537,9 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
                 const auto col = columns.find(at.attribute("Name").value());
                 const std::string value = at.attribute("Value").value();
                 if (col == columns.end()) continue;
-                if (col->second == "Class" && !value.empty()) {
+                if (col->second == "Description" && !value.empty()) {  // ImageScope's own column
+                    pf.props.str("description", value);
+                } else if (col->second == "Class" && !value.empty()) {
                     pf.props.add("classification", Obj().str("name", value).json());
                 } else if (col->second == "Color" && value.size() == 7 && value[0] == '#') {
                     const unsigned long rgb = std::strtoul(value.c_str() + 1, nullptr, 16);

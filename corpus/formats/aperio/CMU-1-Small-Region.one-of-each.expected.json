@@ -435,6 +435,7 @@
               "unclosed": [
                 0
               ],
+              "description": "positive pen desc",
               "aperio": {
                 "attributes": {
                   "Id": "1",
@@ -2295,6 +2296,7 @@
               "unclosed": [
                 0
               ],
+              "description": "neg pen desc",
               "aperio": {
                 "attributes": {
                   "Id": "2",
@@ -2407,6 +2409,7 @@
             "properties": {
               "name": "ruler text",
               "type": "measure",
+              "description": "ruler desc",
               "aperio": {
                 "attributes": {
                   "Id": "1",
@@ -2532,6 +2535,7 @@
             },
             "properties": {
               "name": "some rects text",
+              "description": "some rects desc",
               "aperio": {
                 "attributes": {
                   "Id": "1",
@@ -2592,6 +2596,7 @@
             },
             "properties": {
               "name": "some rects text",
+              "description": "some rects desc",
               "aperio": {
                 "attributes": {
                   "Id": "2",
@@ -2652,6 +2657,7 @@
             },
             "properties": {
               "name": "rect 3 text",
+              "description": "some rects desc",
               "aperio": {
                 "attributes": {
                   "Id": "3",
@@ -2764,6 +2770,7 @@
             "properties": {
               "name": "arrow 1 text",
               "type": "arrow",
+              "description": "arrow 1 desc",
               "aperio": {
                 "attributes": {
                   "Id": "1",
@@ -3759,6 +3766,7 @@
             },
             "properties": {
               "name": "Report Image",
+              "description": "Appears on Printed Report",
               "aperio": {
                 "attributes": {
                   "Id": "1",

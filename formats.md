@@ -156,7 +156,8 @@ implements and the corpus's expected JSON follows.
   `<RegionAttributeHeaders>` and other leaf elements (`InputAnnotationId`, …) are kept
   under the layer's `aperio` key, verbatim, as strings.
 - **Features:** one per `<Region>`; `id` is `aperio_<layer Id>_<region Id>`; `name` is
-  `Text` when it isn't empty. The region's attributes and `<Attributes>` are kept as
+  `Text` when it isn't empty, and `description` the region's value in ImageScope's own
+  `Description` column (a `RegionAttributeHeaders` column, usually Id 1) when it isn't. The region's attributes and `<Attributes>` are kept as
   `properties.aperio`, verbatim, as strings, including the stored `Length` and `Area`,
   `NegativeROA`, `Zoom` and `ImageFocus`.
 
@@ -196,6 +197,9 @@ implements and the corpus's expected JSON follows.
   `RegionAttributeHeaders`, added when needed. The layers stay as the document has them;
   ImageScope draws the layer's color but lists both in its region table, and readers map
   them back. The class list itself (and class colors) has no place: reported as dropped.
+- **A feature's description:** ImageScope's own `Description` column (found 2026-12-03:
+  until then written nowhere, and not reported). The name is `Text`, which ImageScope
+  draws beside the region; the description is only in its region table.
 - **Holes** (decided 2026-11-30): negative regions (`NegativeROA="1"`) in the same layer,
   after their polygon. Readers make a negative region a hole of the smallest positive
   polygon in its layer that holds every one of its vertices; one that isn't wholly inside a
