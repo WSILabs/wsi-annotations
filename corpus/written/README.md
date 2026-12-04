@@ -16,7 +16,9 @@ schemas"). Made by `python tools/write_samples.py`; the Python tests check they'
 Each should look like its source sample's screenshot (`formats/<source>/`), less what its
 `.drops.json` lists. Open the slide in the viewer and load the file from here (in QuPath,
 drag the `.geojson` onto the slide, or File > Import objects from file), then keep a
-screenshot here as `<file>.png`.
+screenshot here as `<file>.png`. NDP.view 2 is the exception: it reads annotations only
+from `CMU-1.ndpi.ndpa` beside the slide, with no way to open another file, so copy the
+`.ndpa` there (`formats/ndpa/`; the sample it replaces is kept as `CMU-1.one-of-each.ndpa`).
 
 Checked:
 
