@@ -6,7 +6,7 @@ Python) is separate: several library versions read the same spec.
 
 ## 0.1.0 (unreleased)
 
-The first release.
+The first release, under GPL-3.0-or-later.
 
 **Model.** One canonical model: GeoJSON features in level-0 pixels, an open property bag,
 layers and a class list, with a JSON Schema (`schema/`). Holes are interior rings; shape

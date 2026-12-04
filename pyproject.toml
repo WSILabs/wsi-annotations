@@ -8,10 +8,10 @@ version = "0.1.0"
 description = "Whole-slide image annotations in one model: canonical JSON, vendor formats and geometry (libwsiannotations)"
 readme = "README.md"
 requires-python = ">=3.9"
-# The notices of what's compiled into libwsiannotations (doctest, the fourth, is only in the
-# tests). The project's own license isn't chosen yet (plan.md, "Waiting on the maintainer");
-# when it is, add its file here and a `license` expression above.
-license-files = ["third_party/clipper2/LICENSE", "third_party/pugixml/LICENSE.md", "third_party/yyjson/LICENSE"]
+license = "GPL-3.0-or-later"
+# The project's license, then the notices of what's compiled into libwsiannotations
+# (doctest, the fourth, is only in the tests).
+license-files = ["LICENSE", "third_party/clipper2/LICENSE", "third_party/pugixml/LICENSE.md", "third_party/yyjson/LICENSE"]
 keywords = ["whole-slide imaging", "digital pathology", "annotations", "GeoJSON", "QuPath", "Aperio", "DICOM", "geometry"]
 classifiers = [
   "Development Status :: 3 - Alpha",
