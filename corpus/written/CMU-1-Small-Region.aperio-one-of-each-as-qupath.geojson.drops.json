@@ -1,5 +1,10 @@
 [
   {
+    "where": "aperio_1_1",
+    "what": "geometry",
+    "detail": "QuPath won't import an invalid polygon (Ring self-intersection): written as make_valid reads it"
+  },
+  {
     "where": "document",
     "what": "layers",
     "detail": "QuPath has no layers: 11 merged, in order"

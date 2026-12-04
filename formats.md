@@ -122,7 +122,11 @@ snapshot:
   reader still takes `object_type`, with a warning.
 - **Written** by the library as format `"qupath"` (Python: `format="qupath"`): the plain
   writer's collection, plus `objectType: "annotation"` when missing (QuPath imports only
-  what has one), and the description and arrowheads moved into `metadata`.
+  what has one), and the description and arrowheads moved into `metadata`. An invalid
+  polygon (a freehand outline that crosses itself) is written as `make_valid` reads it,
+  which may be a multipolygon, and reported: QuPath refuses the whole file otherwise
+  ("Reduction failed, possible invalid input", its geometry library's precision reducer;
+  found 2026-12-03 with ImageScope's pen region). Plain GeoJSON keeps the outline as drawn.
 - **To check:** whether QuPath keeps other properties on import and re-export; its
   measurement block (`measurements`, which these annotations didn't have).
 

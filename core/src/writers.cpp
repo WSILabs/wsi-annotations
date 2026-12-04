@@ -1049,11 +1049,46 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
 
 namespace {
 
-FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
+// QuPath (JTS) won't import an invalid polygon (a freehand outline that crosses itself:
+// "Reduction failed, possible invalid input", found 2026-12-03). A copy of the document with
+// each one as makeValid reads it, which is how every operation reads it already, and its
+// unclosed hint gone (its ring numbers no longer apply); reported. Nothing invalid: no copy.
+std::optional<Document> validForQupath(const Document& doc, std::vector<Drop>& drops) {
+    std::optional<Document> out;
+    for (size_t li = 0; li < doc.layers.size(); ++li)
+        for (size_t fi = 0; fi < doc.layers[li].features.size(); ++fi) {
+            const Feature& f = doc.layers[li].features[fi];
+            if (!f.geometry.isArea()) continue;
+            const geometry::Validity v = geometry::validity(f.geometry.toMultiPolygon());
+            if (v.valid) continue;
+            if (!out) out = doc;
+            Feature& g = out->layers[li].features[fi];
+            g.geometry = Geometry::fromMultiPolygon(geometry::makeValid(f.geometry.toMultiPolygon()));
+            drops.push_back({f.id, "geometry", "QuPath won't import an invalid polygon (" + v.reason +
+                                                   "): written as make_valid reads it"});
+            if (g.properties.find("\"unclosed\"") != std::string::npos) {
+                std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(
+                    yyjson_read(g.properties.data(), g.properties.size(), 0), yyjson_doc_free);
+                std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_doc_mut_copy(d.get(), nullptr),
+                                                                           yyjson_mut_doc_free);
+                yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(m.get()), "unclosed");
+                size_t len = 0;
+                char* s = yyjson_mut_write(m.get(), 0, &len);
+                if (!s) throw std::runtime_error("writing properties failed");
+                g.properties.assign(s, len);
+                std::free(s);
+            }
+        }
+    return out;
+}
+
+FormatWriteResult geojson(const Document& input, bool pretty, bool qupath) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> valid = qupath ? validForQupath(input, out.drops) : std::nullopt;
+    const Document& doc = valid ? *valid : input;
     // Plain GeoJSON names each feature's layer in a "layer" property, which our reader
     // rebuilds layers from; QuPath has no layers, so its features are merged.
     if (qupath && doc.layers.size() > 1)

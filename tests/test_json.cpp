@@ -498,6 +498,21 @@ TEST_CASE("unclosed: what isn't a ring number is repaired away; a ring the polyg
     CHECK(r.issues[0].code == "property-dropped");
 }
 
+TEST_CASE("QuPath GeoJSON: an invalid polygon is written as makeValid reads it; plain GeoJSON keeps it") {
+    // A bow tie (crosses itself), drawn open in ImageScope.
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"b",)"
+                                  R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[10,10],[10,0],[0,10],[0,0]]]},)"
+                                  R"("properties":{"unclosed":[0]}}]}]})")
+                             .document;
+    const FormatWriteResult q = writeQupath(doc);
+    CHECK(q.text.find("\"MultiPolygon\"") != std::string::npos);
+    CHECK(q.text.find("unclosed") == std::string::npos);
+    CHECK(dropKinds(q).count("b:geometry"));
+    const FormatWriteResult g = writeGeojson(doc);
+    CHECK(g.text.find("\"MultiPolygon\"") == std::string::npos);
+    CHECK(!dropKinds(g).count("b:geometry"));
+}
+
 TEST_CASE("ASAP and NDPA: holes become polygons of their own, or with skipNegative are left out") {
     // A square with a hole, named and colored, and a negative feature beside it.
     const Document doc = readJson(R"({"layers":[{"id":"l","features":[)"
