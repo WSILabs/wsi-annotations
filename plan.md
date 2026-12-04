@@ -387,6 +387,9 @@ most of it already: coded categories and types, measurements, and specimen ident
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;
 tick them off here.
 
+- [ ] **GitHub Actions billing** (2026-12-03): CI jobs on PR #37 weren't started, "because
+      recent account payments have failed or your spending limit needs to be increased"
+      (Billing & plans in the account or organization settings). Then re-run #37's checks.
 - [x] **QuPath samples** for `corpus/formats/qupath/`: QuPath 0.7.0's three export forms,
       with a multipolygon, and a snapshot (2026-12-01). Optional: a fresh window screenshot
       (`mainscreen-withui.png` predates the arrow fix, so it isn't committed).
