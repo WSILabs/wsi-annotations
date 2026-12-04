@@ -14,10 +14,9 @@ schemas"). Made by `python tools/write_samples.py`; the Python tests check they'
 | `CMU-1-Small-Region.aperio-one-of-each-as-qupath.geojson` | QuPath | `formats/qupath/CMU-1-Small-Region.svs` |
 
 Each should look like its source sample's screenshot (`formats/<source>/`), less what its
-`.drops.json` lists. To open one, copy it beside the slide under the name the viewer looks
-for (ImageScope `CMU-1-Small-Region.xml`, NDP.view `CMU-1.ndpi.ndpa`; ASAP opens any file;
-in QuPath, open the slide and drag the `.geojson` onto it, or File > Import objects from
-file), then keep a screenshot here as `<file>.png`.
+`.drops.json` lists. Open the slide in the viewer and load the file from here (in QuPath,
+drag the `.geojson` onto the slide, or File > Import objects from file), then keep a
+screenshot here as `<file>.png`.
 
 Checked:
 
