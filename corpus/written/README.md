@@ -49,3 +49,10 @@ Checked:
   own screenshot of the sample. Every shape is in place in its color, with its title, the
   three markers (pin, flag, marker), and NDP.view's own measurements unchanged (8.39 mm²
   and 1.63 mm, 19.7 mm² and 18 mm, 16.5 mm, 2.58 mm² and 6.55 mm, 23.7 mm² and 19.7 mm).
+- `CMU-1-Small-Region.halo-one-of-each-as-asap.xml` in ASAP (2026-12-03): every outline
+  from HALO's screenshot, in its color: the pins as dots, the ruler (678.9 µm), the
+  ellipses as polygons. The first look found the holes missing (the writer kept outer
+  rings only); holes are now polygons of their own (formats.md, ASAP "Negative polygons"),
+  and the inner squares, the concentric green rings and the yellow outline's hole are
+  there. Expected, as the `.drops.json` says: what HALO drew open is closed, since ASAP
+  has no open shapes, and holes and exclusions are ordinary polygons.
