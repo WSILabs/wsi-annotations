@@ -62,3 +62,12 @@ Checked:
   polygon. Expected, as the `.drops.json` says: the two pen regions ImageScope draws open
   are closed; the arrow is a measurement (ASAP's only line: drawn as a ruler, 386.6 µm, no
   head); the negative pen is an ordinary polygon; descriptions and names aren't shown.
+- `CMU-1-Small-Region.aperio-one-of-each-as-qupath.geojson` in QuPath (2026-12-03): every
+  shape from ImageScope's screenshot, in its color, with its name as QuPath's label: the
+  report rectangle, the three red rectangles, the arrow (with its head), the ruler, the
+  ellipse, the 24 counter marks, and each description in the annotation's description.
+  The first try was refused ("Reduction failed, possible invalid input"): the pen region
+  crosses itself, which QuPath won't import, so the QuPath writer now writes an invalid
+  polygon as `make_valid` reads it (formats.md, QuPath GeoJSON). Expected, as the
+  `.drops.json` says: the pen regions are closed and filled, the negative pen an ordinary
+  area, the layers merged.

@@ -1154,6 +1154,13 @@ FormatWriteResult geojson(const Document& input, bool pretty, bool qupath) {
                 yyjson_mut_obj_add_strncpy(m.get(), props, "layer", label.c_str(), label.size());
             }
             if (qupath) {
+                // Kept as properties, but QuPath draws neither: reported.
+                yyjson_mut_val* mid = yyjson_mut_obj_get(mf, "id");
+                const std::string fid = yyjson_mut_is_str(mid) ? yyjson_mut_get_str(mid) : "";
+                if (yyjson_mut_is_true(yyjson_mut_obj_get(props, "negative")))
+                    drop(fid, "negative", "QuPath has no exclusion regions: drawn as an ordinary one (the property is kept)");
+                if (yyjson_mut_obj_get(props, "unclosed"))
+                    drop(fid, "shape hint", "QuPath has no area drawn open: drawn closed (the hint is kept)");
                 // QuPath imports only what has an objectType.
                 if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
                 // The description and an arrow's head go where QuPath keeps them, in metadata

@@ -397,12 +397,12 @@ tick them off here.
 - [ ] **A real DSA export** (optional), if you have a DSA instance or access to one: an
       annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s
       sample is hand-written from the schema.
-- [ ] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
-      schema doesn't prove the viewer opens a file): the six files in `corpus/written/`
-      in ImageScope, NDP.view, ASAP and QuPath, with a screenshot of each
-      (`corpus/written/README.md` says which and how). Done 2026-12-03: the two Aperio
-      files in ImageScope (which found the open-ring and description bugs, fixed) and the
-      NDPA file in NDP.view 2. Left: the two ASAP files in ASAP, the GeoJSON in QuPath.
+- [x] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
+      schema doesn't prove the viewer opens a file): all six files in `corpus/written/`,
+      2026-12-03, with a screenshot of each (`corpus/written/README.md`). They found four
+      bugs, all fixed: open and closed rings in Aperio (the `unclosed` hint), Aperio's
+      Description column, holes dropped in ASAP and NDPA (now polygons of their own, or
+      left out with `skip_negative`), and self-crossing polygons QuPath refuses.
 - [ ] **DICOM annotations from other tools** (optional): the WG-26 connectathons' `ANN`
       objects, which the 2024 requirements say are made public after each event but which
       aren't posted anywhere we found. Creators in 2024: 3DHISTECH, AIRAMatrix, Emory,
