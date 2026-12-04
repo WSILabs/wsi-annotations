@@ -29,6 +29,7 @@ Checked:
   doesn't join a freehand region's last vertex to its first, and the writer left the
   closing vertex off every ring. Readers now keep which rings were drawn open (the
   `unclosed` hint, model.md "Shape hints"), and the writer closes the rest (formats.md,
-  Aperio, "Open and closed freehand rings"). The screenshot is from before that fix; open
-  the file again to confirm: HALO's nine open outlines (the big one around the tissue
-  among them) should stay open, and everything else close.
+  Aperio, "Open and closed freehand rings"). Opened again after the fix (the screenshot
+  here): the concentric outlines, their holes and the inner squares close, and what HALO
+  drew open (the big outline around the tissue, the small loops, the green shapes at the
+  bottom) stays open. Matches HALO.
