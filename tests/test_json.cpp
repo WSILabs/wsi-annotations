@@ -511,6 +511,12 @@ TEST_CASE("QuPath GeoJSON: an invalid polygon is written as makeValid reads it; 
     const FormatWriteResult g = writeGeojson(doc);
     CHECK(g.text.find("\"MultiPolygon\"") == std::string::npos);
     CHECK(!dropKinds(g).count("b:geometry"));
+    // Past the geometry's range it can't be checked: written as drawn, without throwing.
+    const Document huge = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"h",)"
+                                   R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[1e300,1e300],[1e300,0],[0,1e300],[0,0]]]},)"
+                                   R"("properties":{}}]}]})")
+                              .document;
+    CHECK_NOTHROW(writeQupath(huge));
 }
 
 TEST_CASE("ASAP and NDPA: holes become polygons of their own, or with skipNegative are left out") {

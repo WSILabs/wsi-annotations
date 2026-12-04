@@ -1059,11 +1059,20 @@ std::optional<Document> validForQupath(const Document& doc, std::vector<Drop>& d
         for (size_t fi = 0; fi < doc.layers[li].features.size(); ++fi) {
             const Feature& f = doc.layers[li].features[fi];
             if (!f.geometry.isArea()) continue;
-            const geometry::Validity v = geometry::validity(f.geometry.toMultiPolygon());
-            if (v.valid) continue;
+            // Coordinates past the geometry's range (about 2e15 px) can't be checked or
+            // repaired: left as drawn (found by the fuzzer).
+            geometry::Validity v;
+            geometry::MultiPolygon repaired;
+            try {
+                v = geometry::validity(f.geometry.toMultiPolygon());
+                if (v.valid) continue;
+                repaired = geometry::makeValid(f.geometry.toMultiPolygon());
+            } catch (const std::invalid_argument&) {
+                continue;
+            }
             if (!out) out = doc;
             Feature& g = out->layers[li].features[fi];
-            g.geometry = Geometry::fromMultiPolygon(geometry::makeValid(f.geometry.toMultiPolygon()));
+            g.geometry = Geometry::fromMultiPolygon(repaired);
             drops.push_back({f.id, "geometry", "QuPath won't import an invalid polygon (" + v.reason +
                                                    "): written as make_valid reads it"});
             if (g.properties.find("\"unclosed\"") != std::string::npos) {
