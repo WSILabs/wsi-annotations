@@ -56,3 +56,9 @@ Checked:
   and the inner squares, the concentric green rings and the yellow outline's hole are
   there. Expected, as the `.drops.json` says: what HALO drew open is closed, since ASAP
   has no open shapes, and holes and exclusions are ordinary polygons.
+- `CMU-1-Small-Region.aperio-one-of-each-as-asap.xml` in ASAP (2026-12-03): every shape
+  from ImageScope's screenshot, in its layer's color: the report rectangle, the three red
+  rectangles, the 24 counter marks as dots, the ruler (966.2 µm), the ellipse as a
+  polygon. Expected, as the `.drops.json` says: the two pen regions ImageScope draws open
+  are closed; the arrow is a measurement (ASAP's only line: drawn as a ruler, 386.6 µm, no
+  head); the negative pen is an ordinary polygon; descriptions and names aren't shown.
