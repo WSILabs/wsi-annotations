@@ -876,14 +876,18 @@ class Document:
             self._h, _capi.WRITE_PRETTY if pretty else 0, ctypes.byref(out), ctypes.byref(size)))
         return _capi.take_string(out.value, size.value)
 
-    def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True) -> tuple:
+    def to_format(self, format: str, slide: Optional[Slide] = None, pretty: bool = True,
+                  skip_negative: bool = False) -> tuple:
         """(text, drops): the document as "json", "geojson" (plain), "qupath" (QuPath GeoJSON), "histomicstk" (DSA),
         "aperio", "asap" or "ndpa" (which needs the slide's
         geometry: slide, or the document's slide block), and what that format couldn't hold,
-        as a list of {"where", "what", "detail"}."""
+        as a list of {"where", "what", "detail"}. ASAP and NDPA have no holes or exclusions:
+        each hole is written as a polygon of its own and a negative feature as an ordinary one,
+        or with skip_negative both are left out."""
         out, size, drops = ctypes.c_void_p(), ctypes.c_size_t(), ctypes.c_void_p()
+        flags = (_capi.WRITE_PRETTY if pretty else 0) | (_capi.WRITE_SKIP_NEGATIVE if skip_negative else 0)
         _check(lib.wsiannotations_document_write(self._h, format.encode(), _slide(slide),
-                                                 _capi.WRITE_PRETTY if pretty else 0, ctypes.byref(out),
+                                                 flags, ctypes.byref(out),
                                                  ctypes.byref(size), ctypes.byref(drops)))
         text = _capi.take_string(out.value, size.value)
         dropped = json.loads(_capi.take_string(drops.value, len(ctypes.string_at(drops.value))))

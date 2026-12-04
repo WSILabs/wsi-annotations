@@ -372,3 +372,17 @@ def test_written_samples_are_current():
             want = text if text.endswith("\n") else text + "\n"
             assert _same_text(path.read_text(encoding="utf-8"), want), name
             assert json.loads((path.parent / (name + ".drops.json")).read_text(encoding="utf-8")) == drops, name
+
+
+def test_asap_writes_holes_as_polygons_or_skips_negatives():
+    """formats.md, ASAP "Negative polygons": by default each hole is a polygon of its own;
+    skip_negative leaves holes and negative features out. HALO's sample has both."""
+    doc = wa.Document.read(ROOT / "corpus/formats/halo/CMU-1-Small-Region.one-of-each.annotations")
+    holes = sum(len(g["coordinates"]) - 1 for l in doc.layers for f in l.features
+                for g in [f.geometry.__geo_interface__] if g["type"] == "Polygon")
+    negatives = sum(1 for l in doc.layers for f in l.features if f.properties.get("negative"))
+    assert holes and negatives
+    every, _ = doc.to_format("asap")
+    skipped, drops = doc.to_format("asap", skip_negative=True)
+    assert every.count("<Annotation ") - skipped.count("<Annotation ") == holes + negatives
+    assert any("left out" in d["detail"] for d in drops)

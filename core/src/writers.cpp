@@ -150,9 +150,23 @@ double openLength(const geometry::Ring& r) {
     return l;
 }
 
-// Properties every writer understands; the rest are reported when a format can't hold them.
+// Properties every writer understands; the rest are reported when a format can't hold them
+// (a description only where the format has one: Aperio, NDPA, the GeoJSONs).
+// The rings a feature's "unclosed" hint names (model.md, "Shape hints"): numbered in order,
+// each part's outer ring and then its holes.
+std::set<size_t> unclosedRings(const Json& props) {
+    std::set<size_t> out;
+    yyjson_val* list = props.get("unclosed");
+    size_t i, m;
+    yyjson_val* e;
+    if (yyjson_is_arr(list))
+        yyjson_arr_foreach(list, i, m, e) if (yyjson_is_uint(e) || (yyjson_is_sint(e) && yyjson_get_sint(e) >= 0))
+            out.insert(size_t(yyjson_get_uint(e)));
+    return out;
+}
+
 bool known(const std::string& key, std::initializer_list<const char*> more) {
-    for (const char* k : {"name", "description", "classification", "color", "type", "arrowhead", "shape", "radius"})
+    for (const char* k : {"name", "classification", "color", "type", "arrowhead", "shape", "radius", "unclosed"})
         if (key == k) return true;
     for (const char* k : more)
         if (key == k) return true;
@@ -213,6 +227,77 @@ std::string joined(const std::vector<std::string>& v) {
 }  // namespace
 
 // ---- Aperio ---------------------------------------------------------------------------------
+
+// For formats with neither holes nor exclusions (ASAP, NDPA): a copy of the document in which
+// each hole is a polygon of its own, right after its feature, with the feature's name (marked
+// "(hole)"), color and class, so the viewer draws every outline; or, with skipNegative, holes
+// and features marked negative are left out. Each reported. Nothing to change: no copy.
+static std::optional<Document> negativesAsPolygons(const Document& doc, bool skipNegative, const std::string& format,
+                                                   std::vector<Drop>& drops) {
+    // A hole's properties: the feature's name, color and class (nothing else applies to it).
+    auto holeProperties = [](const std::string& properties) {
+        const Json props(properties);
+        std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_mut_doc_new(nullptr), yyjson_mut_doc_free);
+        yyjson_mut_val* obj = yyjson_mut_obj(m.get());
+        yyjson_mut_doc_set_root(m.get(), obj);
+        if (const std::string name = str(props.get("name")); !name.empty())
+            yyjson_mut_obj_add_strcpy(m.get(), obj, "name", (name + " (hole)").c_str());
+        for (const char* key : {"color", "classification"})
+            if (yyjson_val* v = props.get(key)) yyjson_mut_obj_add_val(m.get(), obj, key, yyjson_val_mut_copy(m.get(), v));
+        size_t len = 0;
+        char* s = yyjson_mut_write(m.get(), 0, &len);
+        if (!s) throw std::runtime_error("writing properties failed");
+        std::string out(s, len);
+        std::free(s);
+        return out;
+    };
+    std::optional<Document> out;
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        bool changed = false;
+        std::vector<Feature> features;
+        for (const Feature& f : doc.layers[li].features) {
+            if (skipNegative && f.properties.find("\"negative\"") != std::string::npos &&
+                yyjson_is_true(Json(f.properties).get("negative"))) {
+                drops.push_back({f.id, "negative", format + " has no exclusion regions: left out (negative polygons skipped)"});
+                changed = true;
+                continue;
+            }
+            size_t holes = 0;
+            if (f.geometry.type == GeometryType::Polygon || f.geometry.type == GeometryType::MultiPolygon)
+                for (const auto& p : f.geometry.parts) holes += p.size() - 1;
+            if (!holes) {
+                features.push_back(f);
+                continue;
+            }
+            changed = true;
+            Feature outer = f;
+            for (auto& p : outer.geometry.parts) p.resize(1);
+            features.push_back(std::move(outer));
+            const std::string n = std::to_string(holes) + (holes == 1 ? " hole" : " holes");
+            if (skipNegative) {
+                drops.push_back({f.id, "holes", format + " has no holes: " + n + " left out (negative polygons skipped)"});
+                continue;
+            }
+            drops.push_back({f.id, "holes", format + " has no holes: " + n + " written as polygons of their own"});
+            const std::string props = holeProperties(f.properties);
+            size_t k = 0;
+            for (const auto& p : f.geometry.parts)
+                for (size_t h = 1; h < p.size(); ++h) {
+                    Feature g;
+                    g.id = "hole_" + f.id + "_" + std::to_string(++k);
+                    g.geometry.type = GeometryType::Polygon;
+                    g.geometry.parts = {{p[h]}};
+                    g.properties = props;
+                    features.push_back(std::move(g));
+                }
+        }
+        if (changed) {
+            if (!out) out = doc;
+            out->layers[li].features = std::move(features);
+        }
+    }
+    return out;
+}
 
 // For formats whose arrows have one head, at a fixed end (Aperio, NDPA, HistomicsTK): a copy
 // of the document with every arrow's head at its last position, its arrowhead key gone. A head
@@ -423,10 +508,11 @@ FormatWriteResult writeAperio(const Document& input) {
             const std::string hint = str(props.get("shape"));
             const bool circle = yyjson_is_num(props.get("radius"));
             std::vector<std::pair<std::string, std::string>> extra;
+            if (const std::string d = str(props.get("description")); !d.empty()) extra.push_back({"Description", d});
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
                 extra.push_back({"Class", str(yyjson_obj_get(c, "name"))});
             if (Rgb c; rgbOf(props.get("color"), &c)) extra.push_back({"Color", hexColor(c)});
-            if (const auto others = otherProperties(props, {"aperio", "negative"}); !others.empty())
+            if (const auto others = otherProperties(props, {"aperio", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in Aperio: " + joined(others));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (f.geometry.parts.size() > 1)
@@ -434,6 +520,7 @@ FormatWriteResult writeAperio(const Document& input) {
             if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
             if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
             if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
+            const std::set<size_t> unclosed = unclosedRings(props);
 
             const std::string want = f.id.rfind("aperio_", 0) == 0 ? f.id.substr(f.id.rfind('_') + 1) : "";
             yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
@@ -468,8 +555,16 @@ FormatWriteResult writeAperio(const Document& input) {
                 break;
             default: {
                 yyjson_val* holes = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "holes") : nullptr;
-                size_t holeIndex = 0;
+                size_t holeIndex = 0, ringBase = 0;
                 for (const auto& part : f.geometry.parts) {
+                    // ImageScope draws a freehand region's vertices as listed, without joining the last to
+                    // the first: a ring drawn closed repeats its first vertex, one drawn open (the
+                    // unclosed hint) doesn't.
+                    auto drawn = [&](const geometry::Ring& ring, size_t number) {
+                        geometry::Ring r = ring;
+                        if (!unclosed.count(number)) r.push_back(ring.front());
+                        return r;
+                    };
                     const geometry::Ring outer = openRing(part[0]);
                     const double area = std::abs(geometry::ringArea(outer));
                     if ((hint == "ellipse" || circle) && outer.size() >= 3) {
@@ -489,12 +584,18 @@ FormatWriteResult writeAperio(const Document& input) {
                             }
                             return true;
                         }();
-                        // The type it was read with, when that still fits; else rectangle or freehand.
-                        const std::string t = keptType == "0" || (keptType == "1" && rect) ? keptType : rect ? "1" : "0";
+                        // The type it was read with, when that still fits; else rectangle or freehand. A
+                        // rectangle (which ImageScope closes itself) is never drawn open.
+                        const bool open = unclosed.count(ringBase) > 0;
+                        const std::string t =
+                            keptType == "0" || (keptType == "1" && rect && !open) ? keptType : rect && !open ? "1" : "0";
                         geometry::Ring closedOuter = outer;
                         closedOuter.push_back(outer.front());
-                        region(kept, want, t, name, negative, outer, t == "1" ? openLength(closedOuter) : openLength(outer),
-                               area, extra);
+                        if (t == "1")
+                            region(kept, want, t, name, negative, outer, openLength(closedOuter), area, extra);
+                        else
+                            region(kept, want, t, name, negative, drawn(outer, ringBase), openLength(drawn(outer, ringBase)),
+                                   area, extra);
                     }
                     // Holes as negative regions, with what the reader kept of each.
                     for (size_t h = 1; h < part.size(); ++h, ++holeIndex) {
@@ -508,9 +609,11 @@ FormatWriteResult writeAperio(const Document& input) {
                             region(hk, "", "2", holeName, true, {{cx - rx, cy - ry}, {cx + rx, cy + ry}},
                                    pi * (3 * (rx + ry) - std::sqrt((3 * rx + ry) * (rx + 3 * ry))), pi * rx * ry, {});
                         } else {
-                            region(hk, "", "0", holeName, true, ring, openLength(ring), std::abs(geometry::ringArea(ring)), {});
+                            const geometry::Ring r = drawn(ring, ringBase + h);
+                            region(hk, "", "0", holeName, true, r, openLength(r), std::abs(geometry::ringArea(ring)), {});
                         }
                     }
+                    ringBase += part.size();
                 }
             }
             }
@@ -523,13 +626,15 @@ FormatWriteResult writeAperio(const Document& input) {
 
 // ---- NDPA ----------------------------------------------------------------------------------
 
-FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& slideOverride) {
+FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& slideOverride, bool skipNegative) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
-    const std::optional<Document> heads = headsAtEnd(input, out.drops);
-    const Document& doc = heads ? *heads : input;
+    const std::optional<Document> separated = negativesAsPolygons(input, skipNegative, "NDPA", out.drops);
+    const Document& unholed = separated ? *separated : input;
+    const std::optional<Document> heads = headsAtEnd(unholed, out.drops);
+    const Document& doc = heads ? *heads : unholed;
     const Slide s = slideOverride ? *slideOverride : doc.slide.value_or(Slide{});
     std::string missing;
     for (const auto& [v, name] : {std::pair{s.width, "width"}, {s.height, "height"}, {s.mppX, "mppX"}, {s.mppY, "mppY"},
@@ -566,8 +671,10 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             const bool circle = yyjson_is_num(props.get("radius"));
             Rgb color = l.color;
             rgbOf(props.get("color"), &color);
-            if (const auto others = otherProperties(props, {"ndpa", "negative"}); !others.empty())
+            if (const auto others = otherProperties(props, {"ndpa", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
+            if (!unclosedRings(props).empty())
+                drop(f.id, "shape hint", "NDPA has no area drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 drop(f.id, "negative", "NDPA has no exclusion regions: written as an ordinary one");
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c)) drop(f.id, "classification", "NDPA has no classes");
@@ -747,11 +854,13 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
 
 // ---- ASAP ----------------------------------------------------------------------------------
 
-FormatWriteResult writeAsap(const Document& doc) {
+FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> separated = negativesAsPolygons(input, skipNegative, "ASAP", out.drops);
+    const Document& doc = separated ? *separated : input;
     foreignBlocks(doc, "asap", drop);
     if (!doc.classes.empty()) drop("document", "classes", "ASAP has no class list; its groups are the layers");
     for (const Extra& e : doc.extra)
@@ -866,6 +975,7 @@ FormatWriteResult writeAsap(const Document& doc) {
         }
         if (const auto others = otherProperties(props, {"asap", "negative"}); !others.empty())
             drop(f.id, "properties", "not in ASAP: " + joined(others));
+        if (!unclosedRings(props).empty()) drop(f.id, "shape hint", "ASAP has no area drawn open: written closed");
         if (yyjson_is_true(props.get("negative")))
             drop(f.id, "negative", "ASAP has no exclusion regions: written as an ordinary one");
         for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
@@ -939,11 +1049,55 @@ FormatWriteResult writeAsap(const Document& doc) {
 
 namespace {
 
-FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
+// QuPath (JTS) won't import an invalid polygon (a freehand outline that crosses itself:
+// "Reduction failed, possible invalid input", found 2026-12-03). A copy of the document with
+// each one as makeValid reads it, which is how every operation reads it already, and its
+// unclosed hint gone (its ring numbers no longer apply); reported. Nothing invalid: no copy.
+std::optional<Document> validForQupath(const Document& doc, std::vector<Drop>& drops) {
+    std::optional<Document> out;
+    for (size_t li = 0; li < doc.layers.size(); ++li)
+        for (size_t fi = 0; fi < doc.layers[li].features.size(); ++fi) {
+            const Feature& f = doc.layers[li].features[fi];
+            if (!f.geometry.isArea()) continue;
+            // Coordinates past the geometry's range (about 2e15 px) can't be checked or
+            // repaired: left as drawn (found by the fuzzer).
+            geometry::Validity v;
+            geometry::MultiPolygon repaired;
+            try {
+                v = geometry::validity(f.geometry.toMultiPolygon());
+                if (v.valid) continue;
+                repaired = geometry::makeValid(f.geometry.toMultiPolygon());
+            } catch (const std::invalid_argument&) {
+                continue;
+            }
+            if (!out) out = doc;
+            Feature& g = out->layers[li].features[fi];
+            g.geometry = Geometry::fromMultiPolygon(repaired);
+            drops.push_back({f.id, "geometry", "QuPath won't import an invalid polygon (" + v.reason +
+                                                   "): written as make_valid reads it"});
+            if (g.properties.find("\"unclosed\"") != std::string::npos) {
+                std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(
+                    yyjson_read(g.properties.data(), g.properties.size(), 0), yyjson_doc_free);
+                std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_doc_mut_copy(d.get(), nullptr),
+                                                                           yyjson_mut_doc_free);
+                yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(m.get()), "unclosed");
+                size_t len = 0;
+                char* s = yyjson_mut_write(m.get(), 0, &len);
+                if (!s) throw std::runtime_error("writing properties failed");
+                g.properties.assign(s, len);
+                std::free(s);
+            }
+        }
+    return out;
+}
+
+FormatWriteResult geojson(const Document& input, bool pretty, bool qupath) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> valid = qupath ? validForQupath(input, out.drops) : std::nullopt;
+    const Document& doc = valid ? *valid : input;
     // Plain GeoJSON names each feature's layer in a "layer" property, which our reader
     // rebuilds layers from; QuPath has no layers, so its features are merged.
     if (qupath && doc.layers.size() > 1)
@@ -1009,6 +1163,13 @@ FormatWriteResult geojson(const Document& doc, bool pretty, bool qupath) {
                 yyjson_mut_obj_add_strncpy(m.get(), props, "layer", label.c_str(), label.size());
             }
             if (qupath) {
+                // Kept as properties, but QuPath draws neither: reported.
+                yyjson_mut_val* mid = yyjson_mut_obj_get(mf, "id");
+                const std::string fid = yyjson_mut_is_str(mid) ? yyjson_mut_get_str(mid) : "";
+                if (yyjson_mut_is_true(yyjson_mut_obj_get(props, "negative")))
+                    drop(fid, "negative", "QuPath has no exclusion regions: drawn as an ordinary one (the property is kept)");
+                if (yyjson_mut_obj_get(props, "unclosed"))
+                    drop(fid, "shape hint", "QuPath has no area drawn open: drawn closed (the hint is kept)");
                 // QuPath imports only what has an objectType.
                 if (!yyjson_mut_obj_get(props, "objectType")) yyjson_mut_obj_add_str(m.get(), props, "objectType", "annotation");
                 // The description and an arrow's head go where QuPath keeps them, in metadata
@@ -1202,6 +1363,8 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                 drop(f.id, "properties", "not in HistomicsTK: " + joined(others));
             if (type == "measure") drop(f.id, "type", "HistomicsTK has no measurement: written as a line");
             if (hint == "spline") drop(f.id, "shape hint", "HistomicsTK has no spline: written as the polygon through its points");
+            if (!unclosedRings(props).empty())
+                drop(f.id, "shape hint", "HistomicsTK has no area drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 drop(f.id, "negative", "HistomicsTK has no exclusion regions: written as an ordinary one");
             if (f.geometry.parts.size() > 1)
@@ -1624,6 +1787,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
             if (type == "measure") count("type", "DICOM has no rulers: written as lines");
             if (hint == "spline") count("shape hint", "DICOM has no splines: written as the polygon through the points");
             if (circle) count("shape hint", "DICOM has no circles: written as ellipses");
+            if (!unclosedRings(props).empty()) count("shape hint", "DICOM has no areas drawn open: written closed");
             if (yyjson_is_true(props.get("negative")))
                 count("negative", "DICOM Simple annotations have no exclusions: written as ordinary regions");
             if (f.geometry.parts.size() > 1) count("multipart", "parts written as separate annotations");

@@ -199,6 +199,13 @@
         "markerSize": { "type": "number", "minimum": 4, "maximum": 24 },
         "radius": { "type": "number", "exclusiveMinimum": 0 },
         "shape": { "enum": ["square", "ellipse", "spline"] },
+        "unclosed": {
+          "description": "Rings drawn without their closing side, numbered across the polygon's parts (each part's outer ring, then its holes). Display only: the polygon is still an area.",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "negative": { "type": "boolean" }
       }
     }

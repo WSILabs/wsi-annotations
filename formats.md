@@ -122,7 +122,11 @@ snapshot:
   reader still takes `object_type`, with a warning.
 - **Written** by the library as format `"qupath"` (Python: `format="qupath"`): the plain
   writer's collection, plus `objectType: "annotation"` when missing (QuPath imports only
-  what has one), and the description and arrowheads moved into `metadata`.
+  what has one), and the description and arrowheads moved into `metadata`. An invalid
+  polygon (a freehand outline that crosses itself) is written as `make_valid` reads it,
+  which may be a multipolygon, and reported: QuPath refuses the whole file otherwise
+  ("Reduction failed, possible invalid input", its geometry library's precision reducer;
+  found 2026-12-03 with ImageScope's pen region). Plain GeoJSON keeps the outline as drawn.
 - **To check:** whether QuPath keeps other properties on import and re-export; its
   measurement block (`measurements`, which these annotations didn't have).
 
@@ -156,13 +160,14 @@ implements and the corpus's expected JSON follows.
   `<RegionAttributeHeaders>` and other leaf elements (`InputAnnotationId`, …) are kept
   under the layer's `aperio` key, verbatim, as strings.
 - **Features:** one per `<Region>`; `id` is `aperio_<layer Id>_<region Id>`; `name` is
-  `Text` when it isn't empty. The region's attributes and `<Attributes>` are kept as
+  `Text` when it isn't empty, and `description` the region's value in ImageScope's own
+  `Description` column (a `RegionAttributeHeaders` column, usually Id 1) when it isn't. The region's attributes and `<Attributes>` are kept as
   `properties.aperio`, verbatim, as strings, including the stored `Length` and `Area`,
   `NegativeROA`, `Zoom` and `ImageFocus`.
 
   | Region `Type` | Geometry |
   |---------------|----------|
-  | 0 freehand, 1 rectangle | `Polygon`, ring closed. |
+  | 0 freehand, 1 rectangle | `Polygon`, ring closed. A freehand region whose last vertex isn't its first is drawn open by ImageScope: `unclosed: [0]` (model.md, "Shape hints"), or its ring number on the host when it's a hole. |
   | 2 ellipse | `Polygon`: the 128-segment ellipse in the two corners' box, with `shape: "ellipse"`. |
   | 3 arrow | `LineString`, **reversed** (Aperio's head is the first vertex, ours the last), with `type: "arrow"`. |
   | 4 ruler | `LineString`, with `type: "measure"`. |
@@ -196,6 +201,9 @@ implements and the corpus's expected JSON follows.
   `RegionAttributeHeaders`, added when needed. The layers stay as the document has them;
   ImageScope draws the layer's color but lists both in its region table, and readers map
   them back. The class list itself (and class colors) has no place: reported as dropped.
+- **A feature's description:** ImageScope's own `Description` column (found 2026-12-03:
+  until then written nowhere, and not reported). The name is `Text`, which ImageScope
+  draws beside the region; the description is only in its region table.
 - **Holes** (decided 2026-11-30): negative regions (`NegativeROA="1"`) in the same layer,
   after their polygon. Readers make a negative region a hole of the smallest positive
   polygon in its layer that holds every one of its vertices; one that isn't wholly inside a
@@ -204,8 +212,14 @@ implements and the corpus's expected JSON follows.
   `aperio.holes`, so writing it back restores it.
 - **Exclusions:** a feature with `"negative": true` is a negative region: areas and
   freehand lines get `NegativeROA="1"`; a point, arrow or ruler can't be one, so it's
-  written as an ordinary one and reported. NDPA and ASAP have no exclusions: their writers
-  write the feature as an ordinary one and report it.
+  written as an ordinary one and reported. NDPA and ASAP have no exclusions: see
+  "Negative polygons" under ASAP.
+- **Open and closed freehand rings** (found 2026-12-03, in ImageScope): ImageScope draws a
+  freehand region's vertices as listed and doesn't join the last to the first, though it
+  counts the area as closed. So a ring drawn closed repeats its first vertex at the end,
+  and one with the `unclosed` hint (model.md, "Shape hints") doesn't; `Length` is the path
+  as written, either way. Rectangles (Type 1) ImageScope closes itself; one drawn open is
+  written as freehand. ImageScope's own files, and HALO's, come back as they were drawn.
 - **Multi-part:** one region per part; the parts' connection is lost, and reported.
 - **Points:** counter regions (Type 5), in a counter layer (`Type="9"`).
 - **Arrows:** Type 3, exactly 2 points, **head at the first vertex** (ours is at the
@@ -257,9 +271,8 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 
 ### Writing
 
-- **No layers, classes, holes or multi-part geometry.** A polygon with holes is written
-  as its outer ring (the holes dropped and reported); multi-part features become one
-  annotation per part.
+- **No layers, classes, holes or multi-part geometry.** Holes and negative features as in
+  ASAP ("Negative polygons"); multi-part features become one annotation per part.
 - **Points:** pins, which carry an icon (`pin`, `flag`, `place` in a color) rather than a
   marker shape. Decided 2026-11-30: points are written as plain pins and a marker shape is
   dropped and reported; an NDPA file's own icon is kept under `ndpa`, so NDPA files
@@ -313,7 +326,9 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
   - `Polygon`: an **area**, closed by the reader when its last vertex isn't its first. HALO
     draws an unclosed one open, but measures it closed: its area is the closed polygon's,
     its length the open path's (settled 2026-12-01 against HALO's region table: three open
-    shapes, ends 2.5 to 127 µm apart, each with the closed polygon's area to 0.01 µm²). Its
+    shapes, ends 2.5 to 127 µm apart, each with the closed polygon's area to 0.01 µm²). One
+    drawn open gets `unclosed: [0]` (or its ring number on the host, as a hole), as in
+    Aperio; HALO repeats the first vertex of one drawn closed. Its
     freehand line tool saves as `Polygon` too, so a "line" drawn with it is an area as well.
     Fewer than 3 distinct vertices: a line.
   - `Rectangle`: 5 vertices, closed.
@@ -415,8 +430,15 @@ with nothing dropped. `schema/asap.xsd` has the shape.
 - **Types:** points `Dot`, multipoints `PointSet`, 2-point measures `Measurement`,
   polygons `Polygon` (`Spline` with the spline hint, `Rectangle` for 4 axis-aligned
   corners). ASAP has no open lines (written as polygons, or a `Measurement` for 2 points),
-  holes (outer ring only), multi-part annotations (one per part), ellipse, circle or square
-  hints, classes, or layer style: each reported.
+  holes or exclusions (below), multi-part annotations (one per part), ellipse, circle or
+  square hints, classes, or layer style: each reported.
+- **Negative polygons** (decided 2026-12-03, from the HALO sample in ASAP; NDPA the same):
+  by default every outline is drawn. Each hole is written as a polygon of its own, right
+  after its feature, with the feature's name (plus " (hole)"), color and class; a feature
+  marked `negative` as an ordinary one. Read back, they're separate polygons, not holes or
+  exclusions, and a mask made from them fills them, as it would fill the hole if it were
+  dropped. The `skip_negative` option (Python `to_format`; `WSIANNOTATIONS_WRITE_SKIP_NEGATIVE`
+  in C) leaves holes and negative features out instead. Reported either way.
 
 ## HistomicsTK / Digital Slide Archive JSON
 

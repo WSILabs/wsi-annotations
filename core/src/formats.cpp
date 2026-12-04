@@ -348,6 +348,8 @@ struct Pending {
     Obj vendor;              // what the format keeps, under its key
     std::vector<std::string> holes;
     bool negative = false;
+    bool unclosed = false;               // an area whose last vertex wasn't its first: drawn open
+    std::vector<size_t> unclosedHoles;   // which of its holes were (ring numbers, outer ring 0)
 };
 
 // Windows COLORREF, 0x00BBGGRR, as a decimal integer; red when unreadable.
@@ -400,6 +402,7 @@ void assemble(std::vector<Pending>& pending, const char* key, Layer* layer) {
         }
         if (host == pending.size()) continue;
         pending[host].f.geometry.parts[0].push_back(ring);
+        if (neg.unclosed) pending[host].unclosedHoles.push_back(pending[host].f.geometry.parts[0].size() - 1);
         Obj hole = neg.vendor;
         if (!neg.name.empty()) hole.str("name", neg.name);
         if (!neg.hint.empty()) hole.str("shape", neg.hint);
@@ -414,6 +417,11 @@ void assemble(std::vector<Pending>& pending, const char* key, Layer* layer) {
         if (!pf.name.empty()) props.str("name", pf.name);
         if (!pf.hint.empty()) props.str("shape", pf.hint);
         if (pf.negative) props.add("negative", "true");
+        if (pf.unclosed || !pf.unclosedHoles.empty()) {
+            std::string list = pf.unclosed ? "[0" : "[";
+            for (size_t k : pf.unclosedHoles) list += (list.size() > 1 ? "," : "") + std::to_string(k);
+            props.add("unclosed", list + "]");
+        }
         const std::string extra = pf.props.json();
         Obj vendor = pf.vendor;
         if (!pf.holes.empty()) {
@@ -521,13 +529,17 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
             } else {  // 0 freehand, 1 rectangle
                 if (kind != "0" && kind != "1")
                     warn(&r.issues, "unknown-type", "region " + fid + " has unknown Type " + kind + "; read as a polygon", lpath);
+                // ImageScope draws a freehand region's vertices as listed: open unless the last is the first.
+                pf.unclosed = kind == "0" && !(v.front() == v.back());
                 f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
             }
             for (const pugi::xml_node at : reg.child("Attributes").children("Attribute")) {
                 const auto col = columns.find(at.attribute("Name").value());
                 const std::string value = at.attribute("Value").value();
                 if (col == columns.end()) continue;
-                if (col->second == "Class" && !value.empty()) {
+                if (col->second == "Description" && !value.empty()) {  // ImageScope's own column
+                    pf.props.str("description", value);
+                } else if (col->second == "Class" && !value.empty()) {
                     pf.props.add("classification", Obj().str("name", value).json());
                 } else if (col->second == "Color" && value.size() == 7 && value[0] == '#') {
                     const unsigned long rgb = std::strtoul(value.c_str() + 1, nullptr, 16);
@@ -604,6 +616,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
             } else if (kind == "Polygon" && closedRing(v).size() >= 4) {
                 // An area, closed or not: HALO draws an unclosed one open but measures the
                 // closed polygon (its area; its length is the open path).
+                pf.unclosed = !(v.front() == v.back());
                 f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(v)});
             } else {
                 if (kind != "Polygon")

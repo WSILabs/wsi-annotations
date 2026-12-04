@@ -9,7 +9,8 @@ Errors (the document is invalid):
   - a ring that isn't closed (its last position must repeat the first).
 
 Warnings (valid, but a reader will ignore something):
-  - a shape hint (radius, shape) that doesn't fit its geometry (model.md, "Shape hints").
+  - a shape hint (radius, shape) that doesn't fit its geometry (model.md, "Shape hints");
+  - an unclosed hint naming a ring the polygon doesn't have.
 
 Schema tests live in schema/tests/: every file in valid/ must pass, and every file in
 invalid/ must fail. A test file's top-level "_expect" names a substring of the error it
@@ -129,6 +130,12 @@ def hint_warnings(doc):
     warnings = []
     for path, f in features(doc):
         props = f.get("properties") or {}
+        if "unclosed" in props:
+            g = f.get("geometry") or {}
+            n = sum(1 for _ in rings(g)) if g.get("type") in ("Polygon", "MultiPolygon") else 0
+            bad = [i for i in props["unclosed"] if not 0 <= i < n]
+            if bad:
+                warnings.append(f"{path}: unclosed hint doesn't fit: rings {bad} of {n}")
         hints = [h for h in ("radius", "shape") if h in props]
         if not hints:
             continue

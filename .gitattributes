@@ -4,3 +4,5 @@ schema/**/*.json text eol=lf
 corpus/written/** text eol=lf
 # DICOM files are binary.
 *.dcm binary
+# Screenshots of the viewer checks are images.
+corpus/written/*.png binary

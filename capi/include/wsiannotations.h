@@ -134,8 +134,11 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read(
     const char* data, size_t size, const char* name, const wsiannotations_slide* slide, int flags,
     wsiannotations_document** out, const char** format);
 
-/* Flags for wsiannotations_document_write_json. */
+/* Flags for wsiannotations_document_write_json and wsiannotations_document_write. */
 #define WSIANNOTATIONS_WRITE_PRETTY 1
+/* For "asap" and "ndpa", which have no holes or exclusions: leave holes and negative
+ * features out, rather than writing each as a polygon of its own (reported either way). */
+#define WSIANNOTATIONS_WRITE_SKIP_NEGATIVE 2
 
 /* Writes the document as canonical JSON (spec 1.0). *out is NUL-terminated; *size (if
  * not null) excludes the NUL. Free *out with wsiannotations_free. */
@@ -146,7 +149,8 @@ WSIANNOTATIONS_API void wsiannotations_document_free(wsiannotations_document* do
 
 /* Writes the document in a format: "json" (canonical; flags as write_json), "geojson" (plain
  * GeoJSON; flags as write_json), "qupath" (QuPath GeoJSON; flags as write_json), "histomicstk" (DSA), "aperio", "asap" or "ndpa" (which needs the
- * slide's geometry: slide, or else the document's slide block).
+ * slide's geometry: slide, or else the document's slide block). For "asap" and "ndpa",
+ * WSIANNOTATIONS_WRITE_SKIP_NEGATIVE leaves holes and negative features out.
  * *drops (if not null) gets a JSON array of what the format couldn't hold, each
  * {"where", "what", "detail"} (always "[]" for json). Free *out and *drops with
  * wsiannotations_free. */

@@ -233,7 +233,7 @@ wsiannotations_status wsiannotations_document_write(const wsiannotations_documen
         } else if (f == "aperio") {
             w = writeAperio(doc->doc);
         } else if (f == "asap") {
-            w = writeAsap(doc->doc);
+            w = writeAsap(doc->doc, (flags & WSIANNOTATIONS_WRITE_SKIP_NEGATIVE) != 0);
         } else if (f == "histomicstk") {
             w = writeHistomicstk(doc->doc);
         } else if (f == "geojson") {
@@ -241,7 +241,7 @@ wsiannotations_status wsiannotations_document_write(const wsiannotations_documen
         } else if (f == "qupath") {
             w = writeQupath(doc->doc, (flags & WSIANNOTATIONS_WRITE_PRETTY) != 0);
         } else if (f == "ndpa") {
-            w = writeNdpa(doc->doc, slideOf(slide));
+            w = writeNdpa(doc->doc, slideOf(slide), (flags & WSIANNOTATIONS_WRITE_SKIP_NEGATIVE) != 0);
         } else {
             return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "unknown format " + f + ": json, geojson, qupath, histomicstk, aperio, ndpa or asap");
         }

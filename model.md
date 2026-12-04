@@ -154,6 +154,7 @@ writers write it back.** These are the ones with a defined meaning:
 | `markerSize` | number | openscope-qt | Point marker size in screen px, 4–24, default 10. |
 | `radius` | number | openscope-qt | Shape hint: the polygon is a circle of this radius (level-0 px). |
 | `shape` | string | openscope-qt, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
+| `unclosed` | array of integers | Aperio, HALO | Shape hint: which of a polygon's rings are drawn without their closing side (see [Shape hints](#shape-hints)). |
 | `negative` | bool | Aperio, HALO, BioImagene | An exclusion: the feature's area is taken out of its layer's other regions, as Aperio's and HALO's negative regions are. Readers make a negative region inside a polygon of its layer a hole of that polygon, and mark the rest `negative: true`. Absent means false. The library's geometry operations don't apply it yet: they see the feature as drawn. |
 
 Display color is resolved in this order: the feature's `color`, then its
@@ -208,6 +209,19 @@ draw them. A hint says what the polygon was drawn as:
   draws its splines this way (with a small kink where the ring closes, which the hint
   doesn't keep), and fills the polygon, not the curve, in its masks.
 
+One more hint is about drawing, not shape:
+
+- `unclosed`: rings drawn **open**, without the side from the last position back to the
+  first, as a list of ring numbers. Rings are numbered in order across the polygon's
+  parts, each part's outer ring and then its holes, from 0: `[0]` is the outer ring of a
+  single polygon, `[1]` its first hole. ImageScope and HALO store an area as a list of
+  vertices and draw it as listed, so one whose last vertex isn't its first appears open,
+  though both still measure and analyze it as the closed area (formats.md). The polygon
+  is an area either way: the ring is stored closed, as every ring is, and measurements and
+  operations ignore the hint. Its readers set it, so a file written back looks as it was
+  drawn; formats with no such distinction draw the ring closed and report the hint as
+  dropped. Absent means every ring is drawn closed.
+
 Hints let editors keep a circle a circle while resizing, and let writers use a format's
 native ellipse, circle or spline where it has one (Aperio, NDPA, ASAP). An app that edits the geometry
 into something else drops the hint.
@@ -222,6 +236,7 @@ Tolerances are relative to the bounding box's larger side.
 | `radius` | n = 129 (or 33, from before circles had 128 segments), and every position is the same distance from the bounding box's center, within 1e-6: the ring is still round. |
 | `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6. |
 | `shape: "spline"` | Always, given the single ring (n ≥ 4). |
+| `unclosed` | Every number is one of the polygon's rings (a `Polygon` or `MultiPolygon`). Readers repair the list itself (removing what isn't a non-negative integer, repeats, and sorting; dropping it if nothing's left) and, like other hints, keep but ignore a number with no ring. |
 
 A 5-position axis-aligned ring without the hint is a rectangle.
 

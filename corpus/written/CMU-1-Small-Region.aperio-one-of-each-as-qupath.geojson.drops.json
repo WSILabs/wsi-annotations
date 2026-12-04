@@ -1,5 +1,10 @@
 [
   {
+    "where": "aperio_1_1",
+    "what": "geometry",
+    "detail": "QuPath won't import an invalid polygon (Ring self-intersection): written as make_valid reads it"
+  },
+  {
     "where": "document",
     "what": "layers",
     "detail": "QuPath has no layers: 11 merged, in order"
@@ -13,5 +18,15 @@
     "where": "document",
     "what": "format properties",
     "detail": "aperio's own attributes on the document and layers (12) aren't written; features keep theirs"
+  },
+  {
+    "where": "aperio_1_2",
+    "what": "negative",
+    "detail": "QuPath has no exclusion regions: drawn as an ordinary one (the property is kept)"
+  },
+  {
+    "where": "aperio_1_2",
+    "what": "shape hint",
+    "detail": "QuPath has no area drawn open: drawn closed (the hint is kept)"
   }
 ]

@@ -5,9 +5,54 @@
     "detail": "aperio's own attributes (on 33 features, 12 layers or the document), kept for writing aperio again"
   },
   {
+    "where": "aperio_1_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_1_1",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
+    "where": "aperio_1_2",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_1_2",
+    "what": "shape hint",
+    "detail": "ASAP has no area drawn open: written closed"
+  },
+  {
     "where": "aperio_1_2",
     "what": "negative",
     "detail": "ASAP has no exclusion regions: written as an ordinary one"
+  },
+  {
+    "where": "aperio_2_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_2",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_3_3",
+    "what": "properties",
+    "detail": "not in ASAP: description"
+  },
+  {
+    "where": "aperio_4_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
   },
   {
     "where": "aperio_4_1",
@@ -18,5 +63,10 @@
     "where": "aperio_7_1",
     "what": "shape hint",
     "detail": "ASAP has no ellipse, circle or square: written as a polygon"
+  },
+  {
+    "where": "aperio_10_1",
+    "what": "properties",
+    "detail": "not in ASAP: description"
   }
 ]

@@ -75,6 +75,7 @@
             "properties": {
               "objectType": "annotation",
               "name": "Rectangle with a hole",
+              "unclosed": [1],
               "description": "free text",
               "classification": {
                 "name": "Tumor",
