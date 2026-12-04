@@ -208,8 +208,8 @@ implements and the corpus's expected JSON follows.
   `aperio.holes`, so writing it back restores it.
 - **Exclusions:** a feature with `"negative": true` is a negative region: areas and
   freehand lines get `NegativeROA="1"`; a point, arrow or ruler can't be one, so it's
-  written as an ordinary one and reported. NDPA and ASAP have no exclusions: their writers
-  write the feature as an ordinary one and report it.
+  written as an ordinary one and reported. NDPA and ASAP have no exclusions: see
+  "Negative polygons" under ASAP.
 - **Open and closed freehand rings** (found 2026-12-03, in ImageScope): ImageScope draws a
   freehand region's vertices as listed and doesn't join the last to the first, though it
   counts the area as closed. So a ring drawn closed repeats its first vertex at the end,
@@ -267,9 +267,8 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
 
 ### Writing
 
-- **No layers, classes, holes or multi-part geometry.** A polygon with holes is written
-  as its outer ring (the holes dropped and reported); multi-part features become one
-  annotation per part.
+- **No layers, classes, holes or multi-part geometry.** Holes and negative features as in
+  ASAP ("Negative polygons"); multi-part features become one annotation per part.
 - **Points:** pins, which carry an icon (`pin`, `flag`, `place` in a color) rather than a
   marker shape. Decided 2026-11-30: points are written as plain pins and a marker shape is
   dropped and reported; an NDPA file's own icon is kept under `ndpa`, so NDPA files
@@ -427,8 +426,15 @@ with nothing dropped. `schema/asap.xsd` has the shape.
 - **Types:** points `Dot`, multipoints `PointSet`, 2-point measures `Measurement`,
   polygons `Polygon` (`Spline` with the spline hint, `Rectangle` for 4 axis-aligned
   corners). ASAP has no open lines (written as polygons, or a `Measurement` for 2 points),
-  holes (outer ring only), multi-part annotations (one per part), ellipse, circle or square
-  hints, classes, or layer style: each reported.
+  holes or exclusions (below), multi-part annotations (one per part), ellipse, circle or
+  square hints, classes, or layer style: each reported.
+- **Negative polygons** (decided 2026-12-03, from the HALO sample in ASAP; NDPA the same):
+  by default every outline is drawn. Each hole is written as a polygon of its own, right
+  after its feature, with the feature's name (plus " (hole)"), color and class; a feature
+  marked `negative` as an ordinary one. Read back, they're separate polygons, not holes or
+  exclusions, and a mask made from them fills them, as it would fill the hole if it were
+  dropped. The `skip_negative` option (Python `to_format`; `WSIANNOTATIONS_WRITE_SKIP_NEGATIVE`
+  in C) leaves holes and negative features out instead. Reported either way.
 
 ## HistomicsTK / Digital Slide Archive JSON
 

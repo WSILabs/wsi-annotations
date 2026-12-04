@@ -87,12 +87,16 @@ FormatWriteResult writeAperio(const Document& doc);
 
 // Hamamatsu NDPA (formats.md, NDPA "Writing"): one annotation per feature (per part), in nm
 // from the slide's center, so the slide's geometry is needed: `slide`, or the document's slide
-// block (all six values). What the reader kept under "ndpa" is restored.
-FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt);
+// block (all six values). What the reader kept under "ndpa" is restored. NDPA has no holes or
+// exclusions: each hole is written as a polygon of its own and a negative feature as an
+// ordinary one, or with skipNegative both are left out (formats.md, "Negative polygons").
+FormatWriteResult writeNdpa(const Document& doc, const std::optional<Slide>& slide = std::nullopt,
+                            bool skipNegative = false);
 
 // ASAP XML (formats.md, ASAP "Writing"): a <Group> per layer (but the reader's "Ungrouped"
-// layer, whose annotations are in no group), annotations in their original order.
-FormatWriteResult writeAsap(const Document& doc);
+// layer, whose annotations are in no group), annotations in their original order. Holes and
+// negative features as writeNdpa, skipNegative too.
+FormatWriteResult writeAsap(const Document& doc, bool skipNegative = false);
 
 // DICOM Microscopy Bulk Simple Annotations (formats.md, DICOM "Writing"): a Part 10 file
 // (text holds its bytes) on the slide's full-resolution image. The slide's identity (study,

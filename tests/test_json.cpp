@@ -498,6 +498,39 @@ TEST_CASE("unclosed: what isn't a ring number is repaired away; a ring the polyg
     CHECK(r.issues[0].code == "property-dropped");
 }
 
+TEST_CASE("ASAP and NDPA: holes become polygons of their own, or with skipNegative are left out") {
+    // A square with a hole, named and colored, and a negative feature beside it.
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[)"
+                                  R"({"type":"Feature","id":"p","geometry":{"type":"Polygon","coordinates":[[[0,0],[90,0],[90,90],[0,90],[0,0]],)"
+                                  R"([[10,10],[20,10],[20,20],[10,20],[10,10]]]},"properties":{"name":"sq","color":[1,2,3]}},)"
+                                  R"({"type":"Feature","id":"n","geometry":{"type":"Polygon","coordinates":[[[100,0],[120,0],[120,20],[100,0]]]},)"
+                                  R"("properties":{"negative":true}}]}]})")
+                             .document;
+    auto count = [](const std::string& text, const std::string& s) {
+        size_t n = 0;
+        for (size_t at = text.find(s); at != std::string::npos; at = text.find(s, at + 1)) ++n;
+        return n;
+    };
+    FormatWriteResult w = writeAsap(doc);
+    CHECK(count(w.text, "<Annotation ") == 3);  // the square, its hole, the negative feature
+    CHECK(w.text.find(R"x(Name="sq (hole)")x") != std::string::npos);
+    CHECK(dropKinds(w).count("p:holes"));
+    CHECK(dropKinds(w).count("n:negative"));
+    w = writeAsap(doc, true);
+    CHECK(count(w.text, "<Annotation ") == 1);
+    CHECK(dropKinds(w).count("p:holes"));
+    CHECK(dropKinds(w).count("n:negative"));
+
+    Document onSlide = doc;
+    Slide s;
+    s.width = s.height = 1000;
+    s.mppX = s.mppY = 0.5;
+    s.offsetXnm = s.offsetYnm = 0;
+    onSlide.slide = s;
+    CHECK(count(writeNdpa(onSlide).text, "<ndpviewstate") == 3);
+    CHECK(count(writeNdpa(onSlide, std::nullopt, true).text, "<ndpviewstate") == 1);
+}
+
 TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined group is ungrouped") {
     const std::string xml = R"(<?xml version="1.0"?>
 <ASAP_Annotations>

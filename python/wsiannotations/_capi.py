@@ -158,6 +158,7 @@ for _name, (_res, _args) in _SIGNATURES.items():
 READ_BEST_EFFORT = 1
 READ_REPRODUCIBLE_IDS = 2
 WRITE_PRETTY = 1
+WRITE_SKIP_NEGATIVE = 2
 
 
 def take_bytes(ptr, size):

@@ -228,6 +228,77 @@ std::string joined(const std::vector<std::string>& v) {
 
 // ---- Aperio ---------------------------------------------------------------------------------
 
+// For formats with neither holes nor exclusions (ASAP, NDPA): a copy of the document in which
+// each hole is a polygon of its own, right after its feature, with the feature's name (marked
+// "(hole)"), color and class, so the viewer draws every outline; or, with skipNegative, holes
+// and features marked negative are left out. Each reported. Nothing to change: no copy.
+static std::optional<Document> negativesAsPolygons(const Document& doc, bool skipNegative, const std::string& format,
+                                                   std::vector<Drop>& drops) {
+    // A hole's properties: the feature's name, color and class (nothing else applies to it).
+    auto holeProperties = [](const std::string& properties) {
+        const Json props(properties);
+        std::unique_ptr<yyjson_mut_doc, void (*)(yyjson_mut_doc*)> m(yyjson_mut_doc_new(nullptr), yyjson_mut_doc_free);
+        yyjson_mut_val* obj = yyjson_mut_obj(m.get());
+        yyjson_mut_doc_set_root(m.get(), obj);
+        if (const std::string name = str(props.get("name")); !name.empty())
+            yyjson_mut_obj_add_strcpy(m.get(), obj, "name", (name + " (hole)").c_str());
+        for (const char* key : {"color", "classification"})
+            if (yyjson_val* v = props.get(key)) yyjson_mut_obj_add_val(m.get(), obj, key, yyjson_val_mut_copy(m.get(), v));
+        size_t len = 0;
+        char* s = yyjson_mut_write(m.get(), 0, &len);
+        if (!s) throw std::runtime_error("writing properties failed");
+        std::string out(s, len);
+        std::free(s);
+        return out;
+    };
+    std::optional<Document> out;
+    for (size_t li = 0; li < doc.layers.size(); ++li) {
+        bool changed = false;
+        std::vector<Feature> features;
+        for (const Feature& f : doc.layers[li].features) {
+            if (skipNegative && f.properties.find("\"negative\"") != std::string::npos &&
+                yyjson_is_true(Json(f.properties).get("negative"))) {
+                drops.push_back({f.id, "negative", format + " has no exclusion regions: left out (negative polygons skipped)"});
+                changed = true;
+                continue;
+            }
+            size_t holes = 0;
+            if (f.geometry.type == GeometryType::Polygon || f.geometry.type == GeometryType::MultiPolygon)
+                for (const auto& p : f.geometry.parts) holes += p.size() - 1;
+            if (!holes) {
+                features.push_back(f);
+                continue;
+            }
+            changed = true;
+            Feature outer = f;
+            for (auto& p : outer.geometry.parts) p.resize(1);
+            features.push_back(std::move(outer));
+            const std::string n = std::to_string(holes) + (holes == 1 ? " hole" : " holes");
+            if (skipNegative) {
+                drops.push_back({f.id, "holes", format + " has no holes: " + n + " left out (negative polygons skipped)"});
+                continue;
+            }
+            drops.push_back({f.id, "holes", format + " has no holes: " + n + " written as polygons of their own"});
+            const std::string props = holeProperties(f.properties);
+            size_t k = 0;
+            for (const auto& p : f.geometry.parts)
+                for (size_t h = 1; h < p.size(); ++h) {
+                    Feature g;
+                    g.id = "hole_" + f.id + "_" + std::to_string(++k);
+                    g.geometry.type = GeometryType::Polygon;
+                    g.geometry.parts = {{p[h]}};
+                    g.properties = props;
+                    features.push_back(std::move(g));
+                }
+        }
+        if (changed) {
+            if (!out) out = doc;
+            out->layers[li].features = std::move(features);
+        }
+    }
+    return out;
+}
+
 // For formats whose arrows have one head, at a fixed end (Aperio, NDPA, HistomicsTK): a copy
 // of the document with every arrow's head at its last position, its arrowhead key gone. A head
 // at the start reverses the line (the same picture); heads at both ends keep the end one, and
@@ -555,13 +626,15 @@ FormatWriteResult writeAperio(const Document& input) {
 
 // ---- NDPA ----------------------------------------------------------------------------------
 
-FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& slideOverride) {
+FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& slideOverride, bool skipNegative) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
-    const std::optional<Document> heads = headsAtEnd(input, out.drops);
-    const Document& doc = heads ? *heads : input;
+    const std::optional<Document> separated = negativesAsPolygons(input, skipNegative, "NDPA", out.drops);
+    const Document& unholed = separated ? *separated : input;
+    const std::optional<Document> heads = headsAtEnd(unholed, out.drops);
+    const Document& doc = heads ? *heads : unholed;
     const Slide s = slideOverride ? *slideOverride : doc.slide.value_or(Slide{});
     std::string missing;
     for (const auto& [v, name] : {std::pair{s.width, "width"}, {s.height, "height"}, {s.mppX, "mppX"}, {s.mppY, "mppY"},
@@ -781,11 +854,13 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
 
 // ---- ASAP ----------------------------------------------------------------------------------
 
-FormatWriteResult writeAsap(const Document& doc) {
+FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
     FormatWriteResult out;
     auto drop = [&](std::string where, std::string what, std::string detail) {
         out.drops.push_back({std::move(where), std::move(what), std::move(detail)});
     };
+    const std::optional<Document> separated = negativesAsPolygons(input, skipNegative, "ASAP", out.drops);
+    const Document& doc = separated ? *separated : input;
     foreignBlocks(doc, "asap", drop);
     if (!doc.classes.empty()) drop("document", "classes", "ASAP has no class list; its groups are the layers");
     for (const Extra& e : doc.extra)
