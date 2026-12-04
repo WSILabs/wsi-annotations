@@ -397,7 +397,9 @@ tick them off here.
 - [ ] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
       schema doesn't prove the viewer opens a file): the six files in `corpus/written/`
       in ImageScope, NDP.view, ASAP and QuPath, with a screenshot of each
-      (`corpus/written/README.md` says which and how).
+      (`corpus/written/README.md` says which and how). Done 2026-12-03: the two Aperio
+      files in ImageScope (which found the open-ring and description bugs, fixed) and the
+      NDPA file in NDP.view 2. Left: the two ASAP files in ASAP, the GeoJSON in QuPath.
 - [ ] **DICOM annotations from other tools** (optional): the WG-26 connectathons' `ANN`
       objects, which the 2024 requirements say are made public after each event but which
       aren't posted anywhere we found. Creators in 2024: 3DHISTECH, AIRAMatrix, Emory,
