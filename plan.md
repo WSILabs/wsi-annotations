@@ -17,7 +17,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Question | Decision |
 |----------|----------|
 | What the library is for | Reading and writing every annotation format through one model. Shape operations are an optional extra. |
-| Partial use | An app may use only the model and I/O and keep its own geometry. openscope-qt keeps C++ Clipper2 for its interactive tools. |
+| Partial use | An app may use only the model and I/O and keep its own geometry. openscope-qt keeps its own Clipper2 code for its interactive tools, built against the library's Clipper2. |
 | Operations nobody has thought of | Interop rather than plugins: hand geometry to the libraries people already use and take the result back without losing properties, classes or layers. That means `__geo_interface__`/shapely in Python, and WKB and GeoJSON in the C API and Go. |
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
@@ -33,7 +33,7 @@ Expected in the next few months:
 
 | Consumer | Language | Uses |
 |----------|----------|------|
-| openscope-qt | C++ (C API) | I/O and model; keeps its own geometry |
+| openscope-qt | C++ (`wsiannotations_core`) | I/O and model; keeps its own geometry |
 | Slidebox | server side | I/O and occasional operations |
 | Slidebox editing (probable) | browser (WASM) | Geometry only, for interactive editing |
 | Python tooling (e.g. wsi-annotation-tools) | Python | I/O, model, operations, shapely interop |
@@ -344,8 +344,10 @@ writer, once there's output to check and corpus samples to derive it from:
 
 ### 6. Adoption
 
-- openscope-qt switches its file I/O to the library once v1 passes the corpus
-  (WSILabs/openscope-qt#2).
+- [x] openscope-qt switches its file I/O to the library (2026-12-05, WSILabs/openscope-qt#17,
+      closing #2): every format the library reads and writes, pinned to `spec-1.0`, with
+      the library's Clipper2 in place of its vendored copy. Later: move its
+      `Operations.cpp`/`Geometry.cpp` onto the library's geometry.
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
 
