@@ -3,6 +3,7 @@
 // and dropped. Read through readGeometry, so WKB loads exactly what GeoJSON would.
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
