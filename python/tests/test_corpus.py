@@ -21,9 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _cases(*globs):
+    # Skips a viewer's working sidecar beside its slide (CMU-1.ndpi.ndpa, git-ignored), as
+    # corpus_runner does: it's a copy made for a viewer check, not a sample.
     out = []
     for g in globs:
-        out += sorted(ROOT.glob(g))
+        out += [p for p in sorted(ROOT.glob(g)) if p.name.split(".")[-2:-1] not in (["svs"], ["ndpi"], ["bif"])]
     return out
 
 
