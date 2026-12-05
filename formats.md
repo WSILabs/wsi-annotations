@@ -148,7 +148,10 @@ The canonical document's layer list is wsi-viewer's format, so most of it maps d
   `type: "arrow"`, and draws holes and every Multi type.
 - `locked` and `provenance` on layers, and the document's `classes` list (with its codes),
   are ours. wsi-viewer ignores them.
-- **To check:** whether wsi-viewer keeps unknown layer and document keys when it saves.
+- wsi-viewer doesn't keep unknown keys yet (checked in its code, 2026-12-05): it saves
+  `layers` only, each with id, name, color, fillOpacity, strokeWidth, visible, opacity,
+  type and features, so the class list, `version`, `slide`, `locked` and `provenance` are
+  lost when it saves. Its layer colors may be uppercase hex.
 
 ## Aperio ImageScope XML
 

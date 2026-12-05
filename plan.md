@@ -204,6 +204,12 @@ the Emscripten and wheel builds then need nothing but a compiler.
 - **Browser.** Geometry only: no readers, so the browser never parses files, and the
   bundle stays small. Coordinates cross as flat `Float64Array` rings in level-0 pixels.
   Same Clipper2 code as the server and openscope-qt.
+  - *Possible later (2026-12-05):* a second, optional module with the readers and writers,
+    for hosts with no server to convert files (wsi-viewer on its own, the PowerPoint
+    add-in). Measured at `-Oz`: geometry alone is 226 KB of wasm (83 KB gzip); readers and
+    writers alone 980 KB (349 KB gzip); both in one module 1,108 KB (393 KB gzip). A
+    separate module keeps geometry-only hosts at today's size. Not built for now:
+    wsi-viewer reads and writes canonical JSON, and hosts convert vendor files.
 - **One integer scale everywhere.** Clipper2 works on integers; the scale from level-0
   pixels to Clipper64 units (openscope-qt uses 256 per pixel) is a library constant, the
   same in every target, so the browser and the server give identical results.
