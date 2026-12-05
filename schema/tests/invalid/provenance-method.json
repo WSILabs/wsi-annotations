@@ -1,5 +1,5 @@
 {
-  "_expect": "'#ff0000' is not of type 'array'",
+  "_expect": "is not one of",
   "wsiAnnotations": {
     "version": "1.0",
     "writer": {
@@ -18,7 +18,39 @@
   "classes": [
     {
       "name": "Tumor",
-      "color": "#c83232"
+      "color": "#c83232",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically abnormal structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "108369006",
+        "meaning": "Neoplasm",
+        "schemeVersion": "2025-09",
+        "equivalents": [
+          {
+            "scheme": "NCIt",
+            "value": "C3262",
+            "meaning": "Neoplasm"
+          }
+        ]
+      },
+      "modifiers": [
+        {
+          "scheme": "SCT",
+          "value": "7771000",
+          "meaning": "Left",
+          "equivalents": [
+            {
+              "scheme": "NCIt",
+              "value": "C25229",
+              "meaning": "Left"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "Stroma",
@@ -26,8 +58,7 @@
       "visible": false
     },
     {
-      "name": "Unused",
-      "color": "#3264c8"
+      "name": "Unused"
     }
   ],
   "openscope": {
@@ -48,6 +79,14 @@
         }
       },
       "type": "canvas",
+      "provenance": {
+        "creator": "Dr. A",
+        "method": "AI",
+        "algorithm": {
+          "name": "tumor-seg",
+          "version": "1.4"
+        }
+      },
       "features": {
         "type": "FeatureCollection",
         "features": [
@@ -76,12 +115,12 @@
             "properties": {
               "objectType": "annotation",
               "name": "Rectangle with a hole",
+              "unclosed": [1],
               "description": "free text",
               "classification": {
-                "name": "Tumor",
-                "color": [200, 50, 50]
+                "name": "Tumor"
               },
-              "color": "#ff0000",
+              "color": "#0080ff",
               "fillOpacity": 0.5,
               "strokeWidth": 3,
               "isLocked": true,
@@ -124,8 +163,7 @@
             "properties": {
               "shape": "square",
               "classification": {
-                "name": "Not listed",
-                "color": [10, 20, 30]
+                "name": "Not listed"
               }
             }
           },
@@ -440,6 +478,7 @@
             },
             "properties": {
               "type": "arrow",
+              "arrowhead": "both",
               "arrowSize": 20
             }
           },

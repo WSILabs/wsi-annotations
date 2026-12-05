@@ -27,6 +27,8 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Holes | ✓ | ✓ | ✓ | ~ negative regions | ✗ |
 | Multi-part | ✓ | ✓ | ✓ | ✗ one region per part | ✗ one annotation per part |
 | Class list | ✗ | ✗ | ✗ (ours adds `classes`) | ✗ | ✗ |
+| Class codes | ✗ | ✗ | ✗ (ours adds `code`, …) | ✗ | ✗ |
+| Provenance | ✗ | ✗ | ✗ (ours adds `provenance`) | ✗ | ✗ |
 | Feature class | ~ as a property | ✓ `classification` | ~ as a property | ~ layer name or attribute | ✗ |
 | Feature color | ~ as a property | ✓ | ✓ | ✗ per layer only | ✓ |
 | Layers | ✗ | ✗ | ✓ | ✓ | ✗ |
@@ -49,6 +51,8 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Holes | ~ negative regions | ✗ | ✓ `holes` | ~ negative pen | ✗ (Sup. 255: exclusivity) |
 | Multi-part | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Class list | ✗ | ~ groups | ✗ | ✗ | ~ groups, coded |
+| Class codes | ✗ | ✗ | ✗ | ✗ | ✓ category, type, modifiers |
+| Provenance | ✗ | ✗ | ~ Girder's `creatorId`, kept | ✗ | ✓ generation type, algorithm; creator per document |
 | Feature class | ~ layer | ~ group | ✓ `group` | ✗ | ✓ group's type code |
 | Feature color | ✗ per layer only | ✓ (a grouped one draws its group's) | ✓ `lineColor` | ✗ per layer only | ✗ per group only |
 | Layers | ✓ | ~ groups | ✓ one per annotation | ✓ | ✓ one per group |
@@ -75,13 +79,16 @@ A `FeatureCollection` with the canonical features; the property bag goes through
 - **Written** by the library as format `"geojson"` (a `.geojson` file in Python): properties
   as the model has them (`description`, `type`, `arrowhead`), nothing of QuPath's added.
   QuPath's form is its own writer, `"qupath"` (below).
-- **Dropped on write,** and reported: a layer's style, the class list, the slide block, and
-  document and layer properties. Features of every layer go out in layer order, their
-  properties as they are (format blocks included).
+- **Dropped on write,** and reported: a layer's style and provenance, the class list (its
+  codes, visibility, and classes no feature uses), the slide block, and document and layer
+  properties. Features of every layer go out in layer order, their properties as they are
+  (format blocks included), colors `#rrggbb`.
 - **Added on write:** a `layer` property naming the feature's layer (its name; its id when
-  it has no name or shares one with another layer), and the layer's color as the feature's
-  `color` when it has no class or color of its own (what openscope-qt does, so other apps
-  keep the look). A feature that already has a `layer` property keeps it.
+  it has no name or shares one with another layer); the class's color on each feature's
+  `classification` (there's no class list to hold it), so a reader adds the classes back
+  with their colors; and the layer's color as the feature's `color` when it has no class or
+  color of its own (what openscope-qt does, so other apps keep the look). A feature that
+  already has a `layer` property keeps it.
 - **On read:** features with a `layer` string go to a layer of that name, in the order the
   names first appear, and lose the property (the layer holds it); the rest go to one layer
   named after the file, first. So canonical JSON written as plain GeoJSON reads back with
@@ -108,7 +115,9 @@ snapshot:
   `MultiPolygon`, holes and all. QuPath clips annotations to the slide.
 - `classification {name, color}`, `name`, `color`, `isLocked`, `objectType`
   (`annotation`, `detection`, also `cell`, `tile`, `tma`?) have meanings in QuPath. A
-  feature's own `color` is drawn over its class's.
+  feature's own `color` is drawn over its class's. QuPath has no class list, so each
+  feature carries its class's color: the reader makes the class list from them (the first
+  color each class has) and doesn't keep them on the features (model.md, "Classes").
 - **`metadata`** holds QuPath's other annotation fields:
   - `ANNOTATION_DESCRIPTION`, the description, is read as `description`.
   - `arrowhead` on a line: `">"` a head at the last position, `"<"` at the first, `"<>"`
@@ -121,8 +130,9 @@ snapshot:
   switch to `object_type` in 0.3.0 and to `objectType` and `color` in 0.4.0; its current
   reader still takes `object_type`, with a warning.
 - **Written** by the library as format `"qupath"` (Python: `format="qupath"`): the plain
-  writer's collection, plus `objectType: "annotation"` when missing (QuPath imports only
-  what has one), and the description and arrowheads moved into `metadata`. An invalid
+  writer's collection, with QuPath's color form (`[r, g, b]`, a feature's own and its
+  class's on its `classification`), plus `objectType: "annotation"` when missing (QuPath
+  imports only what has one), and the description and arrowheads moved into `metadata`. An invalid
   polygon (a freehand outline that crosses itself) is written as `make_valid` reads it,
   which may be a multipolygon, and reported: QuPath refuses the whole file otherwise
   ("Reduction failed, possible invalid input", its geometry library's precision reducer;
@@ -136,7 +146,8 @@ The canonical document's layer list is wsi-viewer's format, so most of it maps d
 
 - wsi-viewer reads per-feature `color` (a CSS string), `fillOpacity`, `strokeWidth` and
   `type: "arrow"`, and draws holes and every Multi type.
-- `locked` on layers and the document's `classes` list are ours. wsi-viewer ignores them.
+- `locked` and `provenance` on layers, and the document's `classes` list (with its codes),
+  are ours. wsi-viewer ignores them.
 - **To check:** whether wsi-viewer keeps unknown layer and document keys when it saves.
 
 ## Aperio ImageScope XML
@@ -579,15 +590,24 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
     ring with the ellipse hint; turned, the ring turned to the major axis, without a hint.
   - Coordinates from `PointCoordinatesData` (32-bit floats, read as the shortest decimal
     that's the same float) or `DoublePointCoordinatesData`.
-- **Properties:** the group's `AnnotationPropertyTypeCodeSequence` meaning as the
-  `classification` (e.g. "Nucleus"); each annotation's measurements under
+- **Classes:** one per `AnnotationPropertyTypeCodeSequence` meaning (e.g. "Nucleus"), each
+  annotation's `classification`, with the group's codes as the class's (model.md,
+  "Codes"): the category code, the type code, the type modifier codes, each with its
+  `CodingSchemeVersion` and its `EquivalentCodeSequence` as `equivalents` (one level). Its
+  color is the group's, on the layer. Two groups with the same meaning but different codes:
+  the first group's are kept, reported.
+- **Provenance** (model.md): the group's `AnnotationGroupGenerationType` as the `method`,
+  the first algorithm's `AlgorithmName` and `AlgorithmVersion` as the `algorithm`, and the
+  document's `ContentCreatorName` as the `creator` of every layer.
+- **Properties:** each annotation's measurements under
   `dicom.measurements`, by the measurement's concept name (`{"Area": 40}`; a repeated name
   gets " (2)"), the values for every annotation or those in `AnnotationIndexList`.
 - **Kept under `dicom`:** on the document, its identity (SOP class and instance, study,
   series, patient and container IDs, manufacturer), content label and description, the
   coordinate type and origin, the images it refers to, and any top-level `006A` element
-  the reader doesn't know; on each layer, the group but its bulk data (`group`: number,
-  UID, label, generation type, codes, algorithm, and any element the reader doesn't know,
+  the reader doesn't know; on each layer, the group but its bulk data and what the class
+  and provenance hold (`group`: number, UID, label, the algorithm (for its family code,
+  source and parameters), and any element the reader doesn't know,
   keyed `gggg,eeee`, so Supplement 255's will be there), and its measurements'
   definitions (concept and unit codes). Values: text, numbers, lists of objects for
   sequences, base64 for anything else.
@@ -617,13 +637,22 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   made), `RECTANGLE` (an axis-aligned 4-corner ring, or one from a `RECTANGLE` group), else
   `POLYGON`; a Multi* feature an annotation per part. Labeled by the layer's name (by the
   class when a layer has several), colored by the class's color or the layer's (CIELab).
-  Codes: what the reader kept while it's still the group's class, else a local code
-  (`99WSIANN`) named after the class. Coordinates as 32-bit floats when every one is exactly
-  one, else doubles. A layer the reader made from a group gets its generation type,
-  algorithm and measurements (`dicom.measurements`, with their kept definitions) back.
+  Codes: the class's category, code and modifiers, with their versions and equivalents
+  (model.md, "Codes"); for what the class doesn't have, the local category "Annotation"
+  and a type named after the class (scheme `99WSIANN`). A value longer than 16 characters
+  goes in `LongCodeValue`, or `URNCodeValue` when it's a URN or URL. The layer's provenance:
+  its `method` as the generation type (`MANUAL` without one); its `algorithm` as the
+  algorithm, the reader's kept item while its name and version are the same (so its family
+  code, source and parameters stay), else a new one with a local family code; an
+  automatic or semiautomatic layer without an algorithm gets one named "unknown", since
+  DICOM requires it. The creator is the document's `ContentCreatorName` when every layer
+  that names one names the same; different creators are reported. Coordinates as 32-bit
+  floats when every one is exactly one, else doubles. A layer the reader made from a group
+  gets its measurements (`dicom.measurements`, with their kept definitions) back.
 - **Reported, once per kind:** holes (Supplement 222 has none: outer rings are written),
   `negative` regions, names, arrows and rulers (lines), splines and circles, features' own
-  colors, multi-part features, the class list, and other properties.
+  colors, multi-part features, classes no feature uses, hidden classes (written as shown),
+  and other properties.
 - The corpus samples come back the same, but for the synthetic one's 2-point polygon, which
   reads as a line and so goes out as one.
 

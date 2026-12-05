@@ -500,12 +500,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "Necrosis",
-                "color": [
-                  50,
-                  50,
-                  50
-                ]
+                "name": "Necrosis"
               }
             }
           },
@@ -528,12 +523,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "Stroma",
-                "color": [
-                  150,
-                  200,
-                  150
-                ]
+                "name": "Stroma"
               }
             }
           },
@@ -578,12 +568,7 @@
               "objectType": "annotation",
               "name": "double arrow",
               "classification": {
-                "name": "Immune cells",
-                "color": [
-                  160,
-                  90,
-                  160
-                ]
+                "name": "Immune cells"
               }
             }
           },
@@ -1204,18 +1189,9 @@
             "properties": {
               "objectType": "annotation",
               "name": "polygon",
-              "color": [
-                0,
-                255,
-                0
-              ],
+              "color": "#00ff00",
               "classification": {
-                "name": "Tumor",
-                "color": [
-                  200,
-                  0,
-                  0
-                ]
+                "name": "Tumor"
               }
             }
           },
@@ -1282,18 +1258,9 @@
             "properties": {
               "objectType": "annotation",
               "name": "unclosed poly or linesegment",
-              "color": [
-                179,
-                128,
-                179
-              ],
+              "color": "#b380b3",
               "classification": {
-                "name": "Tumor",
-                "color": [
-                  200,
-                  0,
-                  0
-                ]
+                "name": "Tumor"
               }
             }
           },
@@ -1624,12 +1591,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "Tumor",
-                "color": [
-                  200,
-                  0,
-                  0
-                ]
+                "name": "Tumor"
               }
             }
           },
@@ -3058,18 +3020,9 @@
             "properties": {
               "objectType": "annotation",
               "name": "polygon from paintbrush?",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "classification": {
-                "name": "Positive",
-                "color": [
-                  250,
-                  62,
-                  62
-                ]
+                "name": "Positive"
               }
             }
           },
@@ -4119,12 +4072,7 @@
               "objectType": "annotation",
               "name": "poly by wand",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4141,12 +4089,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4163,18 +4106,9 @@
             "properties": {
               "objectType": "annotation",
               "name": "a point",
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4191,12 +4125,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4213,12 +4142,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4235,12 +4159,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4257,12 +4176,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4279,12 +4193,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4301,12 +4210,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4323,12 +4227,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -4647,12 +4546,7 @@
             "properties": {
               "objectType": "annotation",
               "classification": {
-                "name": "wanded",
-                "color": [
-                  227,
-                  110,
-                  212
-                ]
+                "name": "wanded"
               }
             }
           },
@@ -7430,12 +7324,7 @@
               "objectType": "annotation",
               "name": "start arrow",
               "classification": {
-                "name": "Tumor",
-                "color": [
-                  200,
-                  0,
-                  0
-                ]
+                "name": "Tumor"
               }
             }
           },
@@ -13246,11 +13135,7 @@
             "properties": {
               "objectType": "annotation",
               "name": "Multipolygon",
-              "color": [
-                255,
-                125,
-                0
-              ]
+              "color": "#ff7d00"
             }
           }
         ]

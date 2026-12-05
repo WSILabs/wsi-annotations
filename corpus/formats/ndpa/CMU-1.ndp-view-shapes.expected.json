@@ -792,11 +792,7 @@
             "properties": {
               "name": "black polygon",
               "description": "this is a black polygon",
-              "color": [
-                0,
-                0,
-                0
-              ],
+              "color": "#000000",
               "ndpa": {
                 "attributes": {
                   "id": "1"
@@ -855,11 +851,7 @@
             },
             "properties": {
               "name": "red square",
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "ndpa": {
                 "attributes": {
                   "id": "2"
@@ -1008,11 +1000,7 @@
             },
             "properties": {
               "name": "open free hand",
-              "color": [
-                0,
-                255,
-                0
-              ],
+              "color": "#00ff00",
               "ndpa": {
                 "attributes": {
                   "id": "3"
@@ -1567,11 +1555,7 @@
             },
             "properties": {
               "name": "blue circle",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "shape": "ellipse",
               "ndpa": {
                 "attributes": {
@@ -1616,11 +1600,7 @@
             },
             "properties": {
               "name": "white ruler",
-              "color": [
-                255,
-                255,
-                255
-              ],
+              "color": "#ffffff",
               "type": "measure",
               "ndpa": {
                 "attributes": {
@@ -1658,11 +1638,7 @@
             },
             "properties": {
               "name": "red thumbtack",
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "ndpa": {
                 "attributes": {
                   "id": "6"
@@ -1701,11 +1677,7 @@
             },
             "properties": {
               "name": "green flag",
-              "color": [
-                0,
-                255,
-                0
-              ],
+              "color": "#00ff00",
               "ndpa": {
                 "attributes": {
                   "id": "7"
@@ -1744,11 +1716,7 @@
             },
             "properties": {
               "name": "blue marker",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "ndpa": {
                 "attributes": {
                   "id": "8"

@@ -27,7 +27,8 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
   "wsiAnnotations": { "version": "1.0" },
   "slide": { "width": 51200, "height": 38144, "mppX": 0.4561, "mppY": 0.4561 },
   "classes": [
-    { "name": "Tumor", "color": "#c83232" },
+    { "name": "Tumor", "color": "#c83232",
+      "code": { "scheme": "SCT", "value": "108369006", "meaning": "Neoplasm" } },
     { "name": "Stroma", "color": "#96c864", "visible": false }
   ],
   "layers": [
@@ -40,6 +41,7 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": { "creator": "Dr. A", "method": "manual" },
       "features": { "type": "FeatureCollection", "features": [ ... ] }
     }
   ]
@@ -54,17 +56,86 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
 | `layers` | array | The layers, in drawing order (the first is drawn first, at the bottom). Required, and may be empty. |
 | anything else | any | Kept as-is (for example openscope-qt's `openscope` block in autosave files). |
 
+### Classes and layers
+
+A document groups its features two ways, and each has one job:
+
+- A **class** is what a feature **is**: tumor, stroma, a lymph node. It's the meaning that
+  masks, counts and reports are built from, and it's the same whoever or whatever drew the
+  feature. A feature has at most one class (its `classification`).
+- A **layer** is how features are **organized**: who or what made them (its
+  [provenance](#provenance)), and which are shown, hidden, locked or drawn over each other
+  together. "Dr. A's review", "model v2 output" and "Region set 2" are layers.
+
+So a layer named "Tumor" holding only tumor is a layer used as a class, and a reader that
+can tell should make it a class (formats.md says what each reader does with a format's
+groups). A document can have one layer and many classes (one annotator's work), or many
+layers and one class (several annotators' outlines of the same thing).
+
+**Color follows meaning.** A feature is drawn in the first of:
+
+1. its own `color`: an exception for one feature, kept but not the usual way to style;
+2. its class's `color`: the usual one, so tumor looks like tumor whoever drew it;
+3. its layer's `color`: the fallback, for features with no class (or a class without a
+   color), and for apps with no classes (wsi-viewer).
+
+A layer's own job is visibility, opacity and lock. An app may offer to color by layer
+instead (to compare annotators, say); the stored colors mean what's above.
+
 ### Classes
 
 | Key | Type | Meaning |
 |-----|------|---------|
 | `name` | string | Unique within the document. Features refer to classes by name. |
-| `color` | string | `#rrggbb`. |
+| `color` | string | `#rrggbb`. Optional: a class without one leaves its features to their layer's color. |
 | `visible` | bool | Default `true`. Written only when `false`. |
+| `category` | code | The broad kind, such as "Morphologically abnormal structure". Optional. See [Codes](#codes). |
+| `code` | code | What it is, such as SNOMED CT "Neoplasm". Optional. |
+| `modifiers` | array of codes | Refinements, such as "Left". Optional. |
 
 A class can be listed without any feature using it (a slide's working class list). A
 feature can also name a class that isn't listed. Readers add it to the end of the list,
-taking the color from the feature's `classification.color`.
+taking the color from the first of its features' `classification.color` that has one, or
+no color. The class list holds a class's only color: a feature's `classification.color`
+is read for that and nothing else, and isn't kept. A different one from the listed class's
+is reported, and the class's is used.
+
+### Codes
+
+A class can say what it is in a standard vocabulary, so it survives conversion and can be
+matched across documents by meaning rather than by spelling. The three keys are DICOM's
+annotation codes, one to one:
+
+| Class key | DICOM (Microscopy Bulk Simple Annotations) |
+|-----------|----------------------|
+| `category` | Annotation Property Category Code Sequence |
+| `code` | Annotation Property Type Code Sequence |
+| `modifiers` | Annotation Property Type Modifier Code Sequence |
+
+Every code has the same shape:
+
+```json
+{ "scheme": "SCT", "value": "108369006", "meaning": "Neoplasm", "schemeVersion": "2025-09",
+  "equivalents": [ { "scheme": "NCIt", "value": "C3262", "meaning": "Neoplasm" } ] }
+```
+
+| Key | Type | Meaning | DICOM |
+|-----|------|---------|-------|
+| `scheme` | string | The coding scheme designator: `SCT`, `NCIt`, `DCM`, or a lab's own. Required. | Coding Scheme Designator |
+| `value` | string | The code. Required. | Code Value (Long Code Value or URN Code Value when it's long) |
+| `meaning` | string | Readable text. Required. | Code Meaning |
+| `schemeVersion` | string | Optional, when the scheme needs one. | Coding Scheme Version |
+| `equivalents` | array of codes | The same concept in other schemes. One level only: an equivalent has no equivalents. | Equivalent Code Sequence |
+
+- All three class keys are optional, and so is each on its own. DICOM requires a category
+  and a type for each annotation group, so its writer fills in what's missing: the local
+  category "Annotation" (scheme `99WSIANN`, private schemes begin with `99`) and a type
+  made from the class's name. `schema/validate.py` warns about a class with a `code` and
+  no `category`.
+- A code is only on the class. A feature names its class, so the thousands of features in
+  a detection layer don't repeat it.
+- Readers drop a code without a scheme, value or meaning, and an equivalent's own
+  equivalents, and report it. Other keys in a code are kept.
 
 ### Layers
 
@@ -79,8 +150,28 @@ taking the color from the feature's `classification.color`.
 | `visible` | bool | `true` | |
 | `locked` | bool | `false` | Its features can't be edited or deleted. Written only when `true` (wsi-viewer has no lock). |
 | `type` | string | `"canvas"` | wsi-viewer's renderer hint. Kept as-is. |
+| `provenance` | object | | Who or what made its features. Optional. See [Provenance](#provenance). |
 | `features` | FeatureCollection, or a bare array of features | | The features, in drawing order. Writers write a FeatureCollection. |
 | anything else | any | | Kept as-is. |
+
+### Provenance
+
+Where a layer's features came from:
+
+```json
+"provenance": { "creator": "Dr. A", "method": "semiautomatic",
+                "algorithm": { "name": "tumor-seg", "version": "1.4" } }
+```
+
+| Key | Type | Meaning | DICOM |
+|-----|------|---------|-------|
+| `creator` | string | The annotator: a name or an id. | Content Creator's Name (the document's: written when every layer that names one names the same) |
+| `method` | string | `"manual"`, `"automatic"` or `"semiautomatic"`. | Annotation Group Generation Type |
+| `algorithm` | `{name, version}` | For automatic and semiautomatic layers: the algorithm. `name` is required, `version` optional. | Annotation Group Algorithm Identification Sequence |
+
+Every key is optional. Readers repair a method in the wrong case and drop what doesn't
+fit, reporting either. `provenance` is an object so it can grow in a later minor version
+(a kit or protocol, a sign-off status): readers keep keys in it they don't know.
 
 ## Features
 
@@ -95,7 +186,7 @@ than WGS 84):
   "properties": {
     "objectType": "annotation",
     "name": "Region 1",
-    "classification": { "name": "Tumor", "color": [200, 50, 50] },
+    "classification": { "name": "Tumor" },
     "created": "2026-11-29T15:04:05.123Z"
   }
 }
@@ -141,8 +232,8 @@ writers write it back.** These are the ones with a defined meaning:
 |----------|------|------|---------|
 | `name` | string | QuPath | Display name. |
 | `description` | string | NDPA, QuPath | Free text about the feature (NDPA's `details`, QuPath's description in `metadata`). |
-| `classification` | `{name, color}` | QuPath | The feature's class. `color` is `[r, g, b]`. |
-| `color` | `[r, g, b]` | QuPath | The feature's own color, above its class's and its layer's. |
+| `classification` | `{name}` | QuPath | The feature's class, by name. Its color is the class list's (see [Classes](#classes)). |
+| `color` | string | QuPath | `#rrggbb`. The feature's own color, above its class's and its layer's. |
 | `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |
 | `isLocked` | bool | QuPath | The feature can't be edited or deleted. |
 | `objectType` | string | QuPath | `"annotation"` or `"detection"`. The QuPath GeoJSON writer adds `"annotation"` when it's missing, so QuPath imports the file. Its presence marks a feature, and a file, as QuPath's. |
@@ -157,8 +248,8 @@ writers write it back.** These are the ones with a defined meaning:
 | `unclosed` | array of integers | Aperio, HALO | Shape hint: which of a polygon's rings are drawn without their closing side (see [Shape hints](#shape-hints)). |
 | `negative` | bool | Aperio, HALO, BioImagene | An exclusion: the feature's area is taken out of its layer's other regions, as Aperio's and HALO's negative regions are. Readers make a negative region inside a polygon of its layer a hole of that polygon, and mark the rest `negative: true`. Absent means false. The library's geometry operations don't apply it yet: they see the feature as drawn. |
 
-Display color is resolved in this order: the feature's `color`, then its
-`classification.color`, then its layer's `color`.
+Display color is resolved in this order: the feature's `color`, then its class's `color`
+(from the class list), then its layer's `color` ([Classes and layers](#classes-and-layers)).
 
 **Values out of range.** A property in the table whose value doesn't fit its type or
 range is **repaired** by readers where that's possible, and **dropped** where it isn't;
@@ -177,17 +268,18 @@ the feature, verbatim, with values as strings. A writer for the same format uses
 restore what it can (an NDPA circle, an Aperio layer's type), and every other writer
 passes them through. [formats.md](formats.md) lists what each reader keeps.
 
-**Colors.** Readers accept `[r, g, b]` (extra values ignored), `"#rrggbb"`, and QuPath's
-older packed ARGB integer, wherever a color appears.
+**Colors.** Every color is written `"#rrggbb"`, in lowercase: layers', classes' and
+features'. Opacity is separate (`fillOpacity`, `opacity`), so there's no alpha. Readers
+accept `[r, g, b]` (extra values ignored), uppercase, and QuPath's older packed ARGB
+integer, wherever a color appears, and rewrite them so.
 
 **QuPath 0.3's spellings.** QuPath 0.3 wrote `object_type` and a classification's
 `colorRGB` (a packed ARGB integer); 0.4 renamed them `objectType` and `color`, and still
 reads the old ones. Readers do too: `object_type` becomes `objectType` (when its value is
 one `objectType` takes), `colorRGB` becomes the classification's `color` (when it has none).
-HALO's GeoJSON export writes these. Writers write `[r, g, b]` in feature
-properties (QuPath's form, the most common in files) and `"#rrggbb"` for layers and
-classes (wsi-viewer's form). wsi-viewer reads a feature's `color` only as a CSS string
-today, so it has to learn to read arrays (see [Gaps](#gaps-in-todays-apps)).
+HALO's GeoJSON export writes these. The QuPath GeoJSON writer writes QuPath's own
+forms: `[r, g, b]`, and each feature's class color on its `classification`, since QuPath
+has no class list.
 
 **Sizes.** Stroke widths, marker sizes and arrowhead sizes are screen pixels: they look
 the same at every zoom. A level-0 option, for figures and export at a fixed scale, may
@@ -292,10 +384,10 @@ it, and a document can carry it in an optional `slide` block:
 - It writes no `wsiAnnotations` block and no `slide` block.
 - Its `radius` check doesn't test roundness yet.
 - It doesn't re-id duplicate feature ids on read.
-
-**wsi-viewer:**
-
-- It reads a feature's `color` only as a CSS string; it has to accept `[r, g, b]` too.
+- It writes QuPath's color forms in features (`[r, g, b]`, and a class color on each
+  feature's `classification`); 1.0 writes `"#rrggbb"`, and a class's color only in the
+  class list. Readers accept both.
+- It has no provenance or codes yet.
 
 ## Decisions
 
@@ -310,6 +402,16 @@ The questions left open in draft 0, settled on 2026-11-29:
 | `radius` check | Also tests that the ring is round. |
 | Slide geometry | An optional `slide` block. The slide itself wins when both are present. |
 | z and focal plane | Not in 1.0; kept as format-named properties. |
-| Feature `color` | Written as `[r, g, b]` (QuPath's form). wsi-viewer learns to read arrays. |
+| Feature `color` | `"#rrggbb"`, like every other color (2026-12-04; was `[r, g, b]`, QuPath's form, which only the QuPath writer writes now). |
 | Size units | Screen px in 1.0; a level-0 option may come later. |
 | Rotated shapes | Not in 1.0; plain polygons. An `angle` hint may come later. |
+
+Settled on 2026-12-04, before tagging 1.0:
+
+| Question | Decision |
+|----------|----------|
+| Class or layer | A class is what a feature is; a layer is how features are organized (provenance, visibility, lock). |
+| Display color | The class's is the usual one; the layer's a fallback; a feature's own an exception. The class list holds the only class color. |
+| Provenance | An optional, open `provenance` object on the layer: creator, method, algorithm. |
+| Codes | Optional `category`, `code` and `modifiers` on a class, DICOM's three; each code with optional `schemeVersion` and one level of `equivalents`. No category is required; DICOM's writer fills one in. |
+| Later (1.1 or after) | A coded value on a feature, kit and sign-off status in provenance, case, part and block identifiers, images other than slides. |

@@ -3,7 +3,9 @@
 // what a format can't hold is reported as a Drop.
 #include <algorithm>
 #include <charconv>
+#include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <map>
@@ -125,11 +127,35 @@ std::string hexColor(Rgb c) {
     return buf;
 }
 
+// A feature color: "#rrggbb" (the model's form) or [r, g, b] (a document built by hand).
 bool rgbOf(yyjson_val* v, Rgb* out) {
+    if (yyjson_is_str(v)) {
+        const std::string s = str(v);
+        if (s.size() != 7 || s[0] != '#') return false;
+        for (size_t i = 1; i < 7; ++i)
+            if (!std::isxdigit(static_cast<unsigned char>(s[i]))) return false;
+        const unsigned long rgb = std::strtoul(s.c_str() + 1, nullptr, 16);
+        *out = {uint8_t((rgb >> 16) & 255), uint8_t((rgb >> 8) & 255), uint8_t(rgb & 255)};
+        return true;
+    }
     if (!yyjson_is_arr(v) || yyjson_arr_size(v) < 3) return false;
     *out = {uint8_t(yyjson_get_num(yyjson_arr_get(v, 0))), uint8_t(yyjson_get_num(yyjson_arr_get(v, 1))),
             uint8_t(yyjson_get_num(yyjson_arr_get(v, 2)))};
     return true;
+}
+
+// The listed class of this name, if any.
+const Class* classNamed(const Document& doc, const std::string& name) {
+    if (name.empty()) return nullptr;
+    for (const Class& c : doc.classes)
+        if (c.name == name) return &c;
+    return nullptr;
+}
+
+// The listed class a feature's classification names, if any.
+const Class* classOf(const Document& doc, const Json& props) {
+    yyjson_val* cls = props.get("classification");
+    return classNamed(doc, str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr));
 }
 
 // openscope-qt's ellipse ring is scaled so its area is the ellipse's: its box is this much
@@ -204,6 +230,13 @@ void foreignBlocks(const Document& doc, const char* own, Drop&& drop) {
         drop("document", "format properties",
              key + "'s own attributes (on " + std::to_string(c.second) + " features, " + std::to_string(c.first) +
                  " layers or the document), kept for writing " + key + " again");
+}
+
+// A layer's provenance (model.md, "Provenance"), where the format has no place for it.
+template <class Drop>
+void provenanceDropped(const Document& doc, const std::string& format, Drop&& drop) {
+    for (const Layer& l : doc.layers)
+        if (l.provenance) drop(l.id, "provenance", format + " has no place for who or what made a layer");
 }
 
 std::vector<std::string> otherProperties(const Json& props, std::initializer_list<const char*> more) {
@@ -351,6 +384,7 @@ FormatWriteResult writeAperio(const Document& input) {
     if (mpp > 0) setAttribute(root, "MicronsPerPixel", fixed(mpp, 6));
 
     if (!doc.classes.empty()) drop("document", "classes", "Aperio has no class list; each feature's class is a region attribute");
+    provenanceDropped(doc, "Aperio", drop);
     foreignBlocks(doc, "aperio", drop);
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
@@ -651,6 +685,7 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
 
     foreignBlocks(doc, "ndpa", drop);
     if (!doc.classes.empty()) drop("document", "classes", "NDPA has no classes");
+    provenanceDropped(doc, "NDPA", drop);
     if (doc.layers.size() > 1) drop("document", "layers", "NDPA has no layers: " + std::to_string(doc.layers.size()) + " merged");
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
@@ -863,6 +898,7 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
     const Document& doc = separated ? *separated : input;
     foreignBlocks(doc, "asap", drop);
     if (!doc.classes.empty()) drop("document", "classes", "ASAP has no class list; its groups are the layers");
+    provenanceDropped(doc, "ASAP", drop);
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
 
@@ -1107,7 +1143,11 @@ FormatWriteResult geojson(const Document& input, bool pretty, bool qupath) {
     else
         for (const Layer& l : doc.layers)
             drop(l.id, "layer style", "GeoJSON has no layers: the name is each feature's \"layer\" property; the style isn't written");
-    if (!doc.classes.empty()) drop("document", "classes", "GeoJSON has no class list; features keep their classification");
+    if (!doc.classes.empty())
+        drop("document", "classes",
+             "GeoJSON has no class list: features keep their class's name and color; codes, classes no feature uses and "
+             "their visibility aren't written");
+    provenanceDropped(doc, qupath ? "QuPath" : "GeoJSON", drop);
     if (doc.slide) drop("document", "slide", "GeoJSON has no slide block: the slide's size and resolution aren't written");
     // A format's blocks on the document and layers, once per format (features keep theirs).
     std::map<std::string, int> blocks;
@@ -1204,11 +1244,30 @@ FormatWriteResult geojson(const Document& input, bool pretty, bool qupath) {
                     }
                 }
             }
-            if (!yyjson_mut_obj_get(props, "color") && !yyjson_mut_obj_get(props, "classification")) {
-                yyjson_mut_val* rgb = yyjson_mut_arr(m.get());
-                for (int v : {int(c.r), int(c.g), int(c.b)}) yyjson_mut_arr_add_int(m.get(), rgb, v);
-                yyjson_mut_obj_add_val(m.get(), props, "color", rgb);
+            // Colors: "#rrggbb" in plain GeoJSON (the model's form), [r, g, b] for QuPath (its
+            // form). With no class list, a class's color goes on each feature's classification,
+            // and a feature with neither a color nor a class gets its layer's.
+            auto colorValue = [&](Rgb x) {
+                if (!qupath) return yyjson_mut_strcpy(m.get(), hexColor(x).c_str());
+                yyjson_mut_val* a = yyjson_mut_arr(m.get());
+                for (int v : {int(x.r), int(x.g), int(x.b)}) yyjson_mut_arr_add_int(m.get(), a, v);
+                return a;
+            };
+            yyjson_val* fprops = yyjson_obj_get(f, "properties");
+            Rgb own;
+            const bool hasOwn = rgbOf(yyjson_obj_get(fprops, "color"), &own);
+            if (hasOwn) {
+                yyjson_mut_obj_remove_key(props, "color");
+                yyjson_mut_obj_add_val(m.get(), props, "color", colorValue(own));
             }
+            yyjson_mut_val* mcls = yyjson_mut_obj_get(props, "classification");
+            if (yyjson_mut_is_obj(mcls)) {
+                yyjson_val* fcls = yyjson_obj_get(fprops, "classification");
+                const Class* k = classNamed(doc, str(yyjson_obj_get(fcls, "name")));
+                yyjson_mut_obj_remove_key(mcls, "color");
+                if (k && k->color) yyjson_mut_obj_add_val(m.get(), mcls, "color", colorValue(*k->color));
+            }
+            if (!hasOwn && !mcls) yyjson_mut_obj_add_val(m.get(), props, "color", colorValue(c));
             yyjson_mut_arr_append(features, mf);
         }
     }
@@ -1320,6 +1379,7 @@ FormatWriteResult writeHistomicstk(const Document& input) {
     const Document& doc = heads ? *heads : input;
     foreignBlocks(doc, "histomicstk", drop);
     if (!doc.classes.empty()) drop("document", "classes", "HistomicsTK has no class list; elements keep their class as group");
+    provenanceDropped(doc, "HistomicsTK", drop);
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
 
@@ -1588,12 +1648,28 @@ std::string binary(const std::vector<T>& v) {
 
 Out dseq(uint32_t tag, std::vector<OutSet> items) { return Out{tag, "SQ", "", std::move(items)}; }
 
-OutSet code(const std::string& value, const std::string& scheme, const std::string& meaning) {
+OutSet code(const std::string& value, const std::string& scheme, const std::string& meaning,
+            const std::string& version = "") {
     OutSet c;
     if (value.size() <= 16) c.push_back(dstr(dicom::tag(0x0008, 0x0100), "SH", value));
+    else if (value.rfind("urn:", 0) == 0 || value.rfind("http:", 0) == 0 || value.rfind("https:", 0) == 0)
+        c.push_back(dstr(dicom::tag(0x0008, 0x0120), "UR", value));
     else c.push_back(dstr(dicom::tag(0x0008, 0x0119), "UC", value));
     c.push_back(dstr(dicom::tag(0x0008, 0x0102), "SH", scheme));
+    if (!version.empty()) c.push_back(dstr(dicom::tag(0x0008, 0x0103), "SH", version));
     c.push_back(dstr(dicom::tag(0x0008, 0x0104), "LO", meaning.substr(0, 64)));
+    return c;
+}
+
+// A model code (model.md, "Codes") as a DICOM code item, its equivalents in an Equivalent
+// Code Sequence.
+OutSet code(const Code& k) {
+    OutSet c = code(k.value, k.scheme, k.meaning, k.schemeVersion);
+    if (!k.equivalents.empty()) {
+        std::vector<OutSet> eq;
+        for (const Code& e : k.equivalents) eq.push_back(code(e.value, e.scheme, e.meaning, e.schemeVersion));
+        c.push_back(Out{dicom::tag(0x0008, 0x0121), "SQ", "", std::move(eq)});
+    }
     return c;
 }
 
@@ -1758,7 +1834,41 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
 
     // ---- what DICOM has no place for ----
     foreignBlocks(doc, "dicom", drop);
-    if (!doc.classes.empty()) drop("document", "classes", "DICOM has no class list; each class is an annotation group");
+    // Each class a feature uses is an annotation group, with its codes and color; the rest of
+    // the class list isn't written.
+    {
+        std::set<std::string> used;
+        for (const Layer& l : doc.layers)
+            for (const Feature& f : l.features) {
+                const Json props(f.properties);
+                yyjson_val* cls = props.get("classification");
+                used.insert(str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr));
+            }
+        std::vector<std::string> unused, hidden, extra;
+        for (const Class& c : doc.classes) {
+            if (!used.count(c.name)) unused.push_back(c.name);
+            else if (!c.visible) hidden.push_back(c.name);
+            if (!c.extra.empty()) extra.push_back(c.name);
+        }
+        if (!unused.empty()) drop("document", "classes", "DICOM has no class list: classes no feature uses aren't written: " + joined(unused));
+        if (!hidden.empty()) drop("document", "classes", "DICOM groups have no visibility: hidden classes written as shown: " + joined(hidden));
+        if (!extra.empty()) drop("document", "classes", "other keys of classes aren't written: " + joined(extra));
+    }
+    // A creator is the document's in DICOM (Content Creator's Name): written when every layer
+    // that names one names the same.
+    std::string creator;
+    {
+        std::set<std::string> creators;
+        for (const Layer& l : doc.layers)
+            if (l.provenance && !l.provenance->creator.empty()) creators.insert(l.provenance->creator);
+        if (creators.size() == 1) creator = *creators.begin();
+        else if (creators.size() > 1)
+            drop("document", "provenance", "DICOM has one creator for the document: the layers' creators (" +
+                                               joined({creators.begin(), creators.end()}) + ") aren't written");
+        for (const Layer& l : doc.layers)
+            if (l.provenance && (!l.provenance->extra.empty() || !l.provenance->algorithmExtra.empty()))
+                drop(l.id, "provenance", "other keys of the provenance aren't written");
+    }
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);
 
@@ -1881,48 +1991,57 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         std::string label = classesOfLayer[g.layer].size() == 1 || g.cls.empty() ? l.name : g.cls;
         if (label.empty()) label = !g.cls.empty() ? g.cls : "Group " + std::to_string(gi + 1);
         item.push_back(dstr(tag(0x006A, 0x0005), "LO", label.substr(0, 64)));
-        const std::string gen = oneToOne ? str(yyjson_obj_get(kg, "AnnotationGroupGenerationType")) : "";
+        // Provenance: the method as the generation type (manual when there's none), and the
+        // algorithm, as the reader kept it while its name and version are the same, else new.
+        const Provenance* prov = l.provenance ? &*l.provenance : nullptr;
+        std::string gen = prov ? prov->method : "";
+        for (char& ch : gen) ch = char(std::toupper(static_cast<unsigned char>(ch)));
         item.push_back(dstr(tag(0x006A, 0x0007), "CS", gen.empty() ? "MANUAL" : gen));
-        if (oneToOne)
-            if (yyjson_val* algo = yyjson_obj_get(kg, "AnnotationGroupAlgorithmIdentificationSequence"); algo) {
-                Out e;
-                if (keptElement("AnnotationGroupAlgorithmIdentificationSequence", algo, &e)) item.push_back(e);
-            }
-        // Codes: the kept ones while the kept type is still the group's class, else a local
-        // code for the class (or the label).
-        Out category, typeCode;
-        yyjson_val* keptTypeSeq = yyjson_is_obj(kg) ? yyjson_obj_get(kg, "AnnotationPropertyTypeCodeSequence") : nullptr;
-        const std::string keptMeaning =
-            str(yyjson_obj_get(yyjson_is_arr(keptTypeSeq) ? yyjson_arr_get_first(keptTypeSeq) : nullptr, "CodeMeaning"));
-        const bool keptCodes = yyjson_is_obj(kg) && (g.cls.empty() || g.cls == keptMeaning) &&
-                               keptElement("AnnotationPropertyCategoryCodeSequence",
-                                           yyjson_obj_get(kg, "AnnotationPropertyCategoryCodeSequence"), &category) &&
-                               keptElement("AnnotationPropertyTypeCodeSequence",
-                                           yyjson_obj_get(kg, "AnnotationPropertyTypeCodeSequence"), &typeCode);
-        if (!keptCodes) {
-            category = dseq(tag(0x006A, 0x0009), {code("annotation", "99WSIANN", "Annotation")});
-            const std::string meaning = g.cls.empty() ? label : g.cls;
-            typeCode = dseq(tag(0x006A, 0x000A), {code(meaning.substr(0, 64), "99WSIANN", meaning)});
+        if ((prov && prov->hasAlgorithm) || (!gen.empty() && gen != "MANUAL")) {
+            const std::string name = prov && prov->hasAlgorithm ? prov->algorithmName : "unknown";
+            const std::string version = prov && prov->hasAlgorithm && !prov->algorithmVersion.empty() ? prov->algorithmVersion
+                                                                                                       : "unknown";
+            yyjson_val* algo = oneToOne ? yyjson_obj_get(kg, "AnnotationGroupAlgorithmIdentificationSequence") : nullptr;
+            yyjson_val* first = yyjson_is_arr(algo) ? yyjson_arr_get_first(algo) : nullptr;
+            Out e;
+            if (!(first && str(yyjson_obj_get(first, "AlgorithmName")) == name &&
+                  str(yyjson_obj_get(first, "AlgorithmVersion")) == version &&
+                  keptElement("AnnotationGroupAlgorithmIdentificationSequence", algo, &e)))
+                e = dseq(tag(0x006A, 0x0008), {{dseq(tag(0x0066, 0x002F), {code("algorithm", "99WSIANN", "Algorithm")}),
+                                                 dstr(tag(0x0066, 0x0031), "LO", version.substr(0, 64)),
+                                                 dstr(tag(0x0066, 0x0036), "LO", name.substr(0, 64))}});
+            item.push_back(e);
         }
-        item.push_back(category);
-        item.push_back(typeCode);
+        // Codes: the class's (model.md, "Codes"); a local one for what it doesn't have: the
+        // category "Annotation", and a type made from the class's name (or the label).
+        const Class* klass = classNamed(doc, g.cls);
+        if (klass && klass->category) item.push_back(dseq(tag(0x006A, 0x0009), {code(*klass->category)}));
+        else item.push_back(dseq(tag(0x006A, 0x0009), {code("annotation", "99WSIANN", "Annotation")}));
+        if (klass && klass->code) {
+            item.push_back(dseq(tag(0x006A, 0x000A), {code(*klass->code)}));
+        } else {
+            const std::string meaning = g.cls.empty() ? label : g.cls;
+            item.push_back(dseq(tag(0x006A, 0x000A), {code(meaning.substr(0, 64), "99WSIANN", meaning)}));
+        }
+        if (klass && !klass->modifiers.empty()) {
+            std::vector<OutSet> ms;
+            for (const Code& m : klass->modifiers) ms.push_back(code(m));
+            item.push_back(dseq(tag(0x006A, 0x000B), std::move(ms)));
+        }
         item.push_back(Out{tag(0x006A, 0x000C), "UL", binary(std::vector<uint32_t>{uint32_t(g.annotations.size())}), {}});
         item.push_back(dstr(tag(0x006A, 0x000D), "CS", "YES"));
         item.push_back(dstr(tag(0x006A, 0x000F), "CS", "YES"));
         item.push_back(dstr(tag(0x0070, 0x0023), "CS", g.type));
 
         // Color: the class's, else the layer's; features' own colors are lost.
-        Rgb color = l.color;
+        const Rgb color = klass && klass->color ? *klass->color : l.color;
         bool own = false, differ = false;
         for (const Feature* f : g.features) {
             const Json p(f->properties);
-            yyjson_val* cls = p.get("classification");
             Rgb c;
             if (rgbOf(p.get("color"), &c)) {
                 own = true;
-                differ = differ || !(c == l.color);
-            } else if (yyjson_is_obj(cls) && rgbOf(yyjson_obj_get(cls, "color"), &c)) {
-                color = c;
+                differ = differ || !(c == color);
             }
         }
         if (own && differ) drop(l.id, "color", "DICOM colors annotation groups, not annotations: features' own colors not written");
@@ -2038,7 +2157,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         dseq(tag(0x006A, 0x0002), items),
         dstr(tag(0x0070, 0x0080), "CS", "ANNOTATIONS"),
         dstr(tag(0x0070, 0x0081), "LO", "Annotations written by wsi-annotations"),
-        dstr(tag(0x0070, 0x0084), "PN", ""),
+        dstr(tag(0x0070, 0x0084), "PN", creator),
     };
     if (!studyDescription.empty()) ds.push_back(dstr(tag(0x0008, 0x1030), "LO", studyDescription));
     OutSet ref{dstr(tag(0x0008, 0x1150), "UI", refClass.empty() ? kWsiSopClass : refClass),

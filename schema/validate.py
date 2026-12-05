@@ -8,9 +8,11 @@ Errors (the document is invalid):
   - duplicate layer ids, feature ids (across all layers) or class names;
   - a ring that isn't closed (its last position must repeat the first).
 
-Warnings (valid, but a reader will ignore something):
+Warnings (valid, but a reader will ignore something, or a writer fill something in):
   - a shape hint (radius, shape) that doesn't fit its geometry (model.md, "Shape hints");
-  - an unclosed hint naming a ring the polygon doesn't have.
+  - an unclosed hint naming a ring the polygon doesn't have;
+  - a class with a code but no category: DICOM needs both, so its writer uses a local
+    category (model.md, "Codes").
 
 Schema tests live in schema/tests/: every file in valid/ must pass, and every file in
 invalid/ must fail. A test file's top-level "_expect" names a substring of the error it
@@ -145,6 +147,11 @@ def hint_warnings(doc):
     return warnings
 
 
+def class_warnings(doc):
+    return [f"/classes/{i}: class {c['name']!r} has a code but no category; DICOM's writer uses a local one"
+            for i, c in enumerate(doc.get("classes") or []) if "code" in c and "category" not in c]
+
+
 def hint_problem(geometry, props):
     if geometry.get("type") != "Polygon" or len(geometry.get("coordinates", [])) != 1:
         return "not a single polygon without holes"
@@ -202,7 +209,7 @@ def check(doc):
     errors = schema_errors(validator, doc)
     if isinstance(doc, dict) and not errors:
         errors += semantic_errors(doc)
-    warnings = hint_warnings(doc) if isinstance(doc, dict) and not errors else []
+    warnings = hint_warnings(doc) + class_warnings(doc) if isinstance(doc, dict) and not errors else []
     return errors, warnings
 
 

@@ -9,9 +9,12 @@ Python) is separate: several library versions read the same spec.
 The first release, under GPL-3.0-or-later.
 
 **Model.** One canonical model: GeoJSON features in level-0 pixels, an open property bag,
-layers and a class list, with a JSON Schema (`schema/`). Holes are interior rings; shape
-hints (rectangle, ellipse, spline), arrows and their heads, and measures are properties.
-Spec version 1.0.
+layers and a class list, with a JSON Schema (`schema/`). A class is what a feature is,
+with optional codes (DICOM's category, type and modifiers, and their equivalents in other
+schemes); a layer is how features are organized, with optional provenance (creator,
+method, algorithm). Every color is `#rrggbb`. Holes are interior rings; shape hints
+(rectangle, ellipse, spline), arrows and their heads, and measures are properties. Spec
+version 1.0.
 
 **Reading.** Canonical JSON; plain and QuPath GeoJSON (0.3 and 0.7 spellings, metadata
 descriptions and arrowheads, repeated keys); Aperio ImageScope XML; Hamamatsu NDPA (with

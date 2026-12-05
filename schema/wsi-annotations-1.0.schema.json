@@ -49,26 +49,70 @@
     },
 
     "hexColor": {
-      "description": "Layer and class colors: wsi-viewer's form.",
+      "description": "Every color: \"#rrggbb\". Readers also accept [r, g, b] and QuPath's packed integer, and write this.",
       "type": "string",
       "pattern": "^#[0-9a-fA-F]{6}$"
-    },
-    "rgbColor": {
-      "description": "Feature colors: QuPath's form.",
-      "type": "array",
-      "items": { "type": "integer", "minimum": 0, "maximum": 255 },
-      "minItems": 3,
-      "maxItems": 3
     },
     "unit": { "type": "number", "minimum": 0, "maximum": 1 },
 
     "class": {
+      "description": "What a feature is (model.md, \"Classes\"). A class without a color leaves its features to their layer's.",
       "type": "object",
-      "required": ["name", "color"],
+      "required": ["name"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "color": { "$ref": "#/$defs/hexColor" },
-        "visible": { "type": "boolean" }
+        "visible": { "type": "boolean" },
+        "category": { "$ref": "#/$defs/code", "description": "The broad kind (DICOM's Annotation Property Category)." },
+        "code": { "$ref": "#/$defs/code", "description": "What it is (DICOM's Annotation Property Type)." },
+        "modifiers": {
+          "description": "Refinements (DICOM's Annotation Property Type Modifiers).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/code" }
+        }
+      }
+    },
+
+    "codeFields": {
+      "type": "object",
+      "required": ["scheme", "value", "meaning"],
+      "properties": {
+        "scheme": { "description": "The coding scheme designator: SCT, NCIt, DCM, a lab's own.", "type": "string", "minLength": 1 },
+        "value": { "type": "string", "minLength": 1 },
+        "meaning": { "type": "string", "minLength": 1 },
+        "schemeVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "code": {
+      "description": "A coded concept (model.md, \"Codes\"), with the same concept in other schemes.",
+      "$ref": "#/$defs/codeFields",
+      "properties": {
+        "equivalents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/equivalent" }
+        }
+      }
+    },
+    "equivalent": {
+      "description": "One level only: an equivalent has no equivalents.",
+      "$ref": "#/$defs/codeFields",
+      "not": { "required": ["equivalents"] }
+    },
+
+    "provenance": {
+      "description": "Who or what made a layer's features (model.md, \"Provenance\"). Open: other keys are kept.",
+      "type": "object",
+      "properties": {
+        "creator": { "type": "string", "minLength": 1 },
+        "method": { "enum": ["manual", "automatic", "semiautomatic"] },
+        "algorithm": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        }
       }
     },
 
@@ -85,6 +129,7 @@
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
         "type": { "type": "string" },
+        "provenance": { "$ref": "#/$defs/provenance" },
         "features": { "$ref": "#/$defs/featureCollection" }
       }
     },
@@ -175,14 +220,15 @@
         "name": { "type": "string" },
         "description": { "type": "string" },
         "classification": {
+          "description": "The feature's class, by name. Its color is the class list's: readers take one here only to add a class the list doesn't have, and writers leave it out.",
           "type": "object",
           "required": ["name"],
           "properties": {
-            "name": { "type": "string", "minLength": 1 },
-            "color": { "$ref": "#/$defs/rgbColor" }
-          }
+            "name": { "type": "string", "minLength": 1 }
+          },
+          "not": { "required": ["color"] }
         },
-        "color": { "$ref": "#/$defs/rgbColor" },
+        "color": { "$ref": "#/$defs/hexColor" },
         "fillOpacity": { "$ref": "#/$defs/unit" },
         "strokeWidth": { "type": "number", "minimum": 0 },
         "isLocked": { "type": "boolean" },

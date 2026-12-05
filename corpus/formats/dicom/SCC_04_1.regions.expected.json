@@ -2,6 +2,60 @@
   "wsiAnnotations": {
     "version": "1.0"
   },
+  "classes": [
+    {
+      "name": "Epidermis",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical Structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "55988001",
+        "meaning": "Epidermis"
+      }
+    },
+    {
+      "name": "Dermis",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical Structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "53534000",
+        "meaning": "Dermis"
+      }
+    },
+    {
+      "name": "Squamous Cell Carcinoma",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically Abnormal Structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "1162767002",
+        "meaning": "Squamous Cell Carcinoma"
+      }
+    },
+    {
+      "name": "Inflammation and/or necrosis",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically Abnormal Structure"
+      },
+      "code": {
+        "scheme": "99MP",
+        "value": "316010",
+        "meaning": "Inflammation and/or necrosis"
+      }
+    }
+  ],
   "dicom": {
     "SpecificCharacterSet": "ISO_IR 192",
     "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
@@ -54,6 +108,10 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "creator": "Fragoso^Marco",
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 1,
@@ -64,21 +122,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.12654357152373462251513751672003066",
           "AnnotationGroupLabel": "Epidermis",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical Structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "55988001",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Epidermis"
-            }
-          ],
           "NumberOfAnnotations": 10,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYGON"
@@ -2907,6 +2950,10 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "creator": "Fragoso^Marco",
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 2,
@@ -2917,21 +2964,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.15472062291402728370633163295440826",
           "AnnotationGroupLabel": "Dermis",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical Structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "53534000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Dermis"
-            }
-          ],
           "NumberOfAnnotations": 5,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYGON"
@@ -5272,6 +5304,10 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "creator": "Fragoso^Marco",
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 3,
@@ -5282,21 +5318,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.62907991592372183793857279043461490",
           "AnnotationGroupLabel": "SCC",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "49755003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Morphologically Abnormal Structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "1162767002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Squamous Cell Carcinoma"
-            }
-          ],
           "NumberOfAnnotations": 24,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYGON"
@@ -18201,6 +18222,10 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "creator": "Fragoso^Marco",
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 4,
@@ -18211,21 +18236,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.1703414663941871203307827032035057",
           "AnnotationGroupLabel": "Inflamm/Necrosis",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "49755003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Morphologically Abnormal Structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "316010",
-              "CodingSchemeDesignator": "99MP",
-              "CodeMeaning": "Inflammation and/or necrosis"
-            }
-          ],
           "NumberOfAnnotations": 11,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYGON"

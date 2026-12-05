@@ -68,6 +68,11 @@ def hex_to_rgb(text):
     return [int(s[i:i + 2], 16) for i in (0, 2, 4)]
 
 
+def rgb_hex(rgb):
+    """A color as the model writes it: "#rrggbb", lowercase."""
+    return "#%02x%02x%02x" % tuple(int(round(c)) for c in rgb[:3])
+
+
 def layer(lid, name, color, features, extra=None, *, visible=True, locked=False, fill_opacity=0.0):
     out = {
         "id": lid,
@@ -235,7 +240,7 @@ def read_aperio(path, slide):
                 elif column == "Class" and at.get("Value"):
                     props["classification"] = {"name": at.get("Value")}
                 elif column == "Color" and len(at.get("Value") or "") == 7:
-                    props["color"] = hex_to_rgb(at.get("Value"))
+                    props["color"] = rgb_hex(hex_to_rgb(at.get("Value")))
             props["aperio"] = region_props
             features.append(feature(fid, geom[0], geom[1], props))
 
@@ -378,7 +383,7 @@ def read_asap(path, slide):
         if group != "None" and group not in groups:
             warnings.append(f"annotation {fid} is in group {group}, which isn't defined; read as ungrouped")
         if group == "None" or group not in groups:
-            props["color"] = hex_to_rgb(a.get("Color") or ASAP_YELLOW)
+            props["color"] = rgb_hex(hex_to_rgb(a.get("Color") or ASAP_YELLOW))
             props["asap"] = {"attributes": dict(a.attrib)}
             ungrouped.append(feature(fid, geom[0], geom[1], props))
         else:
@@ -491,7 +496,7 @@ def read_histomicstk(path, slide):
             if isinstance(e.get("lineColor"), str):
                 c = dsa_color(e["lineColor"])
                 if c:
-                    props["color"] = c[0]
+                    props["color"] = rgb_hex(c[0])
                 else:
                     warnings.append(f"{fid} has an unreadable lineColor")
             if isinstance(e.get("fillColor"), str):
@@ -710,14 +715,66 @@ def read_dicom(path, slide):
     for t in ds.keys():
         if t >> 16 == 0x006A and t not in DICOM_NAMED:
             kept[dicom_key(t)] = dicom_value(ds, t, utf8)
+    creator = dicom_text(ds, 0x00700084, utf8)
 
+    def code_of(item, top=True):
+        """model.md, "Codes": a code item as {scheme, value, meaning, schemeVersion?,
+        equivalents?}, or None when it lacks a value, scheme or meaning."""
+        value = (dicom_text(item, 0x00080100, utf8) or dicom_text(item, 0x00080119, utf8)
+                 or dicom_text(item, 0x00080120, utf8))
+        c = {"scheme": dicom_text(item, 0x00080102, utf8), "value": value,
+             "meaning": dicom_text(item, 0x00080104, utf8)}
+        if not all(c.values()):
+            return None
+        if dicom_text(item, 0x00080103, utf8):
+            c["schemeVersion"] = dicom_text(item, 0x00080103, utf8)
+        if top and 0x00080121 in item:
+            eq = [q for q in (code_of(e, False) for e in item[0x00080121].value) if q]
+            if eq:
+                c["equivalents"] = eq
+        return c
+
+    def first_code(g, tag):
+        items = g[tag].value if tag in g else []
+        return code_of(items[0]) if items else None
+
+    classes = []
     layers = []
     for gi, g in enumerate(ds[0x006A0002].value if 0x006A0002 in ds else [], 1):
         number = dicom_nums(g, 0x0040A180)
         lid = str(int(number[0]) if number else gi)
         label = dicom_text(g, 0x006A0005, utf8)
         lab = dicom_nums(g, 0x0062000D)
-        extra = {"group": dicom_json(g, utf8, (0x00660016, 0x00660022, 0x00660040, 0x00660121))}
+        extra = {"group": dicom_json(g, utf8, (0x00660016, 0x00660022, 0x00660040, 0x00660121, 0x006A0007,
+                                               0x006A0009, 0x006A000A, 0x006A000B))}
+        provenance = {}
+        if creator:
+            provenance["creator"] = creator
+        gen = dicom_text(g, 0x006A0007, utf8).lower()
+        if gen in ("manual", "automatic", "semiautomatic"):
+            provenance["method"] = gen
+        elif gen:
+            warnings.append(f"group {lid} has generation type {gen}; left out")
+        algo = g[0x006A0008].value if 0x006A0008 in g else []
+        if algo and dicom_text(algo[0], 0x00660036, utf8):
+            provenance["algorithm"] = {"name": dicom_text(algo[0], 0x00660036, utf8)}
+            if dicom_text(algo[0], 0x00660031, utf8):
+                provenance["algorithm"]["version"] = dicom_text(algo[0], 0x00660031, utf8)
+        type_name = dicom_text(g[0x006A000A].value[0], 0x00080104, utf8) if g.get(0x006A000A) and g[0x006A000A].value else ""
+        if type_name:
+            k = {"name": type_name}
+            for key, tag in (("category", 0x006A0009), ("code", 0x006A000A)):
+                c = first_code(g, tag)
+                if c:
+                    k[key] = c
+            mods = [q for q in (code_of(m) for m in (g[0x006A000B].value if 0x006A000B in g else [])) if q]
+            if mods:
+                k["modifiers"] = mods
+            same = next((c for c in classes if c["name"] == type_name), None)
+            if same is None:
+                classes.append(k)
+            elif same != k:
+                warnings.append(f"group {lid}'s codes for {type_name} aren't the earlier group's")
         measures = g[0x00660121].value if 0x00660121 in g else []
         if 0x00660121 in g:
             extra["measurements"] = [dicom_json(m, utf8, (0x00660132,)) for m in measures]
@@ -821,9 +878,13 @@ def read_dicom(path, slide):
             if measured[i]:
                 props["dicom"] = {"measurements": measured[i]}
             features.append(feature(fid, geom[0], geom[1], props))
+        layer_extra = {"provenance": provenance} if provenance else {}
+        layer_extra["dicom"] = extra
         layers.append(layer(f"dicom_{lid}", label or f"Group {lid}",
-                            lab_to_rgb(lab) if len(lab) == 3 else "#ffff00", features, {"dicom": extra}))
-    return document(dict(slide or {}), layers, {"dicom": kept}), warnings
+                            lab_to_rgb(lab) if len(lab) == 3 else "#ffff00", features, layer_extra))
+    doc_extra = {"classes": classes} if classes else {}
+    doc_extra["dicom"] = kept
+    return document(dict(slide or {}), layers, doc_extra), warnings
 
 
 # ---- Plain and QuPath GeoJSON ---------------------------------------------------
@@ -854,17 +915,25 @@ def read_geojson(path, slide):
         if "object_type" in props and "objectType" not in props and \
                 str(props["object_type"]).lower() in ("annotation", "detection"):
             props["objectType"] = str(props.pop("object_type")).lower()
+        if isinstance(props.get("color"), list):
+            props["color"] = rgb_hex(props["color"])
         cls = props.get("classification")
         if isinstance(cls, dict) and cls.get("name"):
+            # Its color only adds the class to the list (the first feature's with one); the
+            # class list holds the one class color, so it isn't kept on the feature.
             cls = dict(cls)
-            if isinstance(cls.get("colorRGB"), int) and "color" not in cls:
-                argb = cls.pop("colorRGB") & 0xFFFFFFFF
-                cls["color"] = [(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]
+            color = cls.pop("color", None)
+            argb = cls.pop("colorRGB", None)
+            if color is None and isinstance(argb, int):
+                argb &= 0xFFFFFFFF
+                color = [(argb >> 16) & 255, (argb >> 8) & 255, argb & 255]
             props["classification"] = cls
             if cls["name"] not in seen:
                 seen.add(cls["name"])
-                c = cls.get("color", [128, 128, 128])
-                classes.append({"name": cls["name"], "color": "#%02x%02x%02x" % tuple(c[:3])})
+                classes.append({"name": cls["name"]})
+            entry = next(c for c in classes if c["name"] == cls["name"])
+            if color is not None and "color" not in entry:
+                entry["color"] = rgb_hex(color)
         meta = props.get("metadata")
         if isinstance(meta, dict):
             meta, moved = dict(meta), False
@@ -929,7 +998,7 @@ def read_ndpa(path, slide):
         if details:
             props["description"] = details
         if ann.get("color"):
-            props["color"] = hex_to_rgb(ann.get("color"))
+            props["color"] = rgb_hex(hex_to_rgb(ann.get("color")))
 
         kind = ann.get("type")
         get = lambda tag: ann.findtext(tag)
