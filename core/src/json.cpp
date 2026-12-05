@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string_view>
 #include <unordered_map>
@@ -169,7 +170,7 @@ std::string hex(Rgb c) {
 
 // ---- defined properties ------------------------------------------------------------------
 
-// Normalized: an accepted form rewritten in the written form (a color as [r, g, b]), not reported.
+// Normalized: an accepted form rewritten in the written form (a color as "#rrggbb"), not reported.
 enum class Verdict { Valid, Normalized, Repaired, Invalid };
 
 enum class Kind { String, Bool, Range, Positive, Enum, Timestamp, Color };
@@ -330,16 +331,12 @@ bool repairTimestamp(const std::string& s, std::string* out) {
     return true;
 }
 
-// [r, g, b] with integers 0-255 is valid; the other forms model.md accepts (#rrggbb, extra
-// values, a packed integer) are normalized.
+// "#rrggbb" in lowercase is valid; the other forms model.md accepts ([r, g, b], extra values,
+// a packed integer, uppercase) are normalized.
 Verdict checkColor(yyjson_val* v, std::string* now, Rgb* rgb) {
     if (!parseColor(v, rgb)) return Verdict::Invalid;
-    bool exact = yyjson_is_arr(v) && yyjson_arr_size(v) == 3;
-    size_t idx, max;
-    yyjson_val* e;
-    if (exact) yyjson_arr_foreach(v, idx, max, e) exact = exact && yyjson_is_int(e);
-    if (exact) return Verdict::Valid;
-    *now = "[" + std::to_string(rgb->r) + "," + std::to_string(rgb->g) + "," + std::to_string(rgb->b) + "]";
+    if (yyjson_is_str(v) && str(v) == hex(*rgb)) return Verdict::Valid;
+    *now = "\"" + hex(*rgb) + "\"";
     return Verdict::Normalized;
 }
 
@@ -853,13 +850,28 @@ private:
                     warn("duplicate-class", "class " + k.name + " is listed twice; the first is kept", path);
                     continue;
                 }
-                if (!parseColor(yyjson_obj_get(c, "color"), &k.color)) {
-                    k.color = {128, 128, 128};
-                    warn("bad-color", "class " + k.name + " has no usable color; gray used", path + "/color");
+                if (yyjson_val* col = yyjson_obj_get(c, "color")) {
+                    Rgb rgb;
+                    if (parseColor(col, &rgb)) k.color = rgb;
+                    else warn("bad-color", "class " + k.name + " has no usable color; its features take their layer's", path + "/color");
                 }
                 if (yyjson_val* vis = yyjson_obj_get(c, "visible"); yyjson_is_bool(vis)) k.visible = yyjson_get_bool(vis);
-                k.extra = extras(c, {"name", "color", "visible"});
+                if (yyjson_val* v = yyjson_obj_get(c, "category")) k.category = readCode(v, path + "/category");
+                if (yyjson_val* v = yyjson_obj_get(c, "code")) k.code = readCode(v, path + "/code");
+                if (yyjson_val* v = yyjson_obj_get(c, "modifiers")) {
+                    if (!yyjson_is_arr(v)) {
+                        warn("property-dropped", "modifiers " + toText(v) + " dropped: not a list of codes", path + "/modifiers");
+                    } else {
+                        size_t i, n;
+                        yyjson_val* e;
+                        yyjson_arr_foreach(v, i, n, e) {
+                            if (auto q = readCode(e, path + "/modifiers/" + std::to_string(i))) k.modifiers.push_back(*q);
+                        }
+                    }
+                }
+                k.extra = extras(c, {"name", "color", "visible", "category", "code", "modifiers"});
                 classNames_.insert(k.name);
+                listedColor_[k.name] = k.color;
                 doc->classes.push_back(std::move(k));
             }
         }
@@ -918,8 +930,9 @@ private:
         if (yyjson_val* v = yyjson_obj_get(l, "visible"); yyjson_is_bool(v)) layer.visible = yyjson_get_bool(v);
         if (yyjson_val* v = yyjson_obj_get(l, "locked"); yyjson_is_bool(v)) layer.locked = yyjson_get_bool(v);
         if (yyjson_val* v = yyjson_obj_get(l, "type"); yyjson_is_str(v)) layer.type = str(v);
+        if (yyjson_val* v = yyjson_obj_get(l, "provenance")) layer.provenance = readProvenance(v, path + "/provenance");
         layer.extra = extras(l, {"id", "name", "color", "fillOpacity", "strokeWidth", "opacity", "visible", "locked",
-                                 "type", "features"});
+                                 "type", "provenance", "features"});
         yyjson_val* f = yyjson_obj_get(l, "features");
         std::string fpath = path + "/features";
         if (yyjson_is_obj(f)) {
@@ -989,7 +1002,7 @@ private:
 
     // model.md, "Values out of range": unknown properties are kept as they are; a defined
     // property whose value doesn't fit its type or range is repaired where it can be and
-    // dropped where it can't, and either way reported. Colors always become [r, g, b].
+    // dropped where it can't, and either way reported. Colors always become "#rrggbb".
     std::string readProperties(yyjson_val* props, const Geometry& geom, const std::string& path) {
         std::vector<Change> changes;
         auto repaired = [&](bool inCls, const char* key, yyjson_val* was, std::string now) {
@@ -1087,9 +1100,11 @@ private:
         }
 
         // classification: {name, color}. A bare string is QuPath's older form of it.
+        // Its color is read only to add a class the list doesn't have (model.md, "Classes"),
+        // and never kept: the class list holds the one class color.
         yyjson_val* cls = yyjson_obj_get(props, "classification");
         std::string className;
-        Rgb classColor{128, 128, 128};
+        std::optional<Rgb> classColor;
         if (yyjson_is_str(cls) && yyjson_get_len(cls) > 0) {
             className = str(cls);
             repaired(false, "classification", cls, toText(cls).insert(0, "{\"name\":") + "}");
@@ -1100,22 +1115,21 @@ private:
             } else {
                 className = str(name);
                 // QuPath 0.3's colorRGB (a packed ARGB integer) is the color when there's none.
-                if (yyjson_val* rgb = yyjson_obj_get(cls, "colorRGB"); rgb && !yyjson_obj_get(cls, "color")) {
-                    std::string now;
-                    if (checkColor(rgb, &now, &classColor) != Verdict::Invalid) {
-                        normalized(true, "color", now);
-                        changes.push_back({true, "colorRGB", std::nullopt});
-                    }
+                yyjson_val* c = yyjson_obj_get(cls, "color");
+                if (yyjson_val* rgb = yyjson_obj_get(cls, "colorRGB"); rgb && !c) c = rgb;
+                if (c) {
+                    Rgb rgb;
+                    if (parseColor(c, &rgb)) classColor = rgb;
+                    else dropped(true, "color", c, "not a color");
                 }
-                if (yyjson_val* c = yyjson_obj_get(cls, "color")) {
-                    std::string now;
-                    switch (checkColor(c, &now, &classColor)) {
-                    case Verdict::Valid: break;
-                    case Verdict::Normalized: normalized(true, "color", now); break;
-                    case Verdict::Repaired: repaired(true, "color", c, now); break;
-                    case Verdict::Invalid: dropped(true, "color", c, "not a color"); break;
-                    }
-                }
+                for (const char* key : {"color", "colorRGB"})
+                    if (yyjson_obj_get(cls, key)) changes.push_back({true, key, std::nullopt});
+                if (auto it = listedColor_.find(className); classColor && it != listedColor_.end() && it->second &&
+                                                            !(*it->second == *classColor))
+                    warn("class-color-differs",
+                         "classification color " + hex(*classColor) + " isn't class " + className + "'s " +
+                             hex(*it->second) + "; the class's is used",
+                         path + "/classification/color");
             }
         }
         if (!className.empty()) featureClasses_.push_back({className, classColor});
@@ -1172,22 +1186,104 @@ private:
     }
 
     // model.md: a feature can name a class that isn't listed; readers add it to the end of
-    // the list, taking the color from the feature's classification.color.
+    // the list, taking the color from the first of its features' classification.color that
+    // has one (none: no color, so its features take their layer's).
     void addUnlistedClasses(Document* doc) {
+        std::map<std::string, size_t> added;
         for (const auto& [name, color] : featureClasses_) {
+            if (auto it = added.find(name); it != added.end()) {
+                if (!doc->classes[it->second].color) doc->classes[it->second].color = color;
+                continue;
+            }
             if (classNames_.count(name)) continue;
             classNames_.insert(name);
             Class k;
             k.name = name;
             k.color = color;
+            added[name] = doc->classes.size();
             doc->classes.push_back(std::move(k));
         }
+    }
+
+    // model.md, "Codes": {scheme, value, meaning, schemeVersion?, equivalents?}. One that
+    // lacks a scheme, value or meaning is dropped; an equivalent's own equivalents too.
+    std::optional<Code> readCode(yyjson_val* v, const std::string& path, bool top = true) {
+        auto field = [&](const char* k) {
+            yyjson_val* f = yyjson_obj_get(v, k);
+            return yyjson_is_str(f) ? str(f) : std::string();
+        };
+        Code c;
+        if (yyjson_is_obj(v)) {
+            c.scheme = field("scheme");
+            c.value = field("value");
+            c.meaning = field("meaning");
+        }
+        if (c.scheme.empty() || c.value.empty() || c.meaning.empty()) {
+            warn("property-dropped", "code " + toText(v) + " dropped: not {scheme, value, meaning}", path);
+            return std::nullopt;
+        }
+        if (yyjson_val* sv = yyjson_obj_get(v, "schemeVersion"); yyjson_is_str(sv)) c.schemeVersion = str(sv);
+        else if (sv) warn("property-dropped", "schemeVersion " + toText(sv) + " dropped: not a string", path + "/schemeVersion");
+        if (yyjson_val* eq = yyjson_obj_get(v, "equivalents")) {
+            if (!top) {
+                warn("property-dropped", "an equivalent's equivalents dropped: one level only", path + "/equivalents");
+            } else if (!yyjson_is_arr(eq)) {
+                warn("property-dropped", "equivalents " + toText(eq) + " dropped: not a list of codes", path + "/equivalents");
+            } else {
+                size_t i, max;
+                yyjson_val* e;
+                yyjson_arr_foreach(eq, i, max, e) {
+                    if (auto q = readCode(e, path + "/equivalents/" + std::to_string(i), false)) c.equivalents.push_back(*q);
+                }
+            }
+        }
+        c.extra = extras(v, {"scheme", "value", "meaning", "schemeVersion", "equivalents"});
+        return c;
+    }
+
+    // model.md, "Provenance": {creator?, method?, algorithm?: {name, version?}}, open for more.
+    std::optional<Provenance> readProvenance(yyjson_val* v, const std::string& path) {
+        if (!yyjson_is_obj(v)) {
+            warn("property-dropped", "provenance " + toText(v) + " dropped: not an object", path);
+            return std::nullopt;
+        }
+        Provenance p;
+        if (yyjson_val* c = yyjson_obj_get(v, "creator"); yyjson_is_str(c)) p.creator = str(c);
+        else if (c) warn("property-dropped", "creator " + toText(c) + " dropped: not a string", path + "/creator");
+        if (yyjson_val* m = yyjson_obj_get(v, "method"); yyjson_is_str(m)) {
+            std::string s = str(m);
+            for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            if (s == "manual" || s == "automatic" || s == "semiautomatic") {
+                p.method = s;
+                if (s != str(m)) warn("property-repaired", "method " + toText(m) + " repaired to \"" + s + "\"", path + "/method");
+            } else {
+                warn("property-dropped", "method " + toText(m) + " dropped: not manual, automatic or semiautomatic",
+                     path + "/method");
+            }
+        } else if (m) {
+            warn("property-dropped", "method " + toText(m) + " dropped: not manual, automatic or semiautomatic", path + "/method");
+        }
+        if (yyjson_val* a = yyjson_obj_get(v, "algorithm")) {
+            yyjson_val* name = yyjson_obj_get(a, "name");
+            if (!yyjson_is_obj(a) || !yyjson_is_str(name) || yyjson_get_len(name) == 0) {
+                warn("property-dropped", "algorithm " + toText(a) + " dropped: not {name, version} with a name", path + "/algorithm");
+            } else {
+                p.hasAlgorithm = true;
+                p.algorithmName = str(name);
+                if (yyjson_val* ver = yyjson_obj_get(a, "version"); yyjson_is_str(ver)) p.algorithmVersion = str(ver);
+                else if (ver) warn("property-dropped", "version " + toText(ver) + " dropped: not a string", path + "/algorithm/version");
+                p.algorithmExtra = extras(a, {"name", "version"});
+            }
+        }
+        p.extra = extras(v, {"creator", "method", "algorithm"});
+        return p;
     }
 
     ReadOptions opts_;
     IdMaker ids_, layerIds_;
     std::unordered_set<std::string> classNames_;
-    std::vector<std::pair<std::string, Rgb>> featureClasses_;
+    std::map<std::string, std::optional<Rgb>> listedColor_;  // the class list's colors
+    std::vector<std::pair<std::string, std::optional<Rgb>>> featureClasses_;
     std::vector<Issue> issues_;
 };
 
@@ -1269,6 +1365,21 @@ public:
         return o;
     }
 
+    yyjson_mut_val* code(const Code& c) {
+        yyjson_mut_val* o = yyjson_mut_obj(doc());
+        add(o, "scheme", text(c.scheme));
+        add(o, "value", text(c.value));
+        add(o, "meaning", text(c.meaning));
+        if (!c.schemeVersion.empty()) add(o, "schemeVersion", text(c.schemeVersion));
+        if (!c.equivalents.empty()) {
+            yyjson_mut_val* eq = yyjson_mut_arr(doc());
+            for (const Code& e : c.equivalents) yyjson_mut_arr_append(eq, code(e));
+            add(o, "equivalents", eq);
+        }
+        addExtras(o, c.extra);
+        return o;
+    }
+
     yyjson_mut_val* layer(const Layer& l) {
         yyjson_mut_val* o = yyjson_mut_obj(doc());
         add(o, "id", text(l.id));
@@ -1280,6 +1391,21 @@ public:
         add(o, "visible", yyjson_mut_bool(doc(), l.visible));
         if (l.locked) add(o, "locked", yyjson_mut_true(doc()));
         add(o, "type", text(l.type));
+        if (l.provenance) {
+            const Provenance& p = *l.provenance;
+            yyjson_mut_val* po = yyjson_mut_obj(doc());
+            if (!p.creator.empty()) add(po, "creator", text(p.creator));
+            if (!p.method.empty()) add(po, "method", text(p.method));
+            if (p.hasAlgorithm) {
+                yyjson_mut_val* a = yyjson_mut_obj(doc());
+                add(a, "name", text(p.algorithmName));
+                if (!p.algorithmVersion.empty()) add(a, "version", text(p.algorithmVersion));
+                addExtras(a, p.algorithmExtra);
+                add(po, "algorithm", a);
+            }
+            addExtras(po, p.extra);
+            add(o, "provenance", po);
+        }
         addExtras(o, l.extra);
         yyjson_mut_val* fc = yyjson_mut_obj(doc());
         add(fc, "type", yyjson_mut_str(doc(), "FeatureCollection"));
@@ -1320,8 +1446,15 @@ public:
             for (const Class& c : d.classes) {
                 yyjson_mut_val* o = yyjson_mut_obj(doc());
                 add(o, "name", text(c.name));
-                add(o, "color", text(hex(c.color)));
+                if (c.color) add(o, "color", text(hex(*c.color)));
                 if (!c.visible) add(o, "visible", yyjson_mut_false(doc()));
+                if (c.category) add(o, "category", code(*c.category));
+                if (c.code) add(o, "code", code(*c.code));
+                if (!c.modifiers.empty()) {
+                    yyjson_mut_val* ms = yyjson_mut_arr(doc());
+                    for (const Code& m : c.modifiers) yyjson_mut_arr_append(ms, code(m));
+                    add(o, "modifiers", ms);
+                }
                 addExtras(o, c.extra);
                 yyjson_mut_arr_append(arr, o);
             }

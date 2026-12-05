@@ -78,10 +78,9 @@
               "name": "Rectangle with a hole",
               "description": "free text",
               "classification": {
-                "name": "Tumor",
-                "color": [200, 50, 50]
+                "name": "Tumor"
               },
-              "color": [0, 128, 255],
+              "color": "#0080ff",
               "fillOpacity": 0.5,
               "strokeWidth": 3,
               "isLocked": true,
@@ -122,8 +121,7 @@
             "properties": {
               "shape": "square",
               "classification": {
-                "name": "Not listed",
-                "color": [10, 20, 30]
+                "name": "Not listed"
               }
             }
           },

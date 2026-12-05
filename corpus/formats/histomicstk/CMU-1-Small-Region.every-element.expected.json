@@ -97,11 +97,7 @@
               "classification": {
                 "name": "tumor"
               },
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "fillOpacity": 0.25,
               "strokeWidth": 2,
               "histomicstk": {
@@ -153,11 +149,7 @@
               "classification": {
                 "name": "stroma"
               },
-              "color": [
-                0,
-                255,
-                0
-              ],
+              "color": "#00ff00",
               "strokeWidth": 3,
               "histomicstk": {
                 "type": "polyline",
@@ -194,11 +186,7 @@
             },
             "properties": {
               "name": "an open line",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "histomicstk": {
                 "type": "polyline",
                 "id": "6750a1b2c3d4e5f600000003",
@@ -246,11 +234,7 @@
                 "name": "roi"
               },
               "shape": "square",
-              "color": [
-                163,
-                19,
-                186
-              ],
+              "color": "#a313ba",
               "fillOpacity": 0.2,
               "strokeWidth": 4.6,
               "histomicstk": {
@@ -314,11 +298,7 @@
               "classification": {
                 "name": "roi"
               },
-              "color": [
-                163,
-                19,
-                186
-              ],
+              "color": "#a313ba",
               "histomicstk": {
                 "type": "rectangle",
                 "id": "6750a1b2c3d4e5f600000005",
@@ -867,11 +847,7 @@
             "properties": {
               "name": "ellipse",
               "shape": "ellipse",
-              "color": [
-                255,
-                136,
-                0
-              ],
+              "color": "#ff8800",
               "histomicstk": {
                 "type": "ellipse",
                 "id": "6750a1b2c3d4e5f600000006",
@@ -1417,11 +1393,7 @@
             },
             "properties": {
               "name": "rotated ellipse",
-              "color": [
-                255,
-                136,
-                0
-              ],
+              "color": "#ff8800",
               "histomicstk": {
                 "type": "ellipse",
                 "id": "6750a1b2c3d4e5f600000007",
@@ -1969,11 +1941,7 @@
             "properties": {
               "name": "circle",
               "radius": 150,
-              "color": [
-                0,
-                128,
-                255
-              ],
+              "color": "#0080ff",
               "fillOpacity": 0.5,
               "histomicstk": {
                 "type": "circle",
@@ -2007,11 +1975,7 @@
               "classification": {
                 "name": "tumor"
               },
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "histomicstk": {
                 "type": "point",
                 "id": "6750a1b2c3d4e5f600000009",
@@ -2047,11 +2011,7 @@
             "properties": {
               "name": "look here",
               "type": "arrow",
-              "color": [
-                0,
-                0,
-                0
-              ],
+              "color": "#000000",
               "histomicstk": {
                 "type": "arrow",
                 "id": "6750a1b2c3d4e5f60000000a",
@@ -2074,11 +2034,7 @@
             },
             "properties": {
               "name": "a note",
-              "color": [
-                0,
-                0,
-                0
-              ],
+              "color": "#000000",
               "histomicstk": {
                 "type": "text",
                 "id": "6750a1b2c3d4e5f60000000b",
@@ -2125,11 +2081,7 @@
             },
             "properties": {
               "name": "a counting grid",
-              "color": [
-                128,
-                128,
-                128
-              ],
+              "color": "#808080",
               "histomicstk": {
                 "type": "rectanglegrid",
                 "id": "6750a1b2c3d4e5f60000000c",

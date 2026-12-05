@@ -2,6 +2,73 @@
   "wsiAnnotations": {
     "version": "1.0"
   },
+  "classes": [
+    {
+      "name": "Boundary",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "369705002",
+        "meaning": "Boundary"
+      }
+    },
+    {
+      "name": "Nucleus",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "84640000",
+        "meaning": "Nucleus"
+      }
+    },
+    {
+      "name": "Artifact",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "47973001",
+        "meaning": "Artifact"
+      }
+    },
+    {
+      "name": "Lymphoblast",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "15433008",
+        "meaning": "Lymphoblast"
+      }
+    },
+    {
+      "name": "Epidermis",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "55988001",
+        "meaning": "Epidermis"
+      }
+    }
+  ],
   "dicom": {
     "SpecificCharacterSet": "ISO_IR 192",
     "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
@@ -37,6 +104,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 1,
@@ -47,21 +117,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.1385.2.1",
           "AnnotationGroupLabel": "lines",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "369705002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Boundary"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYLINE"
@@ -153,6 +208,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 2,
@@ -163,21 +221,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.1385.2.2",
           "AnnotationGroupLabel": "ellipses",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "84640000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Nucleus"
-            }
-          ],
           "NumberOfAnnotations": 3,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "ELLIPSE"
@@ -1829,6 +1872,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 3,
@@ -1839,21 +1885,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.1385.2.3",
           "AnnotationGroupLabel": "boxes",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "47973001",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Artifact"
-            }
-          ],
           "NumberOfAnnotations": 3,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -1983,26 +2014,14 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 4,
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.1385.2.4",
           "AnnotationGroupLabel": "",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "15433008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Lymphoblast"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "006A,0FF1": "1.2.826.0.1.3680043.10.1385.5",
@@ -2060,6 +2079,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 5,
@@ -2070,21 +2092,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.1385.2.5",
           "AnnotationGroupLabel": "regions",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "55988001",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Epidermis"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "POLYGON"

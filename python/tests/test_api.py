@@ -22,7 +22,7 @@ def test_read_inspect_write():
     (layer,) = doc.layers
     (f,) = layer.features
     assert f.id == "7"
-    assert f.properties == {"name": "sq", "color": [255, 128, 0]}
+    assert f.properties == {"name": "sq", "color": "#ff8000"}
     assert f.geometry.area == 100
     assert f.geometry.is_area
     assert [(i.code, i.path) for i in doc.issues] == [("feature-skipped", "/layers/0/features/1/geometry")]

@@ -2,6 +2,437 @@
   "wsiAnnotations": {
     "version": "1.0"
   },
+  "classes": [
+    {
+      "name": "Artifact",
+      "category": {
+        "scheme": "SCT",
+        "value": "260787004",
+        "meaning": "Physical object"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "47973001",
+        "meaning": "Artifact"
+      }
+    },
+    {
+      "name": "Damage",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically abnormal structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "37782003",
+        "meaning": "Damage"
+      }
+    },
+    {
+      "name": "Neutrophil with Cytoplasmic Hypogranularity",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "NCIt",
+        "value": "C37174",
+        "meaning": "Neutrophil with Cytoplasmic Hypogranularity"
+      }
+    },
+    {
+      "name": "Hypogranular white blood cell",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "250292003",
+        "meaning": "Hypogranular white blood cell"
+      }
+    },
+    {
+      "name": "Eosinophils.band form",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "LN",
+        "value": "LP65365-6",
+        "meaning": "Eosinophils.band form"
+      }
+    },
+    {
+      "name": "Eosinophilic myelocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "90961003",
+        "meaning": "Eosinophilic myelocyte"
+      }
+    },
+    {
+      "name": "Erythrocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "41898006",
+        "meaning": "Erythrocyte"
+      }
+    },
+    {
+      "name": "Giant platelet",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically abnormal structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "44687006",
+        "meaning": "Giant platelet"
+      }
+    },
+    {
+      "name": "Lymphocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "56972008",
+        "meaning": "Lymphocyte"
+      }
+    },
+    {
+      "name": "Lymphoblast",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "15433008",
+        "meaning": "Lymphoblast"
+      }
+    },
+    {
+      "name": "Megakaryocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "23592000",
+        "meaning": "Megakaryocyte"
+      }
+    },
+    {
+      "name": "Mitotic cell",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "75167008",
+        "meaning": "Mitotic cell"
+      }
+    },
+    {
+      "name": "Monocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "55918008",
+        "meaning": "Monocyte"
+      }
+    },
+    {
+      "name": "Myeloid precursor cell",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "127914007",
+        "meaning": "Myeloid precursor cell"
+      }
+    },
+    {
+      "name": "Neutrophil Extracellular Trap",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "NCIt",
+        "value": "C180931",
+        "meaning": "Neutrophil Extracellular Trap"
+      }
+    },
+    {
+      "name": "Band neutrophil",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "702697008",
+        "meaning": "Band neutrophil"
+      }
+    },
+    {
+      "name": "Neutrophilic metamyelocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "50134008",
+        "meaning": "Neutrophilic metamyelocyte"
+      }
+    },
+    {
+      "name": "Neutrophilic myelocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "4717004",
+        "meaning": "Neutrophilic myelocyte"
+      }
+    },
+    {
+      "name": "Structure of haematological system",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "414387006",
+        "meaning": "Structure of haematological system"
+      }
+    },
+    {
+      "name": "Orthochromic erythroblast",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "113334004",
+        "meaning": "Orthochromic erythroblast"
+      }
+    },
+    {
+      "name": "Phagocytosis",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "56639005",
+        "meaning": "Phagocytosis"
+      }
+    },
+    {
+      "name": "Proerythroblast",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "16671004",
+        "meaning": "Proerythroblast"
+      }
+    },
+    {
+      "name": "Promonocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "1075005",
+        "meaning": "Promonocyte"
+      }
+    },
+    {
+      "name": "Promyelocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "43446009",
+        "meaning": "Promyelocyte"
+      }
+    },
+    {
+      "name": "Gaucher-like cell",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "59870003",
+        "meaning": "Gaucher-like cell"
+      }
+    },
+    {
+      "name": "Basophil, segmented",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "30061004",
+        "meaning": "Basophil, segmented"
+      }
+    },
+    {
+      "name": "Eosinophil, segmented",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "14793004",
+        "meaning": "Eosinophil, segmented"
+      }
+    },
+    {
+      "name": "Segmented neutrophil",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "80153006",
+        "meaning": "Segmented neutrophil"
+      }
+    },
+    {
+      "name": "Smudge cell",
+      "category": {
+        "scheme": "SCT",
+        "value": "49755003",
+        "meaning": "Morphologically abnormal structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "34717007",
+        "meaning": "Smudge cell"
+      }
+    },
+    {
+      "name": "Spicule",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "NCIt",
+        "value": "C82998",
+        "meaning": "Spicule"
+      }
+    },
+    {
+      "name": "Unusable - Quality renders image unusable",
+      "category": {
+        "scheme": "SCT",
+        "value": "309825002",
+        "meaning": "Spatial and relational concepts"
+      },
+      "code": {
+        "scheme": "DCM",
+        "value": "111235",
+        "meaning": "Unusable - Quality renders image unusable"
+      }
+    },
+    {
+      "name": "Thrombocyte",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "16378004",
+        "meaning": "Thrombocyte"
+      }
+    },
+    {
+      "name": "Platelet aggregation",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical structure"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "60649002",
+        "meaning": "Platelet aggregation"
+      }
+    }
+  ],
   "dicom": {
     "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
     "SOPInstanceUID": "1.2.826.0.1.3680043.10.511.3.24761342598887039807395509243562904",
@@ -53,6 +484,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 1,
@@ -63,21 +497,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.53875955670668948354865484869174463",
           "AnnotationGroupLabel": "artifact",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "260787004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Physical object"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "47973001",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Artifact"
-            }
-          ],
           "NumberOfAnnotations": 6,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -385,6 +804,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 2,
@@ -395,21 +817,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.93889890854438927160906907367770876",
           "AnnotationGroupLabel": "damaged_cell",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "49755003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Morphologically abnormal structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "37782003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Damage"
-            }
-          ],
           "NumberOfAnnotations": 12,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -968,6 +1375,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 3,
@@ -978,21 +1388,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.52109273311957928158643703758748596",
           "AnnotationGroupLabel": "degranulated_neutrophilic_metamyelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "C37174",
-              "CodingSchemeDesignator": "NCIt",
-              "CodeMeaning": "Neutrophil with Cytoplasmic Hypogranularity"
-            }
-          ],
           "NumberOfAnnotations": 4,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -1215,6 +1610,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 4,
@@ -1225,21 +1623,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.86001828622204536234523123045743427",
           "AnnotationGroupLabel": "degranulated_neutrophilic_myelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "250292003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Hypogranular white blood cell"
-            }
-          ],
           "NumberOfAnnotations": 6,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -1546,6 +1929,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 5,
@@ -1556,21 +1942,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.77856575846304496341615557296655105",
           "AnnotationGroupLabel": "eosinophilic_band",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "LP65365-6",
-              "CodingSchemeDesignator": "LN",
-              "CodeMeaning": "Eosinophils.band form"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -1667,6 +2038,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 6,
@@ -1677,21 +2051,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.11992998411638919714085118782278655",
           "AnnotationGroupLabel": "eosinophilic_myelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "90961003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Eosinophilic myelocyte"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -1830,6 +2189,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 7,
@@ -1840,21 +2202,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.96792064002042150006016275108044710",
           "AnnotationGroupLabel": "erythrocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "41898006",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Erythrocyte"
-            }
-          ],
           "NumberOfAnnotations": 7,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -2203,6 +2550,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 8,
@@ -2213,21 +2563,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.32378278454232016287384817341614706",
           "AnnotationGroupLabel": "giant_platelet",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "49755003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Morphologically abnormal structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "44687006",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Giant platelet"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -2324,6 +2659,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 9,
@@ -2334,21 +2672,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.63345262891909444083449119192113093",
           "AnnotationGroupLabel": "lymphocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "56972008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Lymphocyte"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -2487,6 +2810,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 10,
@@ -2497,21 +2823,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.14246188598134629509188821743368962",
           "AnnotationGroupLabel": "lymphocytic_blast",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "15433008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Lymphoblast"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -2608,6 +2919,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 11,
@@ -2618,21 +2932,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.27672950721378727062874774840381301",
           "AnnotationGroupLabel": "megakaryocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "23592000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Megakaryocyte"
-            }
-          ],
           "NumberOfAnnotations": 93,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -6484,6 +6783,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 12,
@@ -6494,21 +6796,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.28726893815015453873397551454770039",
           "AnnotationGroupLabel": "mitosis",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "75167008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Mitotic cell"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -6605,6 +6892,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 13,
@@ -6615,21 +6905,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.95346968834799093974928334932506735",
           "AnnotationGroupLabel": "monocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "55918008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Monocyte"
-            }
-          ],
           "NumberOfAnnotations": 5,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -6894,6 +7169,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 14,
@@ -6904,21 +7182,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.50059995230750857955826496076056068",
           "AnnotationGroupLabel": "myeloid_precursor_cell",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "127914007",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Myeloid precursor cell"
-            }
-          ],
           "NumberOfAnnotations": 9,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -7351,6 +7614,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 15,
@@ -7361,21 +7627,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.4629667672835869805758831342944538",
           "AnnotationGroupLabel": "neutrophil_extracellular_trap",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "C180931",
-              "CodingSchemeDesignator": "NCIt",
-              "CodeMeaning": "Neutrophil Extracellular Trap"
-            }
-          ],
           "NumberOfAnnotations": 3,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -7556,6 +7807,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 16,
@@ -7566,21 +7820,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.40257467219246952923749709443358047",
           "AnnotationGroupLabel": "neutrophilic_band",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "702697008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Band neutrophil"
-            }
-          ],
           "NumberOfAnnotations": 37,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -9190,6 +9429,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 17,
@@ -9200,21 +9442,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.58976469920530179615779045256541186",
           "AnnotationGroupLabel": "neutrophilic_metamyelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "50134008",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Neutrophilic metamyelocyte"
-            }
-          ],
           "NumberOfAnnotations": 18,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -10025,6 +10252,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 18,
@@ -10035,21 +10265,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.65280865653208033580313864369138803",
           "AnnotationGroupLabel": "neutrophilic_myelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "4717004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Neutrophilic myelocyte"
-            }
-          ],
           "NumberOfAnnotations": 28,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -11281,6 +11496,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 19,
@@ -11291,21 +11509,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.61950236875204667833969366848024570",
           "AnnotationGroupLabel": "no_consensus_found",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "414387006",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Structure of haematological system"
-            }
-          ],
           "NumberOfAnnotations": 6,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -11612,6 +11815,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 20,
@@ -11622,21 +11828,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.11803631681406020711132074781860368",
           "AnnotationGroupLabel": "no_consensus_found",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "414387006",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Structure of haematological system"
-            }
-          ],
           "NumberOfAnnotations": 14,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -12249,6 +12440,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 21,
@@ -12259,21 +12453,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.91814217631088377402034370322591597",
           "AnnotationGroupLabel": "orthochromatic_erythroblast",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "113334004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Orthochromic erythroblast"
-            }
-          ],
           "NumberOfAnnotations": 4,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -12496,6 +12675,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 22,
@@ -12506,21 +12688,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.4752530134542766087287085947390613",
           "AnnotationGroupLabel": "phagocytosis",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "56639005",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Phagocytosis"
-            }
-          ],
           "NumberOfAnnotations": 3,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -12682,6 +12849,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 23,
@@ -12692,21 +12862,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.355615294071131658081830203402372",
           "AnnotationGroupLabel": "proerythroblast",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "16671004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Proerythroblast"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -12803,6 +12958,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 24,
@@ -12813,21 +12971,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.5472081501518609407367643175867476",
           "AnnotationGroupLabel": "promonocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "1075005",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Promonocyte"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -12924,6 +13067,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 25,
@@ -12934,21 +13080,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.47516448339684607947747621272120812",
           "AnnotationGroupLabel": "promyelocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "43446009",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Promyelocyte"
-            }
-          ],
           "NumberOfAnnotations": 27,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -14137,6 +14268,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 26,
@@ -14147,21 +14281,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.54536013082163120012829804779019474",
           "AnnotationGroupLabel": "pseudo_gaucher_cell",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "59870003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Gaucher-like cell"
-            }
-          ],
           "NumberOfAnnotations": 4,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -14365,6 +14484,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 27,
@@ -14375,21 +14497,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.45440705211435324994492706264423698",
           "AnnotationGroupLabel": "segmented_basophil",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "30061004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Basophil, segmented"
-            }
-          ],
           "NumberOfAnnotations": 4,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -14612,6 +14719,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 28,
@@ -14622,21 +14732,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.57534526644059013354281471358197151",
           "AnnotationGroupLabel": "segmented_eosinophil",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "14793004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Eosinophil, segmented"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -14775,6 +14870,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 29,
@@ -14785,21 +14883,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.25934981503885152225570603703944538",
           "AnnotationGroupLabel": "segmented_neutrophil",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "80153006",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Segmented neutrophil"
-            }
-          ],
           "NumberOfAnnotations": 67,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -17669,6 +17752,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 30,
@@ -17679,21 +17765,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.77793572065245695601269191450533273",
           "AnnotationGroupLabel": "smudge_cell",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "49755003",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Morphologically abnormal structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "34717007",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Smudge cell"
-            }
-          ],
           "NumberOfAnnotations": 7,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -18042,6 +18113,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 31,
@@ -18052,21 +18126,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.74525755801720030124949270797685759",
           "AnnotationGroupLabel": "spicule",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "C82998",
-              "CodingSchemeDesignator": "NCIt",
-              "CodeMeaning": "Spicule"
-            }
-          ],
           "NumberOfAnnotations": 9,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -18474,6 +18533,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 32,
@@ -18484,21 +18546,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.9258214254091861869149561660939976",
           "AnnotationGroupLabel": "technically_unfit",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "309825002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Spatial and relational concepts"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "111235",
-              "CodingSchemeDesignator": "DCM",
-              "CodeMeaning": "Unusable - Quality renders image unusable"
-            }
-          ],
           "NumberOfAnnotations": 3,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -18679,6 +18726,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 33,
@@ -18689,21 +18739,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.92186286053389676059866848635431374",
           "AnnotationGroupLabel": "technically_unfit",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "309825002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Spatial and relational concepts"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "111235",
-              "CodingSchemeDesignator": "DCM",
-              "CodeMeaning": "Unusable - Quality renders image unusable"
-            }
-          ],
           "NumberOfAnnotations": 7,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -19029,6 +19064,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 34,
@@ -19039,21 +19077,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.91568232118132132964676734924416384",
           "AnnotationGroupLabel": "thrombocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "16378004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Thrombocyte"
-            }
-          ],
           "NumberOfAnnotations": 77,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -22356,6 +22379,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 35,
@@ -22366,21 +22392,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.87833580838997358821670140377661670",
           "AnnotationGroupLabel": "thrombocyte",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "16378004",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Thrombocyte"
-            }
-          ],
           "NumberOfAnnotations": 7,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -22706,6 +22717,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 36,
@@ -22716,21 +22730,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.35518023992203272149966615015642557",
           "AnnotationGroupLabel": "thrombocyte_aggregate",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "60649002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Platelet aggregation"
-            }
-          ],
           "NumberOfAnnotations": 1,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"
@@ -22827,6 +22826,9 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 37,
@@ -22837,21 +22839,6 @@
           ],
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.90779289956242950820431886532052445",
           "AnnotationGroupLabel": "thrombocyte_aggregate",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical structure"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "60649002",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Platelet aggregation"
-            }
-          ],
           "NumberOfAnnotations": 7,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "GraphicType": "RECTANGLE"

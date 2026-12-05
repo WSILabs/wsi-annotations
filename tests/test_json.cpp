@@ -91,14 +91,15 @@ TEST_CASE("features without usable geometry are skipped and reported") {
     CHECK(r.issues.size() == 3);
 }
 
-TEST_CASE("feature colors become [r, g, b]") {
+TEST_CASE("feature colors become #rrggbb") {
     auto props = [](const std::string& color) {
         return onlyFeature(read(doc(feature(R"("a")", R"({"color":)" + color + "}")))).properties;
     };
-    CHECK(props(R"("#c83232")") == R"({"color":[200,50,50]})");
-    CHECK(props("[200,50,50,255]") == R"({"color":[200,50,50]})");
-    CHECK(props("-65536") == R"({"color":[255,0,0]})");  // QuPath's packed ARGB
-    CHECK(props("[1,2,3]") == R"({"color":[1,2,3]})");
+    CHECK(props(R"("#c83232")") == R"({"color":"#c83232"})");
+    CHECK(props(R"("#C83232")") == R"({"color":"#c83232"})");
+    CHECK(props("[200,50,50,255]") == R"({"color":"#c83232"})");
+    CHECK(props("-65536") == R"({"color":"#ff0000"})");  // QuPath's packed ARGB
+    CHECK(props("[1,2,3]") == R"({"color":"#010203"})");
 }
 
 TEST_CASE("defined properties out of type or range are repaired or dropped, and reported") {
@@ -144,7 +145,10 @@ TEST_CASE("defined properties out of type or range are repaired or dropped, and 
     check(R"({"classification":{"color":[1,2,3]}})", "{}", "property-dropped");
     check(R"({"classification":{"name":"T","color":"nope"}})", R"({"classification":{"name":"T"}})", "property-dropped");
     // colors in an accepted form are rewritten quietly; others dropped
-    check(R"({"color":"#0a0b0c"})", R"({"color":[10,11,12]})", nullptr);
+    check(R"({"color":[10,11,12]})", R"({"color":"#0a0b0c"})", nullptr);
+    check(R"({"color":"#0a0b0c"})", R"({"color":"#0a0b0c"})", nullptr);
+    // a classification's color goes to the class list (a class added), not kept on the feature
+    check(R"({"classification":{"name":"T","color":[1,2,3]}})", R"({"classification":{"name":"T"}})", nullptr);
     check(R"({"color":[300,0,0]})", "{}", "property-dropped");
     // unknown properties are never touched
     check(R"({"created2":"whenever","shape_":"circle"})", R"({"created2":"whenever","shape_":"circle"})", nullptr);
@@ -323,7 +327,7 @@ TEST_CASE("Aperio: holes go out as negative regions and come back as holes; clas
     const Feature& f = back.document.layers[0].features[0];
     CHECK(f.geometry.parts[0].size() == 2);  // the hole is back
     CHECK(f.properties.find(R"("classification":{"name":"Tumor"})") != std::string::npos);
-    CHECK(f.properties.find(R"("color":[200,50,50])") != std::string::npos);
+    CHECK(f.properties.find(R"("color":"#c83232")") != std::string::npos);
     CHECK(f.properties.find(R"("name":"tumor")") != std::string::npos);
 }
 
@@ -335,11 +339,13 @@ TEST_CASE("Writers report what each format can't hold: the every-key document") 
     CHECK(aperio.count("polygon_1:properties"));  // description, created, isLocked, ...
     CHECK(aperio.count("square_1:shape hint"));
     CHECK(aperio.count("circle_1:shape hint"));
+    CHECK(aperio.count("layer_1:provenance"));
     for (const auto& d : aperio) MESSAGE(d);
     const std::set<std::string> ndpa = dropKinds(writeNdpa(doc));
     CHECK(ndpa.count("document:classes"));
     CHECK(ndpa.count("document:layers"));
     CHECK(ndpa.count("polygon_1:holes"));
+    CHECK(ndpa.count("layer_1:provenance"));
     for (const auto& d : ndpa) MESSAGE(d);
 }
 
@@ -584,7 +590,7 @@ TEST_CASE("ASAP: nested groups draw in the root group's color; an undefined grou
     const Layer& ungrouped = r.document.layers[2];
     CHECK(ungrouped.id == "asap_ungrouped");
     REQUIRE(ungrouped.features.size() == 1);
-    CHECK(ungrouped.features[0].properties.find(R"("color":[0,255,0])") != std::string::npos);
+    CHECK(ungrouped.features[0].properties.find(R"("color":"#00ff00")") != std::string::npos);
     bool warned = false;
     for (const Issue& i : r.issues) warned = warned || i.code == "unknown-group";
     CHECK(warned);
@@ -637,10 +643,10 @@ TEST_CASE("HistomicsTK: detected in every shape DSA uses; colors in every form")
     REQUIRE(r.document.layers.size() == 1);
     const auto& fs = r.document.layers[0].features;
     REQUIRE(fs.size() == 4);
-    CHECK(fs[0].properties.find(R"("color":[255,136,0])") != std::string::npos);
-    CHECK(fs[1].properties.find(R"("color":[255,136,0])") != std::string::npos);
+    CHECK(fs[0].properties.find(R"("color":"#ff8800")") != std::string::npos);
+    CHECK(fs[1].properties.find(R"("color":"#ff8800")") != std::string::npos);
     CHECK(fs[1].properties.find(R"("fillOpacity":0.5)") != std::string::npos);
-    CHECK(fs[2].properties.find(R"("color":[10,20,30])") != std::string::npos);
+    CHECK(fs[2].properties.find(R"("color":"#0a141e")") != std::string::npos);
     CHECK(fs[2].properties.find(R"("fillOpacity":0)") != std::string::npos);
     CHECK(fs[3].properties.find(R"("color")") == std::string::npos);  // named colors aren't DSA's
     bool warned = false;
@@ -791,8 +797,8 @@ TEST_CASE("DICOM: NaN, infinite and overflowing values are skipped or nulled, an
     for (const Issue& i : r.issues) skipped += i.code == "feature-skipped";
     CHECK(skipped == 2);  // the line with a NaN, the ellipse too large to draw
     const std::string json = writeJson(r.document);
-    CHECK(json.find("nan") == std::string::npos);
-    CHECK(json.find("inf") == std::string::npos);
+    for (const char* bad : {":nan", ",nan", "[nan", ":inf", ",inf", "[inf", "-inf"})
+        CHECK_MESSAGE(json.find(bad) == std::string::npos, bad);
 }
 
 TEST_CASE("DICOM: a rectangle whose last corner is its first is read without reading past it") {
@@ -890,6 +896,114 @@ TEST_CASE("DICOM writer: a DICOM document written back reads the same; others ne
     }
 }
 
+TEST_CASE("DICOM: codes become the class's and provenance the layer's, and are written back") {
+    ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/TCGA-AA-3712-01Z-00-DX1.nuclei.dcm"));
+    REQUIRE(r.document.classes.size() == 1);
+    const Class& nucleus = r.document.classes[0];
+    CHECK(nucleus.name == "Nucleus");
+    REQUIRE(nucleus.code);
+    CHECK((nucleus.code->scheme == "SCT" && nucleus.code->value == "84640000"));
+    REQUIRE(nucleus.category);
+    CHECK(nucleus.category->value == "91723000");
+    CHECK(!nucleus.color);  // the group's color is the layer's
+    REQUIRE(r.document.layers[0].provenance);
+    const Provenance& p = *r.document.layers[0].provenance;
+    CHECK(p.method == "automatic");
+    CHECK((p.algorithmName == "Pan-Cancer-Nuclei-Seg" && p.algorithmVersion == "1.0"));
+
+    // Changed: a version, a modifier with an equivalent, a creator. Written, they come back.
+    Document d = r.document;
+    Class& k = d.classes[0];
+    k.code->equivalents.push_back(Code{"NCIt", "C13197", "Cell Nucleus", "", {}, {}});
+    k.modifiers.push_back(Code{"SCT", "7771000", "Left", "", {Code{"NCIt", "C25229", "Left", "", {}, {}}}, {}});
+    d.layers[0].provenance->algorithmVersion = "2.0";
+    d.layers[0].provenance->creator = "Doe^Jane";
+    DicomWriteOptions o;
+    o.sopInstanceUid = "2.25.1";
+    o.seriesInstanceUid = "2.25.2";
+    const FormatWriteResult w = writeDicom(d, o);
+    CHECK(w.drops.empty());
+    const ReadResult back = readAnnotations(w.text);
+    REQUIRE(back.document.classes.size() == 1);
+    CHECK(back.document.classes[0].code == k.code);
+    CHECK(back.document.classes[0].category == k.category);
+    CHECK(back.document.classes[0].modifiers == k.modifiers);
+    REQUIRE(back.document.layers[0].provenance);
+    CHECK(back.document.layers[0].provenance->method == "automatic");
+    CHECK(back.document.layers[0].provenance->algorithmVersion == "2.0");
+    CHECK(back.document.layers[0].provenance->creator == "Doe^Jane");
+
+    // A class with no codes: the local category and a type from its name.
+    d.classes[0].code.reset();
+    d.classes[0].category.reset();
+    d.classes[0].modifiers.clear();
+    const ReadResult local = readAnnotations(writeDicom(d, o).text);
+    REQUIRE(local.document.classes.size() == 1);
+    CHECK((local.document.classes[0].category->scheme == "99WSIANN" && local.document.classes[0].category->meaning == "Annotation"));
+    CHECK(local.document.classes[0].code->meaning == "Nucleus");
+}
+
+TEST_CASE("codes and provenance: read, repaired where they can be, and written back") {
+    const std::string in = R"({"classes":[
+        {"name":"T","category":{"scheme":"SCT","value":"49755003","meaning":"Morphologically abnormal structure"},
+         "code":{"scheme":"SCT","value":"108369006","meaning":"Neoplasm","schemeVersion":"2025-09","x":1,
+                 "equivalents":[{"scheme":"NCIt","value":"C3262","meaning":"Neoplasm","equivalents":[]},{"scheme":"NCIt"}]},
+         "modifiers":[{"scheme":"SCT","value":"7771000","meaning":"Left"},"no"]},
+        {"name":"U","code":{"value":"1"}}],
+      "layers":[{"id":"l","provenance":{"creator":"A","method":"Automatic","algorithm":{"name":"seg","version":"1"},"kit":"k"},"features":[]},
+                {"id":"m","provenance":{"method":"AI","algorithm":{"version":"1"}},"features":[]}]})";
+    const ReadResult r = read(in);
+    const Class& t = r.document.classes[0];
+    REQUIRE(t.code);
+    CHECK(t.code->schemeVersion == "2025-09");
+    REQUIRE(t.code->equivalents.size() == 1);  // the second has no value or meaning
+    CHECK(t.code->equivalents[0].equivalents.empty());  // one level only
+    CHECK(t.code->extra.size() == 1);  // "x", kept
+    CHECK(t.modifiers.size() == 1);
+    CHECK(!r.document.classes[1].code);
+    CHECK(!r.document.classes[0].color);  // none given: none made up
+    const Provenance& p = *r.document.layers[0].provenance;
+    CHECK((p.creator == "A" && p.method == "automatic" && p.algorithmName == "seg" && p.algorithmVersion == "1"));
+    CHECK(p.extra.size() == 1);  // "kit", kept for a later version
+    const Provenance& q = *r.document.layers[1].provenance;
+    CHECK((q.method.empty() && !q.hasAlgorithm));
+    size_t dropped = 0, repaired = 0;
+    for (const Issue& i : r.issues) {
+        dropped += i.code == "property-dropped";
+        repaired += i.code == "property-repaired";
+    }
+    CHECK(dropped == 6);  // the bad equivalent, its nested equivalents, "no", U's code, "AI", the nameless algorithm
+    CHECK(repaired == 1);  // "Automatic"
+    const std::string out = writeJson(r.document);
+    CHECK(out.find(R"("code":{"scheme":"SCT","value":"108369006","meaning":"Neoplasm","schemeVersion":"2025-09",)"
+                   R"("equivalents":[{"scheme":"NCIt","value":"C3262","meaning":"Neoplasm"}],"x":1})") != std::string::npos);
+    CHECK(out.find(R"("provenance":{"creator":"A","method":"automatic","algorithm":{"name":"seg","version":"1"},"kit":"k"})") !=
+          std::string::npos);
+    CHECK(writeJson(read(out).document) == out);
+}
+
+TEST_CASE("class colors: the list's is the one; a feature's only adds a class, and a different one is reported") {
+    const ReadResult r = read(R"({"classes":[{"name":"A","color":"#010203"},{"name":"N"}],"layers":[{"id":"l","features":[)" +
+                              feature(R"("f")", R"({"classification":{"name":"A","color":"#ffffff"}})") + "," +
+                              feature(R"("g")", R"({"classification":{"name":"B"}})") + "," +
+                              feature(R"("h")", R"({"classification":{"name":"B","color":[4,5,6]}})") + "]}]}");
+    CHECK(r.document.classes[0].color == Rgb{1, 2, 3});
+    CHECK(!r.document.classes[1].color);
+    REQUIRE(r.document.classes.size() == 3);
+    CHECK(r.document.classes[2].color == Rgb{4, 5, 6});  // the first of B's features with a color
+    CHECK(hasIssue(r, "class-color-differs"));
+    for (const Feature& f : r.document.layers[0].features) CHECK(f.properties.find("color") == std::string::npos);
+    const std::string out = writeJson(r.document);
+    CHECK(out.find(R"({"name":"N"})") != std::string::npos);  // no color written
+
+    // QuPath has no class list: each feature carries its class's color, as [r, g, b].
+    const std::string qp = writeQupath(r.document, false).text;
+    CHECK(qp.find(R"("classification":{"name":"A","color":[1,2,3]})") != std::string::npos);
+    const std::string plain = writeGeojson(r.document, false).text;
+    CHECK(plain.find(R"("classification":{"name":"A","color":"#010203"})") != std::string::npos);
+    CHECK(plain.find(R"("classification":{"name":"B","color":"#040506"})") != std::string::npos);
+}
+
 TEST_CASE("QuPath 0.3's spellings: object_type and classification.colorRGB read as objectType and color") {
     const std::string in = R"({"type":"FeatureCollection","features":[
       {"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},
@@ -904,7 +1018,7 @@ TEST_CASE("QuPath 0.3's spellings: object_type and classification.colorRGB read 
     CHECK(fs[1].id == "point_1");
     CHECK(fs[0].properties.find(R"("objectType":"annotation")") != std::string::npos);
     CHECK(fs[0].properties.find("object_type") == std::string::npos);
-    CHECK(fs[0].properties.find(R"("color":[255,247,85])") != std::string::npos);
+    CHECK(fs[0].properties.find(R"("classification":{"name":"Tumor"})") != std::string::npos);  // the color is the class's
     CHECK(fs[0].properties.find("colorRGB") == std::string::npos);
     CHECK(fs[1].properties.find(R"("object_type":"cell")") != std::string::npos);  // objectType given: left alone
     REQUIRE(r.document.classes.size() == 1);
@@ -983,10 +1097,10 @@ TEST_CASE("Plain GeoJSON writer: properties as the model has them, nothing of Qu
     CHECK(w.text.find("objectType") == std::string::npos);
     CHECK(w.text.find("metadata") == std::string::npos);
     CHECK(w.text.find(R"("description":"text","type":"arrow","arrowhead":"start")") != std::string::npos);
-    CHECK(w.text.find(R"("color":[0,255,0])") != std::string::npos);  // the layer's look
+    CHECK(w.text.find(R"("color":"#00ff00")") != std::string::npos);  // the layer's look
     const ReadResult back = read(w.text);
     CHECK(back.document.layers[0].features[0].properties ==
-          R"({"description":"text","type":"arrow","arrowhead":"start","color":[0,255,0]})");
+          R"({"description":"text","type":"arrow","arrowhead":"start","color":"#00ff00"})");
 }
 
 TEST_CASE("WKB: written little-endian ISO and read back; big-endian, Z, M and PostGIS's SRID read; the rest refused") {
@@ -1045,7 +1159,7 @@ TEST_CASE("Plain GeoJSON: each feature's layer in a \"layer\" property, and laye
     REQUIRE(back.document.layers.size() == 3);
     CHECK(back.document.layers[0].name == "Tumor");
     CHECK(back.document.layers[0].features.size() == 2);
-    CHECK(back.document.layers[0].features[1].properties == R"({"x":1,"color":[255,0,0]})");
+    CHECK(back.document.layers[0].features[1].properties == R"({"x":1,"color":"#ff0000"})");
     CHECK(back.document.layers[1].name == "Stroma");
     CHECK(back.document.layers[2].name == "c");
     // Features without one stay in the file's layer, first.

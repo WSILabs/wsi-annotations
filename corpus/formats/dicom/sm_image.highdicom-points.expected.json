@@ -2,6 +2,21 @@
   "wsiAnnotations": {
     "version": "1.0"
   },
+  "classes": [
+    {
+      "name": "Nucleus",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical Stucture"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "84640000",
+        "meaning": "Nucleus"
+      }
+    }
+  ],
   "dicom": {
     "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
     "SOPInstanceUID": "1.2.826.0.1.3680043.10.511.3.43769862825864704536182881533064337",
@@ -52,26 +67,14 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 1,
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.40670836327971302375623613533993686",
           "AnnotationGroupLabel": "nuclei",
-          "AnnotationGroupGenerationType": "MANUAL",
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical Stucture"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "84640000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Nucleus"
-            }
-          ],
           "NumberOfAnnotations": 2,
           "AnnotationAppliesToAllOpticalPaths": "YES",
           "AnnotationAppliesToAllZPlanes": "NO",

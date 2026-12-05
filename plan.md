@@ -49,7 +49,16 @@ Expected in the next few months:
       by `schema/validate.py`, with the rules the schema can't express (2026-11-29).
 - [x] Per-format gap tables: [formats.md](formats.md), "Summary" (2026-12-01: every format
       read so far), and each format's Reading and Writing sections.
-- [ ] Tag v1 of the spec.
+- [x] **Settle 1.0's scope** (2026-12-04, item by item with the maintainer). In 1.0: class
+      and layer defined (model.md, "Classes and layers"); provenance on layers; codes on
+      classes (`category`, `code`, `modifiers`, each with `schemeVersion` and one level of
+      `equivalents`; no category required, DICOM's writer fills one in); color follows
+      meaning (the class's color is the usual one, the layer's a fallback, the class list
+      the only place for a class color), and every color `#rrggbb`, feature colors
+      included (QuPath's `[r, g, b]` only in the QuPath writer). Deferred: the rest of
+      step 7. Dropped: "hidden is not dropped" (an app's simplified view is for authoring
+      only, so it's the app's concern, not the format's).
+- [x] Tag v1 of the spec: `spec-1.0` (2026-12-04), on the maintainer's approval.
 
 ### 2. Conformance corpus: [corpus/](corpus/README.md)
 
@@ -340,30 +349,28 @@ writer, once there's output to check and corpus samples to derive it from:
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
 
-### 7. Later: layers and classes (spec 1.1)
+### 7. Layers and classes
 
-Desirable, not urgent (discussed 2026-12-02; see "Layers and classes" above). All additive,
-so a 1.1 minor version, and 1.0 files stay valid.
+Discussed 2026-12-02; see "Layers and classes" above. Four items moved into 1.0 on
+2026-12-04 (step 1); what's left is additive, so a 1.1 minor version or a library release,
+and 1.0 files stay valid.
 
-- [ ] **Write the definitions into model.md:** class is meaning, layer is organization,
-      provenance and display group, so every reader and writer makes the same call.
-- [ ] **Provenance on layers:** optional fields for who or what made a layer (an
-      annotator; `manual`, `automatic` or `semiautomatic`; an algorithm's name and
-      version). DICOM's annotation groups have these, and HistomicsTK documents have a
-      creator; today they're kept only under the format's own block (`dicom`, ...).
-- [ ] **Codes on classes:** an optional `code` (scheme, value, meaning; SNOMED and the
-      like) so DICOM's coded categories survive conversion to and from other formats.
-- [ ] **Style from the class:** say in model.md that a layer's color is a fallback (for
-      features with no class or color, and for wsi-viewer, which has no classes); a
-      layer's own job is visibility, opacity and lock. Kept, since wsi-viewer uses it.
+- [x] **The definitions in model.md** (2026-12-04): class is meaning, layer is organization,
+      provenance and display group (model.md, "Classes and layers").
+- [x] **Provenance on layers** (2026-12-04): an open `provenance` object (creator, method,
+      algorithm), read from and written to DICOM. HistomicsTK's `creatorId` (a Girder user
+      id) stays in its kept record.
+- [x] **Codes on classes** (2026-12-04): `category`, `code`, `modifiers`, DICOM's three,
+      read from and written to DICOM.
+- [x] **Style from the class** (2026-12-04): model.md, "Classes and layers". Other
+      writers than DICOM and the GeoJSONs still color a feature by its own color or its
+      layer's, as before; using the class's where a format has per-feature colors is a
+      writer change for later.
 - [ ] **Vendors with one grouping used both ways** (Aperio and HALO layers, ASAP groups:
       sometimes "Tumor", sometimes "Region set 2"): a read option to take a file's groups
-      as classes or as layers, rather than one fixed guess per format.
-- [ ] **Hidden is not dropped:** a test that a document edited with layers or classes
-      hidden (everything added to one layer, no classification) keeps the existing layers
-      and classes intact, for apps that offer the simplified mode.
-
-Semantic annotations (discussed 2026-12-02): case-specific tool kits, such as a colon cancer
+      as classes or as layers, rather than one fixed guess per format. Library work, after
+      the tag (decided 2026-12-04): the files it makes are ordinary 1.0 documents.
+Semantic annotations (discussed 2026-12-02; all after the tag, decided 2026-12-04): case-specific tool kits, such as a colon cancer
 kit based on the CAP checklist, whose annotations would fill in synoptic answers: a tumor
 greatest-dimension measure, a pT3 depth-of-invasion pin, a PNI pin, and lymph node dots
 counted across slides. The kits, the rollup rules (deepest pin, largest size, node counts)
@@ -373,12 +380,17 @@ most of it already: coded categories and types, measurements, and specimen ident
 
 - [ ] **A coded value on a feature:** an optional answer (scheme, code, meaning), such as
       pT3 on a depth-of-invasion pin or positive on a node. Make it generic rather than
-      tied to CAP, so ICCR or a lab's own list work too.
+      tied to CAP, so ICCR or a lab's own list work too. The code shape is 1.0's
+      (model.md, "Codes").
 - [ ] **The kit or protocol on the layer:** which kit and version made it (for example,
       a CAP template version), as part of layer provenance, along with status (proposed or
-      confirmed, by whom, when).
+      confirmed, by whom, when). New keys in 1.0's `provenance` object, which readers
+      already keep.
 - [ ] **Case, part and block identifiers** on the document or image, so a case's slides
-      can be rolled up together. This is the one real gap.
+      can be rolled up together. This is the one real gap. Apps' databases already tie
+      slides to cases, so it's for files that travel on their own (a DICOM export, a
+      published dataset). An accession number is an identifier: writers may leave it
+      out, with an option to strip it on export.
 - [ ] **Images other than slides:** mark a gross photo as one, with its mm per pixel and
       how that was calibrated (a ruler in the image, a fixed camera). Sizes are computed
       from the geometry and that calibration, never stored.
@@ -419,6 +431,7 @@ tick them off here.
 - [x] **The project's license:** GPL-3.0-or-later (decided 2026-12-03, and the repository
       made public for GitHub Actions' free minutes). `LICENSE` at the root, the `license`
       expression and file in `pyproject.toml`, `license` in `js/package.json`.
+- [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
       `CHANGELOG.md` has 0.1.0, one version everywhere (checked by

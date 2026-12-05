@@ -16,8 +16,11 @@ It needs the `jsonschema` package (`pip install jsonschema`).
 ## What a valid 1.0 document is
 
 - `wsiAnnotations.version` is `"1.0"`, and `layers` is present (it may be empty).
-- Ids are strings. Layer and class colors are `"#rrggbb"`; feature colors
-  (`color`, `classification.color`) are `[r, g, b]`, integers 0–255.
+- Ids are strings. Every color (layers', classes', features') is `"#rrggbb"`. A feature's
+  `classification` has no color: the class list holds it. A class's color is optional.
+- Codes on classes (`category`, `code`, each of `modifiers`) have `scheme`, `value` and
+  `meaning`, and an equivalent has no equivalents of its own. A layer's `provenance`
+  `method` is `manual`, `automatic` or `semiautomatic`, and its `algorithm` has a `name`.
 - Positions are 2D. Rings have at least 4 positions, closed. Lines have at least 2.
   `GeometryCollection` and null geometry aren't allowed.
 - Every property in model.md has its type and range checked (`fillOpacity` 0–1,
@@ -35,6 +38,8 @@ JSON Schema can't compare values across a document, so `validate.py` checks the 
 | Layer ids, feature ids (across all layers) and class names are unique | error |
 | Every ring is closed: its last position repeats the first | error |
 | Shape hints (`radius`, `shape`) fit their geometry, by model.md's rules | warning: a reader will ignore the hint |
+| `unclosed` names only rings the polygon has | warning: a reader will ignore those numbers |
+| A class with a `code` has a `category` | warning: DICOM's writer uses a local one |
 
 ## Versions
 

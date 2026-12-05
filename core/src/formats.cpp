@@ -341,6 +341,13 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
 namespace {
 
 // A region, before negative regions have found their hosts.
+// A feature color as the model writes it: "#rrggbb", as JSON.
+std::string rgbJson(Rgb c) {
+    char buf[10];
+    std::snprintf(buf, sizeof buf, "\"#%02x%02x%02x\"", c.r, c.g, c.b);
+    return buf;
+}
+
 struct Pending {
     Feature f;
     std::string name, hint;  // its text, and "shape":"ellipse" when it was one
@@ -543,8 +550,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
                     pf.props.add("classification", Obj().str("name", value).json());
                 } else if (col->second == "Color" && value.size() == 7 && value[0] == '#') {
                     const unsigned long rgb = std::strtoul(value.c_str() + 1, nullptr, 16);
-                    pf.props.add("color", "[" + std::to_string((rgb >> 16) & 255) + "," + std::to_string((rgb >> 8) & 255) +
-                                              "," + std::to_string(rgb & 255) + "]");
+                    pf.props.add("color", rgbJson({uint8_t((rgb >> 16) & 255), uint8_t((rgb >> 8) & 255), uint8_t(rgb & 255)}));
                 }
             }
             pending.push_back(std::move(pf));
@@ -645,10 +651,6 @@ bool hexColor(const std::string& s, Rgb* out) {
     const unsigned long v = std::strtoul(s.c_str() + 1, nullptr, 16);
     *out = Rgb{uint8_t((v >> 16) & 255), uint8_t((v >> 8) & 255), uint8_t(v & 255)};
     return true;
-}
-
-std::string rgbJson(Rgb c) {
-    return "[" + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b) + "]";
 }
 
 }  // namespace
@@ -1036,7 +1038,7 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
             double alpha = 1;
             if (yyjson_val* lc = yyjson_obj_get(e, "lineColor"); yyjson_is_str(lc)) {
                 if (dsaColor(str(lc), &c, &alpha))
-                    props.add("color", "[" + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b) + "]");
+                    props.add("color", rgbJson(c));
                 else
                     warn(&r.issues, "bad-color", fid + " has an unreadable lineColor " + str(lc), epath);
             }
@@ -1232,6 +1234,31 @@ std::string codeMeaning(const dicom::Dataset& d, uint32_t sequence, bool utf8) {
     return dicom::text(dicom::find(s->items[0], dicom::tag(0x0008, 0x0104)), utf8);
 }
 
+// A code item as a model code (model.md, "Codes"); its Equivalent Code Sequence as the
+// equivalents. None when it lacks a value, scheme or meaning.
+std::optional<Code> codeOf(const dicom::Dataset& item, bool utf8, bool top = true) {
+    auto t = [&](uint16_t g, uint16_t e) { return dicom::text(dicom::find(item, dicom::tag(g, e)), utf8); };
+    Code c;
+    c.value = t(0x0008, 0x0100);
+    if (c.value.empty()) c.value = t(0x0008, 0x0119);
+    if (c.value.empty()) c.value = t(0x0008, 0x0120);
+    c.scheme = t(0x0008, 0x0102);
+    c.schemeVersion = t(0x0008, 0x0103);
+    c.meaning = t(0x0008, 0x0104);
+    if (c.value.empty() || c.scheme.empty() || c.meaning.empty()) return std::nullopt;
+    if (const dicom::Element* eq = top ? dicom::find(item, dicom::tag(0x0008, 0x0121)) : nullptr)
+        for (const dicom::Dataset& e : eq->items)
+            if (auto q = codeOf(e, utf8, false)) c.equivalents.push_back(*q);
+    return c;
+}
+
+// The first item of a code sequence as a model code.
+std::optional<Code> firstCode(const dicom::Dataset& d, uint32_t sequence, bool utf8) {
+    const dicom::Element* s = dicom::find(d, sequence);
+    if (!s || s->items.empty()) return std::nullopt;
+    return codeOf(s->items[0], utf8);
+}
+
 // DICOM's CIELab (PS3.3 C.10.7.1.1: L*a*b* scaled to 0..65535, D50) to sRGB, as DCMTK and
 // highdicom convert it, rounded and clipped.
 Rgb labToRgb(const std::vector<double>& v) {
@@ -1299,6 +1326,7 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
         doc.extra.push_back({"dicom", kept.json()});
     }
     applySlide(&doc, options, &r.issues);
+    const std::string creator = txt(ds, tag(0x0070, 0x0084));
 
     const dicom::Element* groups = find(ds, tag(0x006A, 0x0002));
     if (!groups || groups->items.empty()) warn(&r.issues, "empty", "no annotation groups", "");
@@ -1312,10 +1340,48 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
         Layer layer = makeLayer("dicom_" + lid, label.empty() ? "Group " + lid : label,
                                 lab.size() == 3 ? labToRgb(lab) : Rgb{255, 255, 0});
 
-        // The group as it was but its bulk data; measurements as their definitions.
+        // Provenance (model.md): the generation type as the method, the algorithm's name and
+        // version, and the document's creator.
+        {
+            Provenance p;
+            std::string gen = txt(g, tag(0x006A, 0x0007));
+            for (char& ch : gen) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            if (gen == "manual" || gen == "automatic" || gen == "semiautomatic") p.method = gen;
+            else if (!gen.empty()) warn(&r.issues, "unknown-type", "group " + lid + " has generation type " + gen + "; left out", path);
+            if (const dicom::Element* a = find(g, tag(0x006A, 0x0008)); a && !a->items.empty()) {
+                p.algorithmName = txt(a->items[0], tag(0x0066, 0x0036));
+                p.algorithmVersion = txt(a->items[0], tag(0x0066, 0x0031));
+                p.hasAlgorithm = !p.algorithmName.empty();
+            }
+            p.creator = creator;
+            if (!p.method.empty() || p.hasAlgorithm || !p.creator.empty()) layer.provenance = p;
+        }
+
+        // The class: the type code's meaning names it, with the group's codes (model.md,
+        // "Codes"); its color is the layer's.
+        const std::string kind = codeMeaning(g, tag(0x006A, 0x000A), utf8);
+        if (!kind.empty()) {
+            Class k;
+            k.name = kind;
+            k.category = firstCode(g, tag(0x006A, 0x0009), utf8);
+            k.code = firstCode(g, tag(0x006A, 0x000A), utf8);
+            if (const dicom::Element* ms = find(g, tag(0x006A, 0x000B)))
+                for (const dicom::Dataset& m : ms->items)
+                    if (auto q = codeOf(m, utf8)) k.modifiers.push_back(*q);
+            auto same = std::find_if(doc.classes.begin(), doc.classes.end(), [&](const Class& c) { return c.name == kind; });
+            if (same == doc.classes.end())
+                doc.classes.push_back(std::move(k));
+            else if (!(same->category == k.category && same->code == k.code && same->modifiers == k.modifiers))
+                warn(&r.issues, "class-codes-differ", "group " + lid + "'s codes for " + kind +
+                                                          " aren't the earlier group's; the earlier group's are kept", path);
+        }
+
+        // The group as it was but its bulk data, and what the provenance and class hold;
+        // measurements as their definitions.
         Obj kept;
         kept.add("group", dicomJson(g, utf8, {tag(0x0066, 0x0016), tag(0x0066, 0x0022), tag(0x0066, 0x0040),
-                                              tag(0x0066, 0x0121)}));
+                                              tag(0x0066, 0x0121), tag(0x006A, 0x0007), tag(0x006A, 0x0009),
+                                              tag(0x006A, 0x000A), tag(0x006A, 0x000B)}));
         const dicom::Element* ms = find(g, tag(0x0066, 0x0121));
         if (ms) {
             std::string defs = "[";
@@ -1385,7 +1451,6 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             }
         }
 
-        const std::string kind = codeMeaning(g, tag(0x006A, 0x000A), utf8);
         for (size_t i = 0; i < spans.size(); ++i) {
             const auto [a, b] = spans[i];
             if (a == b) continue;
@@ -1518,8 +1583,7 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
         if (const std::string d = trim(vs.child_value("details")); !d.empty()) props.str("description", d);
         if (const std::string c = ann.attribute("color").value(); c.size() == 7 && c[0] == '#') {
             const unsigned long rgb = std::strtoul(c.c_str() + 1, nullptr, 16);
-            props.add("color", "[" + std::to_string((rgb >> 16) & 255) + "," + std::to_string((rgb >> 8) & 255) + "," +
-                                   std::to_string(rgb & 255) + "]");
+            props.add("color", rgbJson({uint8_t((rgb >> 16) & 255), uint8_t((rgb >> 8) & 255), uint8_t(rgb & 255)}));
         }
 
         const std::string kind = ann.attribute("type").value();

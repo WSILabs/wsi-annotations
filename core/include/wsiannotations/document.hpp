@@ -24,6 +24,7 @@ struct Rgb {
 struct Extra {
     std::string key;
     std::string json;
+    bool operator==(const Extra& o) const { return key == o.key && json == o.json; }
 };
 
 enum class GeometryType { Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon };
@@ -55,11 +56,35 @@ struct Feature {
     std::vector<Extra> extra;
 };
 
+// A coded concept (model.md, "Codes"): DICOM's code, with the same concept in other schemes.
+struct Code {
+    std::string scheme, value, meaning;
+    std::string schemeVersion;     // empty: none
+    std::vector<Code> equivalents;  // one level only: theirs are always empty
+    std::vector<Extra> extra;       // other keys, kept
+    bool operator==(const Code& o) const {
+        return scheme == o.scheme && value == o.value && meaning == o.meaning && schemeVersion == o.schemeVersion &&
+               equivalents == o.equivalents && extra == o.extra;
+    }
+};
+
 struct Class {
     std::string name;
-    Rgb color;
+    std::optional<Rgb> color;  // none: its features fall back to their layer's color
     bool visible = true;
+    std::optional<Code> category, code;
+    std::vector<Code> modifiers;
     std::vector<Extra> extra;
+};
+
+// Who or what made a layer's features (model.md, "Provenance"). Empty strings are absent.
+struct Provenance {
+    std::string creator;
+    std::string method;  // "manual", "automatic" or "semiautomatic"
+    bool hasAlgorithm = false;
+    std::string algorithmName, algorithmVersion;
+    std::vector<Extra> algorithmExtra;  // other keys in the algorithm object
+    std::vector<Extra> extra;           // other keys in the provenance object
 };
 
 struct Layer {
@@ -72,6 +97,7 @@ struct Layer {
     bool visible = true;
     bool locked = false;
     std::string type = "canvas";
+    std::optional<Provenance> provenance;
     std::vector<Feature> features;
     std::vector<Extra> extra;
 };

@@ -359,11 +359,7 @@
             },
             "properties": {
               "name": "Annotation 5",
-              "color": [
-                0,
-                0,
-                127
-              ],
+              "color": "#00007f",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 5",
@@ -386,11 +382,7 @@
             },
             "properties": {
               "name": "Annotation 6",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 6",
@@ -413,11 +405,7 @@
             },
             "properties": {
               "name": "Annotation 7",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 7",
@@ -440,11 +428,7 @@
             },
             "properties": {
               "name": "Annotation 9",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 9",
@@ -487,11 +471,7 @@
             },
             "properties": {
               "name": "Annotation 12",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 12",
@@ -594,11 +574,7 @@
             },
             "properties": {
               "name": "Annotation 13",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 13",
@@ -718,11 +694,7 @@
             "properties": {
               "name": "Annotation 14",
               "shape": "spline",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 14",
@@ -752,11 +724,7 @@
             "properties": {
               "name": "Annotation 15",
               "type": "measure",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 15",
@@ -786,11 +754,7 @@
             "properties": {
               "name": "Annotation 16",
               "type": "measure",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 16",
@@ -820,11 +784,7 @@
             "properties": {
               "name": "Annotation 17",
               "type": "measure",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 17",
@@ -861,11 +821,7 @@
             },
             "properties": {
               "name": "Annotation 18",
-              "color": [
-                244,
-                250,
-                88
-              ],
+              "color": "#f4fa58",
               "asap": {
                 "attributes": {
                   "Name": "Annotation 18",

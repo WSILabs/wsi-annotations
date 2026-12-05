@@ -2,6 +2,21 @@
   "wsiAnnotations": {
     "version": "1.0"
   },
+  "classes": [
+    {
+      "name": "Nucleus",
+      "category": {
+        "scheme": "SCT",
+        "value": "91723000",
+        "meaning": "Anatomical Stucture"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "84640000",
+        "meaning": "Nucleus"
+      }
+    }
+  ],
   "dicom": {
     "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
     "SOPInstanceUID": "1.2.826.0.1.3680043.10.511.3.54046812178677157162100674399657728",
@@ -52,12 +67,18 @@
       "opacity": 1,
       "visible": true,
       "type": "canvas",
+      "provenance": {
+        "method": "automatic",
+        "algorithm": {
+          "name": "Pan-Cancer-Nuclei-Seg",
+          "version": "1.0"
+        }
+      },
       "dicom": {
         "group": {
           "AnnotationGroupNumber": 1,
           "AnnotationGroupUID": "1.2.826.0.1.3680043.10.511.3.60403544917258537456422671373186311",
           "AnnotationGroupLabel": "Nuclei",
-          "AnnotationGroupGenerationType": "AUTOMATIC",
           "AnnotationGroupAlgorithmIdentificationSequence": [
             {
               "AlgorithmSource": "https://doi.org/10.7937/TCIA.2019.4A4DKP9U",
@@ -70,20 +91,6 @@
               ],
               "AlgorithmVersion": "1.0",
               "AlgorithmName": "Pan-Cancer-Nuclei-Seg"
-            }
-          ],
-          "AnnotationPropertyCategoryCodeSequence": [
-            {
-              "CodeValue": "91723000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Anatomical Stucture"
-            }
-          ],
-          "AnnotationPropertyTypeCodeSequence": [
-            {
-              "CodeValue": "84640000",
-              "CodingSchemeDesignator": "SCT",
-              "CodeMeaning": "Nucleus"
             }
           ],
           "NumberOfAnnotations": 235,

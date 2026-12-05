@@ -272,11 +272,7 @@
             "properties": {
               "name": "blue freehand",
               "description": "blue freehand details",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "ndpa": {
                 "attributes": {
                   "id": "1"
@@ -832,11 +828,7 @@
             "properties": {
               "name": "blue circle",
               "description": "blue circle details",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "shape": "ellipse",
               "ndpa": {
                 "attributes": {
@@ -896,11 +888,7 @@
             "properties": {
               "name": "red rect",
               "description": "red rectangle details (with show area, show perimeter checked)",
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "ndpa": {
                 "attributes": {
                   "id": "3"
@@ -944,11 +932,7 @@
             "properties": {
               "name": "blue marker",
               "description": "blue marker details",
-              "color": [
-                0,
-                0,
-                255
-              ],
+              "color": "#0000ff",
               "ndpa": {
                 "attributes": {
                   "id": "4"
@@ -988,11 +972,7 @@
             "properties": {
               "name": "red pin",
               "description": "red pin details",
-              "color": [
-                255,
-                0,
-                0
-              ],
+              "color": "#ff0000",
               "ndpa": {
                 "attributes": {
                   "id": "5"
@@ -1032,11 +1012,7 @@
             "properties": {
               "name": "green flag",
               "description": "green flag details",
-              "color": [
-                0,
-                255,
-                0
-              ],
+              "color": "#00ff00",
               "ndpa": {
                 "attributes": {
                   "id": "6"
@@ -1081,11 +1057,7 @@
             },
             "properties": {
               "name": "yellow ruler",
-              "color": [
-                255,
-                255,
-                0
-              ],
+              "color": "#ffff00",
               "type": "measure",
               "ndpa": {
                 "attributes": {
@@ -1249,11 +1221,7 @@
             },
             "properties": {
               "name": "black line",
-              "color": [
-                0,
-                0,
-                0
-              ],
+              "color": "#000000",
               "ndpa": {
                 "attributes": {
                   "id": "8"
@@ -1312,11 +1280,7 @@
             },
             "properties": {
               "name": "cyan rect",
-              "color": [
-                0,
-                255,
-                255
-              ],
+              "color": "#00ffff",
               "ndpa": {
                 "attributes": {
                   "id": "9"
@@ -1875,11 +1839,7 @@
             },
             "properties": {
               "name": "pink cricle",
-              "color": [
-                255,
-                0,
-                255
-              ],
+              "color": "#ff00ff",
               "shape": "ellipse",
               "ndpa": {
                 "attributes": {
@@ -2435,11 +2395,7 @@
             "properties": {
               "name": "yellow circle",
               "description": "showing area and readius, not showing title",
-              "color": [
-                255,
-                255,
-                0
-              ],
+              "color": "#ffff00",
               "shape": "ellipse",
               "ndpa": {
                 "attributes": {

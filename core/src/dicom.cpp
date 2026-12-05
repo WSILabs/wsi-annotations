@@ -48,6 +48,8 @@ const DictEntry kDictionary[] = {
     {tag(0x0008, 0x0102), "SH", "CodingSchemeDesignator"},
     {tag(0x0008, 0x0103), "SH", "CodingSchemeVersion"},
     {tag(0x0008, 0x0104), "LO", "CodeMeaning"},
+    {tag(0x0008, 0x0120), "UR", "URNCodeValue"},
+    {tag(0x0008, 0x0121), "SQ", "EquivalentCodeSequence"},
     {tag(0x0008, 0x103E), "LO", "SeriesDescription"},
     {tag(0x0008, 0x1090), "LO", "ManufacturerModelName"},
     {tag(0x0008, 0x1115), "SQ", "ReferencedSeriesSequence"},
