@@ -271,14 +271,15 @@ Steps:
       is which is the caller's logic, with a predicate. The corpus has the band split as a
       fixture (`split/band-along-its-line`).
 - [ ] Go bindings, when a Go service needs them.
-- [ ] Before the first release: macOS back in pull-request CI (since 2026-11-30 it runs on
-      master and on demand only, as its runners kept queueing until canceled).
+- [x] macOS back in pull-request CI (2026-12-04). From 2026-11-30 it ran on master and on
+      demand only, as its runners kept queueing until canceled; public repositories' runners
+      haven't (the wheels' macOS jobs ran on #38 without waiting).
 - [x] Wheels built for every platform (2026-11-30, `.github/workflows/wheels.yml`,
       cibuildwheel): Linux x86_64 and aarch64 (manylinux_2_28), Windows AMD64 (C++ runtime
       linked in), macOS arm64 and x86_64 (13.3 and later), each tested against the corpus,
       plus the sdist. Built on tags and on demand; nothing is published yet.
 - [x] Passes the whole corpus in CI on every platform and target: Linux, Windows and
-      macOS (master), the wheels, and the browser build (geometry).
+      macOS, the wheels, and the browser build (geometry).
 
 Out of scope: rendering, spatial indexes, undo and interactive tools. Those stay in the
 apps.
@@ -399,9 +400,9 @@ most of it already: coded categories and types, measurements, and specimen ident
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;
 tick them off here.
 
-- [ ] **GitHub Actions billing** (2026-12-03): CI jobs on PR #37 weren't started, "because
-      recent account payments have failed or your spending limit needs to be increased"
-      (Billing & plans in the account or organization settings). Then re-run #37's checks.
+- [x] **GitHub Actions billing** (2026-12-03): CI jobs weren't started for a $0 budget.
+      Solved by making the repository public (standard runners are free); #37 and #38
+      passed and merged.
 - [x] **QuPath samples** for `corpus/formats/qupath/`: QuPath 0.7.0's three export forms,
       with a multipolygon, and a snapshot (2026-12-01). Optional: a fresh window screenshot
       (`mainscreen-withui.png` predates the arrow fix, so it isn't committed).
@@ -409,6 +410,11 @@ tick them off here.
 - [ ] **A real DSA export** (optional), if you have a DSA instance or access to one: an
       annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s
       sample is hand-written from the schema.
+- [ ] **HistomicsTK written files in HistomicsUI** (optional; untested, set aside
+      2026-12-04): DSA is a web application with no desktop client, so the viewer check
+      the other six writers had needs a DSA instance (Kitware's `digital_slide_archive`
+      docker-compose, or a demo server for public slides). Until then HistomicsTK writing
+      is checked against large_image's schema only (formats.md).
 - [x] **Open our written files in the viewers** (plan.md, "Output schemas": passing a
       schema doesn't prove the viewer opens a file): all six files in `corpus/written/`,
       2026-12-03, with a screenshot of each (`corpus/written/README.md`). They found four

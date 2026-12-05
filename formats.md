@@ -523,6 +523,11 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
   as ordinary ones, and other properties are left out; each is reported.
 - The corpus sample comes back the same but for the closing point a polyline repeated
   (the reader drops it).
+- **Not checked in a viewer.** DSA is a web application with no desktop client, so no
+  written file has been opened in HistomicsUI (the other writers' files have been,
+  `corpus/written/README.md`); the corpus sample is hand-written from the schema. Both
+  are untested against the real thing until a DSA instance is at hand (plan.md, "Waiting
+  on the maintainer").
 
 ## BioImagene / VENTANA Image Viewer 3.x XML
 
