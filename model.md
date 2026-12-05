@@ -1,11 +1,12 @@
-# Canonical annotation model (draft)
+# Canonical annotation model
 
-**Status:** draft 1, 2026-11-29. The questions left open in draft 0 are settled; see
-[Decisions](#decisions). It's written from what openscope-qt reads and writes today:
-QuPath's GeoJSON conventions plus wsi-viewer's layer documents. Every app should be able
-to read and write it without loss. It becomes spec 1.0 once the corpus has expected JSON
-for it ([plan.md](plan.md), step 1). The written form is also a JSON Schema,
-[schema/](schema/README.md).
+**Status:** spec 1.0, tagged `spec-1.0` on 2026-12-04. Draft 1 (2026-11-29) settled the
+questions left open in draft 0, and the 1.0 scope (classes and layers, codes, provenance,
+colors) was settled on 2026-12-04; see [Decisions](#decisions). It started from what
+openscope-qt reads and writes: QuPath's GeoJSON conventions plus wsi-viewer's layer
+documents. Every app should be able to read and write it without loss. Later changes are
+minor versions that only add optional keys ([Versioning](#versioning)). The written form is
+also a JSON Schema, [schema/](schema/README.md).
 
 ## Coordinates
 

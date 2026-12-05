@@ -58,7 +58,7 @@ Expected in the next few months:
       included (QuPath's `[r, g, b]` only in the QuPath writer). Deferred: the rest of
       step 7. Dropped: "hidden is not dropped" (an app's simplified view is for authoring
       only, so it's the app's concern, not the format's).
-- [ ] Tag v1 of the spec, on the maintainer's approval.
+- [x] Tag v1 of the spec: `spec-1.0` (2026-12-04), on the maintainer's approval.
 
 ### 2. Conformance corpus: [corpus/](corpus/README.md)
 
@@ -431,7 +431,7 @@ tick them off here.
 - [x] **The project's license:** GPL-3.0-or-later (decided 2026-12-03, and the repository
       made public for GitHub Actions' free minutes). `LICENSE` at the root, the `license`
       expression and file in `pyproject.toml`, `license` in `js/package.json`.
-- [ ] **Spec 1.0:** approve tagging it, once the 1.0 changes (step 1) are merged.
+- [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
       `CHANGELOG.md` has 0.1.0, one version everywhere (checked by
