@@ -24,7 +24,8 @@ what a reader can't take is reported as issues, not dropped silently.
 
 **Writing.** Canonical JSON; plain GeoJSON (with each feature's layer) and QuPath GeoJSON;
 Aperio XML; NDPA; ASAP XML; HistomicsTK JSON; DICOM bulk annotations, on the slide's own
-DICOM file. Every writer reports what the format can't hold.
+DICOM file. Every writer draws a feature in its own color, else its class's, else its
+layer's, as far as the format can show it, and reports what the format can't hold.
 
 **Machine learning.** COCO JSON (whole slide or tiles, holes kept) and label or instance
 masks, as arrays or PNG.

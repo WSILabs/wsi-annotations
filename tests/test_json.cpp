@@ -1004,6 +1004,55 @@ TEST_CASE("class colors: the list's is the one; a feature's only adds a class, a
     CHECK(plain.find(R"("classification":{"name":"B","color":"#040506"})") != std::string::npos);
 }
 
+TEST_CASE("Vendor writers draw a feature in its own color, else its class's, else its layer's") {
+    auto count = [](const std::string& text, const std::string& s) {
+        size_t c = 0;
+        for (size_t at = text.find(s); at != std::string::npos; at = text.find(s, at + 1)) ++c;
+        return c;
+    };
+    // One blue layer: t is Tumor (red), s Stroma (no color), o Tumor with its own green, n no class.
+    Document doc = read(R"({"classes":[{"name":"Tumor","color":"#ff0000"},{"name":"Stroma"}],)"
+                        R"("layers":[{"id":"l","color":"#0000ff","features":[)" +
+                        feature(R"("t")", R"({"classification":{"name":"Tumor"}})") + "," +
+                        feature(R"("s")", R"({"classification":{"name":"Stroma"}})") + "," +
+                        feature(R"("o")", R"({"classification":{"name":"Tumor"},"color":"#00ff00"})") + "," +
+                        feature(R"("n")") + "]}]}")
+                       .document;
+    Slide s;
+    s.width = s.height = 1000;
+    s.mppX = s.mppY = 0.5;
+    s.offsetXnm = s.offsetYnm = 0;
+    doc.slide = s;
+
+    // NDPA and HistomicsTK: a color per annotation or element.
+    const std::string ndpa = writeNdpa(doc).text;
+    CHECK(count(ndpa, R"(color="#ff0000")") == 1);
+    CHECK(count(ndpa, R"(color="#00ff00")") == 1);
+    CHECK(count(ndpa, R"(color="#0000ff")") == 2);
+    const FormatWriteResult htk = writeHistomicstk(doc);
+    CHECK(count(htk.text, "rgb(255, 0, 0)") == 1);
+    CHECK(count(htk.text, "rgb(0, 255, 0)") == 1);
+    CHECK(count(htk.text, "rgb(0, 0, 255)") == 2);
+    CHECK(!dropKinds(htk).count("document:classes"));  // Tumor's color is on its elements
+
+    // Aperio draws the layer's color; the class's goes in the Color column with a feature's own.
+    const std::string aperio = writeAperio(doc).text;
+    CHECK(count(aperio, "#ff0000") == 1);
+    CHECK(count(aperio, "#00ff00") == 1);
+
+    // ASAP draws a grouped annotation in its group's color: a class color that differs is reported.
+    const FormatWriteResult asap = writeAsap(doc);
+    CHECK(dropKinds(asap).count("t:color"));
+    CHECK(dropKinds(asap).count("o:color"));
+    CHECK(!dropKinds(asap).count("s:color"));
+    CHECK(count(asap.text, R"(Color="#ff0000")") == 1);
+
+    // A class whose color no element takes (every Tumor feature has its own) is reported.
+    Document own = doc;
+    own.layers[0].features.erase(own.layers[0].features.begin());
+    CHECK(dropKinds(writeHistomicstk(own)).count("document:classes"));
+}
+
 TEST_CASE("QuPath 0.3's spellings: object_type and classification.colorRGB read as objectType and color") {
     const std::string in = R"({"type":"FeatureCollection","features":[
       {"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},
