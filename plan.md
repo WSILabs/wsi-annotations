@@ -69,8 +69,9 @@ own implementation.
       layers and unknown properties: `schema/tests/valid/` (`every-key.json`), with the
       invalid cases in `schema/tests/invalid/`.
 - [ ] Format samples with their expected canonical JSON. **Done** for Aperio, NDPA, HALO,
-      ASAP, HistomicsTK, BioImagene and DICOM; plain and QuPath GeoJSON and wsi-viewer wait
-      on samples ("Waiting on the maintainer").
+      ASAP, HistomicsTK, BioImagene, DICOM, QuPath GeoJSON and wsi-viewer (#44,
+      2026-12-06). Plain GeoJSON has none yet: its writer is tested in
+      `tests/test_json.cpp`.
 - [x] Geometry fixtures with expected results for each operation (`corpus/geometry/`, one
       folder per operation).
 - [x] A small runner contract (what a binding must report): corpus/README.md, "Runner
@@ -354,6 +355,10 @@ writer, once there's output to check and corpus samples to derive it from:
       closing #2): every format the library reads and writes, pinned to `spec-1.0`, with
       the library's Clipper2 in place of its vendored copy. Later: move its
       `Operations.cpp`/`Geometry.cpp` onto the library's geometry.
+- [x] wsi-viewer reads and writes the canonical document, spec 1.0, without loss
+      (2026-12-05, WSILabs/wsi-viewer#9, 0.2.0). Its open issues: no UI for a class's color
+      (wsi-viewer#12), and locked layers still take new features (wsi-viewer#10). Its hosts
+      follow: openscope (WSILabs/openscope#36, #3) and Slidebox.
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
 
@@ -414,7 +419,8 @@ tick them off here.
 - [x] **QuPath samples** for `corpus/formats/qupath/`: QuPath 0.7.0's three export forms,
       with a multipolygon, and a snapshot (2026-12-01). Optional: a fresh window screenshot
       (`mainscreen-withui.png` predates the arrow fix, so it isn't committed).
-- [ ] **wsi-viewer samples** for `corpus/formats/wsi-viewer/`, the same way.
+- [x] **wsi-viewer samples** for `corpus/formats/wsi-viewer/` (2026-12-06, #44): drawn in
+      wsi-viewer 0.2.0's demo, with screenshots.
 - [ ] **A real DSA export** (optional), if you have a DSA instance or access to one: an
       annotation on a public slide, downloaded as JSON. `corpus/formats/histomicstk/`'s
       sample is hand-written from the schema.
