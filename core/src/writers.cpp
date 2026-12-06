@@ -1378,7 +1378,26 @@ FormatWriteResult writeHistomicstk(const Document& input) {
     const std::optional<Document> heads = headsAtEnd(input, out.drops);
     const Document& doc = heads ? *heads : input;
     foreignBlocks(doc, "histomicstk", drop);
-    if (!doc.classes.empty()) drop("document", "classes", "HistomicsTK has no class list; elements keep their class as group");
+    // Elements keep their class's name as group, which is all a class read from HistomicsTK
+    // has; what else a class holds isn't written.
+    {
+        std::set<std::string> used;
+        for (const Layer& l : doc.layers)
+            for (const Feature& f : l.features) {
+                const Json props(f.properties);
+                yyjson_val* cls = props.get("classification");
+                used.insert(str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr));
+            }
+        std::vector<std::string> lost;
+        for (const Class& c : doc.classes)
+            if (!used.count(c.name) || c.color || !c.visible || c.category || c.code || !c.modifiers.empty() ||
+                !c.extra.empty())
+                lost.push_back(c.name);
+        if (!lost.empty())
+            drop("document", "classes",
+                 "HistomicsTK has no class list; elements keep their class as group, but classes no element uses and "
+                 "classes' colors, visibility, codes and other keys aren't written: " + joined(lost));
+    }
     provenanceDropped(doc, "HistomicsTK", drop);
     for (const Extra& e : doc.extra)
         if (!vendorKey(e.key)) drop("document", "properties", "document key " + e.key);

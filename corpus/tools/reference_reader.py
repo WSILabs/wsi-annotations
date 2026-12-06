@@ -519,7 +519,16 @@ def read_histomicstk(path, slide):
             extra["elements"] = not_drawn
         layers.append(layer(f"histomicstk_{li}", ann.get("name") or f"Annotation {li}", "#000000", features,
                             {"histomicstk": extra} if extra else None))
-    return document(dict(slide or {}), layers), warnings
+    # Groups are the file's classes; a class a feature names is listed (model.md, "Classes"),
+    # in the order features name them. HistomicsTK gives a group no color.
+    groups = []
+    for l in layers:
+        for f in l["features"]["features"]:
+            name = f["properties"].get("classification", {}).get("name")
+            if name and name not in groups:
+                groups.append(name)
+    extra = {"classes": [{"name": g} for g in groups]} if groups else None
+    return document(dict(slide or {}), layers, extra), warnings
 
 
 # ---- BioImagene / VENTANA Image Viewer 3.x XML ----------------------------------
@@ -1031,12 +1040,30 @@ def read_ndpa(path, slide):
     return document(slide, [layer("ndpa", "NDP.view", "#ff0000", features)]), warnings
 
 
+# ---- wsi-viewer -----------------------------------------------------------------------
+
+def read_wsi_viewer(path, slide):
+    """formats.md, "wsi-viewer": its files are canonical documents, read as they are. The
+    samples are valid as written, so nothing is repaired; a document without a slide block
+    gets the slide's, as every sample on a public slide does. The writer block is the
+    reader's own (the comparison ignores wsiAnnotations)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    doc = {"wsiAnnotations": {"version": SPEC_VERSION}}
+    if "slide" not in data and slide:
+        doc["slide"] = {k: v for k, v in slide.items() if k != "source"}
+    for k, v in data.items():
+        if k != "wsiAnnotations":
+            doc[k] = v
+    return doc, []
+
+
 # ---- driver -------------------------------------------------------------------------
 
 READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
            "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
            "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom),
-           "geojson": (".geojson", read_geojson), "qupath": (".geojson", read_geojson)}
+           "geojson": (".geojson", read_geojson), "qupath": (".geojson", read_geojson),
+           "wsi-viewer": (".json", read_wsi_viewer)}
 SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
 
 

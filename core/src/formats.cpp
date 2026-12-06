@@ -956,8 +956,16 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
             std::string label = str(yyjson_obj_get(yyjson_obj_get(e, "label"), "value"));
             if (label.empty() && type == "text") label = str(yyjson_obj_get(e, "text"));
             if (!label.empty()) props.str("name", label);
-            if (const std::string group = str(yyjson_obj_get(e, "group")); !group.empty())
+            if (const std::string group = str(yyjson_obj_get(e, "group")); !group.empty()) {
                 props.add("classification", Obj().str("name", group).json());
+                // Groups are the file's classes: each is listed, in the order elements name
+                // them (model.md, "Classes"). HistomicsTK gives a group no color.
+                if (std::none_of(doc.classes.begin(), doc.classes.end(), [&](const Class& c) { return c.name == group; })) {
+                    Class k;
+                    k.name = group;
+                    doc.classes.push_back(std::move(k));
+                }
+            }
 
             geometry::Point center{0, 0};
             const bool hasCenter = dsaPoint(yyjson_obj_get(e, "center"), &center, &nonzeroZ);

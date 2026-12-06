@@ -26,19 +26,19 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Polygons | ✓ | ✓ | ✓ | ✓ | ✓ closed freehand |
 | Holes | ✓ | ✓ | ✓ | ~ negative regions | ✗ |
 | Multi-part | ✓ | ✓ | ✓ | ✗ one region per part | ✗ one annotation per part |
-| Class list | ✗ | ✗ | ✗ (ours adds `classes`) | ✗ | ✗ |
-| Class codes | ✗ | ✗ | ✗ (ours adds `code`, …) | ✗ | ✗ |
-| Provenance | ✗ | ✗ | ✗ (ours adds `provenance`) | ✗ | ✗ |
-| Feature class | ~ as a property | ✓ `classification` | ~ as a property | ~ layer name or attribute | ✗ |
+| Class list | ✗ | ✗ | ✓ `classes` | ✗ | ✗ |
+| Class codes | ✗ | ✗ | ~ kept, shown, not edited | ✗ | ✗ |
+| Provenance | ✗ | ✗ | ~ kept, not shown | ✗ | ✗ |
+| Feature class | ~ as a property | ✓ `classification` | ✓ `classification` | ~ layer name or attribute | ✗ |
 | Feature color | ~ as a property | ✓ | ✓ | ✗ per layer only | ✓ |
 | Layers | ✗ | ✗ | ✓ | ✓ | ✗ |
 | Name / text | ~ as a property | ✓ `name`, `metadata` description | ~ as a property | ✓ region `Text` | ✓ `title`, `details` |
 | Arrows | ~ `type: arrow` | ✓ `metadata.arrowhead` | ✓ `type: arrow` | ~ 2 points only | ~ 2 points only |
-| Measurements | ~ `type: measure` | ~ property only | ? | ~ ruler, 2 points | ~ ruler, 2 points |
+| Measurements | ~ `type: measure` | ~ property only | ~ kept, drawn as a line | ~ ruler, 2 points | ~ ruler, 2 points |
 | Circles | ~ polygon + hint | ~ polygon + hint | ~ polygon + hint | ~ as an ellipse | ✓ center + radius |
 | Ellipses | ~ polygon + hint | ~ polygon + hint | ~ polygon + hint | ✓ box corners | ✗ polygon |
 | Rectangles | ~ polygon | ~ polygon | ~ polygon | ~ polygon | ✓ `specialtype` |
-| Lock | ~ as a property | ✓ `isLocked` | ✗ (ours adds `locked`) | ~ layer `ReadOnly` | ✗ |
+| Lock | ~ as a property | ✓ `isLocked` | ~ `locked` kept; blocks deleting | ~ layer `ReadOnly` | ✗ |
 | Other properties | ✓ | ? | ✓ | ~ string attributes | ✗ |
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | nm from slide center |
 | The library | reads, writes (`geojson`) | reads, writes (`qupath`) | reads, writes (canonical) | reads, writes | reads, writes |
@@ -50,7 +50,7 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Polygons | ✓ | ✓ (and splines) | ✓ closed polyline | ✓ | ✓ |
 | Holes | ~ negative regions | ✗ | ✓ `holes` | ~ negative pen | ✗ (Sup. 255: exclusivity) |
 | Multi-part | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Class list | ✗ | ~ groups | ✗ | ✗ | ~ groups, coded |
+| Class list | ✗ | ~ groups | ~ groups | ✗ | ~ groups, coded |
 | Class codes | ✗ | ✗ | ✗ | ✗ | ✓ category, type, modifiers |
 | Provenance | ✗ | ✗ | ~ Girder's `creatorId`, kept | ✗ | ✓ generation type, algorithm; creator per document |
 | Feature class | ~ layer | ~ group | ✓ `group` | ✗ | ✓ group's type code |
@@ -142,16 +142,28 @@ snapshot:
 
 ## wsi-viewer
 
-The canonical document's layer list is wsi-viewer's format, so most of it maps directly.
+wsi-viewer (0.2.0 and later) saves, exports and imports the canonical document itself, so
+there's no mapping: it reads and writes it without loss (checked against this corpus and the
+schema in its tests). Samples: [corpus/formats/wsi-viewer](corpus/formats/wsi-viewer/README.md).
 
-- wsi-viewer reads per-feature `color` (a CSS string), `fillOpacity`, `strokeWidth` and
-  `type: "arrow"`, and draws holes and every Multi type.
-- `locked` and `provenance` on layers, and the document's `classes` list (with its codes),
-  are ours. wsi-viewer ignores them.
-- wsi-viewer doesn't keep unknown keys yet (checked in its code, 2026-12-05): it saves
-  `layers` only, each with id, name, color, fillOpacity, strokeWidth, visible, opacity,
-  type and features, so the class list, `version`, `slide`, `locked` and `provenance` are
-  lost when it saves. Its layer colors may be uppercase hex.
+- **What it keeps:** everything the model has. Keys it doesn't use (the `slide` block, a layer's
+  `provenance`, class codes, an app's own blocks, unknown layer, feature and property keys)
+  are written back as they were, and a layer it read writes only the keys it had, unless
+  one is changed. Unknown keys on a geometry are dropped, as every reader drops them.
+- **What it draws:** a feature's own `color`, then its class's, then its layer's;
+  `fillOpacity`, `strokeWidth`, `type: "arrow"`, holes and every Multi type. A class with
+  `visible: false` isn't drawn. `type: "measure"` is drawn as a plain line.
+- **What it edits:** layers (added and deleted, their color and visibility), features
+  (drawn with its tools: point, line, arrow, rectangle, circle with the `radius` hint,
+  freehand, polygon), and a class's visibility. A `locked` layer's features can't be deleted. It has no class
+  editor yet: classes come from what's loaded or imported.
+- **Writing:** colors as lowercase `#rrggbb`; new feature ids `<tool>_<epoch ms>`, unique in
+  the document; new layers with id, name, color, fillOpacity, strokeWidth, opacity, visible
+  and type. A document with no version block (wsi-viewer before 0.2.0) is read as 1.0 and
+  written with one; one of a newer major version isn't read, and isn't overwritten.
+- **Importing:** a canonical document adds its layers and classes (ids already taken get
+  new ones); plain or QuPath GeoJSON becomes one layer named after the file, as the readers
+  here read it.
 
 ## Aperio ImageScope XML
 
@@ -493,7 +505,8 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
   - `heatmap`, `griddata`, `image`, `pixelmap` aren't shapes: kept in the layer's
     `histomicstk.elements`, reported. So is anything unreadable or unknown.
 - **Properties:** `label.value` as `name`; `group` as the `classification` (HistomicsTK's
-  class, which its masks are made from); `lineColor` as `color`; `fillColor`'s alpha as
+  class, which its masks are made from), each group listed in `classes` (no color), in the
+  order elements name them; `lineColor` as `color`; `fillColor`'s alpha as
   `fillOpacity`; `lineWidth` as `strokeWidth`. Colors are large_image's forms: `#rgb`,
   `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)`, `rgba(r, g, b, a)`; anything else is
   reported and dropped.

@@ -8,6 +8,17 @@
     "mppX": 0.499,
     "mppY": 0.499
   },
+  "classes": [
+    {
+      "name": "tumor"
+    },
+    {
+      "name": "stroma"
+    },
+    {
+      "name": "roi"
+    }
+  ],
   "layers": [
     {
       "id": "histomicstk_1",
