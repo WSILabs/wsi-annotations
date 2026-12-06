@@ -158,6 +158,19 @@ const Class* classOf(const Document& doc, const Json& props) {
     return classNamed(doc, str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr));
 }
 
+// Where a feature's color comes from (model.md, "Colors"): its own, else its listed class's,
+// else its layer's.
+enum class ColorFrom { Own, Class, Layer };
+struct FeatureColor {
+    Rgb rgb;
+    ColorFrom from;
+};
+FeatureColor featureColor(const Document& doc, const Layer& l, const Json& props) {
+    if (Rgb own; rgbOf(props.get("color"), &own)) return {own, ColorFrom::Own};
+    if (const Class* k = classOf(doc, props); k && k->color) return {*k->color, ColorFrom::Class};
+    return {l.color, ColorFrom::Layer};
+}
+
 // openscope-qt's ellipse ring is scaled so its area is the ellipse's: its box is this much
 // larger than the ellipse's.
 double ellipseScale() {
@@ -545,7 +558,10 @@ FormatWriteResult writeAperio(const Document& input) {
             if (const std::string d = str(props.get("description")); !d.empty()) extra.push_back({"Description", d});
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
                 extra.push_back({"Class", str(yyjson_obj_get(c, "name"))});
-            if (Rgb c; rgbOf(props.get("color"), &c)) extra.push_back({"Color", hexColor(c)});
+            // ImageScope draws the layer's color; a feature's own or class color goes in the Color
+            // column, where readers find it.
+            if (const FeatureColor c = featureColor(doc, l, props); c.from != ColorFrom::Layer)
+                extra.push_back({"Color", hexColor(c.rgb)});
             if (const auto others = otherProperties(props, {"aperio", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in Aperio: " + joined(others));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
@@ -704,8 +720,7 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             const std::string type = str(props.get("type"));
             const std::string hint = str(props.get("shape"));
             const bool circle = yyjson_is_num(props.get("radius"));
-            Rgb color = l.color;
-            rgbOf(props.get("color"), &color);
+            const Rgb color = featureColor(doc, l, props).rgb;
             if (const auto others = otherProperties(props, {"ndpa", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
             if (!unclosedRings(props).empty())
@@ -990,12 +1005,15 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
         const std::string group = groupOf[it.layer].empty() ? "None" : groupOf[it.layer];
         // Its color: grouped, ASAP draws the group's, so the feature's own goes in Color only to
         // keep it (reported if it differs from the layer's); ungrouped, its own or the layer's.
-        Rgb own = l.color;
-        const bool hasOwn = rgbOf(props.get("color"), &own);
+        // "Own" here is the feature's own color or its class's: either is what it's drawn in.
+        const FeatureColor fc = featureColor(doc, l, props);
+        const Rgb own = fc.rgb;
+        const bool hasOwn = fc.from != ColorFrom::Layer;
         std::string color = hexColor(own);
         if (group != "None") {
             if (hasOwn && !(own.r == l.color.r && own.g == l.color.g && own.b == l.color.b))
-                drop(f.id, "color", "ASAP draws an annotation in a group in the group's color");
+                drop(f.id, "color", std::string("ASAP draws an annotation in a group in the group's color") +
+                                        (fc.from == ColorFrom::Class ? ": its class's color isn't shown" : ""));
             if (!hasOwn && yyjson_is_obj(keptAttrs) && yyjson_is_str(yyjson_obj_get(keptAttrs, "Color")))
                 color = str(yyjson_obj_get(keptAttrs, "Color"));
         }
@@ -1381,16 +1399,20 @@ FormatWriteResult writeHistomicstk(const Document& input) {
     // Elements keep their class's name as group, which is all a class read from HistomicsTK
     // has; what else a class holds isn't written.
     {
-        std::set<std::string> used;
+        // A class's color is written on the elements drawn in it, as lineColor; it's lost
+        // only when no element takes its color from the class.
+        std::set<std::string> used, colored;
         for (const Layer& l : doc.layers)
             for (const Feature& f : l.features) {
                 const Json props(f.properties);
                 yyjson_val* cls = props.get("classification");
-                used.insert(str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr));
+                const std::string name = str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr);
+                used.insert(name);
+                if (featureColor(doc, l, props).from == ColorFrom::Class) colored.insert(name);
             }
         std::vector<std::string> lost;
         for (const Class& c : doc.classes)
-            if (!used.count(c.name) || c.color || !c.visible || c.category || c.code || !c.modifiers.empty() ||
+            if (!used.count(c.name) || (c.color && !colored.count(c.name)) || !c.visible || c.category || c.code || !c.modifiers.empty() ||
                 !c.extra.empty())
                 lost.push_back(c.name);
         if (!lost.empty())
@@ -1565,8 +1587,10 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                     yyjson_mut_obj_remove_key(el, "group");
 
                 // Colors: the kept spelling when it's still the same color.
-                Rgb own = l.color;
-                const bool hasOwn = rgbOf(props.get("color"), &own);
+                // The feature's own color or its class's, as lineColor.
+                const FeatureColor fc = featureColor(doc, l, props);
+                const Rgb own = fc.rgb;
+                const bool hasOwn = fc.from != ColorFrom::Layer;
                 Rgb was;
                 double wasAlpha = 1;
                 const std::string keptLine = kept ? str(yyjson_obj_get(kept, "lineColor")) : "";

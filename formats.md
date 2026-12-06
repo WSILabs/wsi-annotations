@@ -226,7 +226,8 @@ implements and the corpus's expected JSON follows.
   named `Color` (`#rrggbb`) and `Class` (the class's name) of the layer's
   `RegionAttributeHeaders`, added when needed. The layers stay as the document has them;
   ImageScope draws the layer's color but lists both in its region table, and readers map
-  them back. The class list itself (and class colors) has no place: reported as dropped.
+  them back. `Color` is the feature's own color, else its class's (2026-12-06), so a
+  class's color isn't lost. The class list itself has no place: reported as dropped.
 - **A feature's description:** ImageScope's own `Description` column (found 2026-12-03:
   until then written nowhere, and not reported). The name is `Text`, which ImageScope
   draws beside the region; the description is only in its region table.
@@ -319,6 +320,8 @@ Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.
   centered on the annotation at lens 1, nothing shown.
 - **Element order** is NDP.view's, per type (`schema/ndpa.xsd` has it).
 - **Text:** `title` (our `name`) and `details` (our `description`).
+- **Color:** each annotation's `color` is the feature's own, else its class's, else its
+  layer's (model.md, "Colors"; class colors since 2026-12-06).
 - **Kept only as properties:** the view state (`lens`, `x`, `y`, `z`), `showtitle`,
   `showhistogram`, `showlineprofile`, `measuretype`.
 - Coordinates may fall outside the image (annotations made on the macro view). That's
@@ -450,9 +453,10 @@ with nothing dropped. `schema/asap.xsd` has the shape.
   if the parent is still there, and its own color (ASAP draws the root's).
 - **Order:** annotations in their original order when every id is the reader's
   `asap_<n>`, else layer by layer.
-- **Colors:** an annotation in a group is drawn in the group's color, so a feature color
-  that differs is reported (it's still written as the annotation's `Color`). Ungrouped,
-  the feature's color, else the layer's.
+- **Colors:** a feature's color is its own, else its class's (2026-12-06). An annotation
+  in a group is drawn in the group's color, so a feature or class color that differs is
+  reported (it's still written as the annotation's `Color`). Ungrouped, the feature's
+  color, else its class's, else the layer's.
 - **Types:** points `Dot`, multipoints `PointSet`, 2-point measures `Measurement`,
   polygons `Polygon` (`Spline` with the spline hint, `Rectangle` for 4 axis-aligned
   corners). ASAP has no open lines (written as polygons, or a `Measurement` for 2 points),
@@ -532,8 +536,10 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
   polyline with its `holes`. A Multi* feature is an element per part (reported).
   Elements the reader didn't draw (heatmaps, …) go first, as it found them.
 - **Properties:** `name` as `label.value` (a text element's own text stays its name);
-  `classification` as `group`; `color` as `lineColor` (`rgb(r, g, b)`, or the kept
-  spelling when it's the same color), the layer's when the layer isn't black;
+  `classification` as `group`; `color`, else the class's color (2026-12-06), as
+  `lineColor` (`rgb(r, g, b)`, or the kept spelling when it's the same color), the
+  layer's when the layer isn't black (a class's color is reported lost only when no
+  element takes it);
   `fillOpacity` as `fillColor`'s alpha; `strokeWidth` as `lineWidth`. Measurements
   (`"type": "measure"`) are written as lines, splines as their polygon, `negative` regions
   as ordinary ones, and other properties are left out; each is reported.
