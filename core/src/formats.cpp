@@ -961,9 +961,9 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
                 // Groups are the file's classes: each is listed, in the order elements name
                 // them (model.md, "Classes"). HistomicsTK gives a group no color.
                 if (std::none_of(doc.classes.begin(), doc.classes.end(), [&](const Class& c) { return c.name == group; })) {
-                    Class k;
-                    k.name = group;
-                    doc.classes.push_back(std::move(k));
+                    Class cls;
+                    cls.name = group;
+                    doc.classes.push_back(std::move(cls));
                 }
             }
 
