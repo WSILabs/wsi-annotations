@@ -226,15 +226,15 @@ Steps:
       Node for the browser build. The corpus runner (step 2) runs in each target's CI.
 - [x] Every reader fuzzed (libFuzzer) and the tests run under ASan/UBSan in CI, from the
       first reader on (`fuzz/`, with regressions in `fuzz/regressions/`).
-- [ ] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers. **Done** but
+- [x] Model and canonical JSON; plain and QuPath GeoJSON; wsi-viewer layers. **Done** but
       writing plain and QuPath GeoJSON (formats.md, "Plain GeoJSON"): reading takes both.
       **Split** (2026-12-01): plain and QuPath GeoJSON are separate writers (`geojson`,
       `qupath`), and readers report which a file is. Plain GeoJSON names each feature's
       layer in a `layer` property, and the reader rebuilds layers from it (2026-12-02).
-- [ ] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
+- [x] Interop: Python `__geo_interface__` and setting geometry from shapely; WKB and GeoJSON
       in and out of the C API. **Done**; WKB too (2026-12-01): C API and Python, checked
       against shapely both ways; and WKT and ragged arrays (2026-12-02), the same way.
-- [ ] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
+- [x] Operations: booleans, offset/buffer, simplify, make valid (repair self-intersecting
       freehand outlines), fill holes, remove small holes and pieces, split (including
       along a drawn line), rings inside and outside a boundary at a distance in µm, convex
       hull, area/perimeter/length, affine transforms. Later: raster masks to polygons and
@@ -353,7 +353,8 @@ writer, once there's output to check and corpus samples to derive it from:
 
 - [x] openscope-qt switches its file I/O to the library (2026-12-05, WSILabs/openscope-qt#17,
       closing #2): every format the library reads and writes, pinned to `spec-1.0`, with
-      the library's Clipper2 in place of its vendored copy. Later: move its
+      the library's Clipper2 in place of its vendored copy; the pin moved to the class-color
+      writers on 2026-12-06 (WSILabs/openscope-qt#20). Later: move its
       `Operations.cpp`/`Geometry.cpp` onto the library's geometry.
 - [x] wsi-viewer reads and writes the canonical document, spec 1.0, without loss
       (2026-12-05, WSILabs/wsi-viewer#9, 0.2.0). Its open issues: no UI for a class's color
@@ -375,10 +376,9 @@ and 1.0 files stay valid.
       id) stays in its kept record.
 - [x] **Codes on classes** (2026-12-04): `category`, `code`, `modifiers`, DICOM's three,
       read from and written to DICOM.
-- [x] **Style from the class** (2026-12-04): model.md, "Classes and layers". Other
-      writers than DICOM and the GeoJSONs still color a feature by its own color or its
-      layer's, as before; using the class's where a format has per-feature colors is a
-      writer change for later.
+- [x] **Style from the class** (2026-12-04): model.md, "Classes and layers". The vendor
+      writers followed (2026-12-06, #46): Aperio, NDPA, ASAP and HistomicsTK color a feature
+      by its own color, else its class's, else its layer's (formats.md).
 - [ ] **Vendors with one grouping used both ways** (Aperio and HALO layers, ASAP groups:
       sometimes "Tumor", sometimes "Region set 2"): a read option to take a file's groups
       as classes or as layers, rather than one fixed guess per format. Library work, after
