@@ -443,14 +443,15 @@ tick them off here.
       Voicebrook and others. Asking WG-26 (or a contact at one of them) for the released
       set would give `corpus/formats/dicom/` files from many writers.
 - [x] **The project's license:** PolyForm Noncommercial 1.0.0, with commercial licenses
-      from Toby Cornish Consulting LLC (decided 2026-12-07, for every WSILabs repository:
+      from Toby C. Cornish (decided 2026-12-07, for every WSILabs repository:
       [LICENSING.md](https://github.com/WSILabs/.github/blob/main/LICENSING.md)). From
       2026-12-03 to `d230e60` the repository was public under GPL-3.0-or-later. `LICENSE`
       at the root (with the `Required Notice:` line), the `license` expression and file in
       `pyproject.toml`, `license` in `js/package.json`.
-- [ ] **Copyright assignment:** sign the assignment of the WSILabs copyrights from
-      Toby C. Cornish to Toby Cornish Consulting LLC, and check employment or institutional
-      agreements for IP clauses (2026-12-07). The license names the LLC as licensor.
+- [ ] **Moving the copyrights to an LLC** (later, optional): Toby C. Cornish holds and
+      licenses them for now (2026-12-07). Moving them to Toby C. Cornish, likely
+      once it does business as WSILabs, takes a signed assignment (a draft exists) and a
+      check of employment or institutional agreements for IP clauses.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
