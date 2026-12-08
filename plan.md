@@ -442,9 +442,15 @@ tick them off here.
       AIxMed, BMD, caMicroscope, DKFZ, Hologic, PathPresenter, Radical, Roche, Visiopharm,
       Voicebrook and others. Asking WG-26 (or a contact at one of them) for the released
       set would give `corpus/formats/dicom/` files from many writers.
-- [x] **The project's license:** GPL-3.0-or-later (decided 2026-12-03, and the repository
-      made public for GitHub Actions' free minutes). `LICENSE` at the root, the `license`
-      expression and file in `pyproject.toml`, `license` in `js/package.json`.
+- [x] **The project's license:** PolyForm Noncommercial 1.0.0, with commercial licenses
+      from Toby Cornish Consulting LLC (decided 2026-12-07, for every WSILabs repository:
+      [LICENSING.md](https://github.com/WSILabs/.github/blob/main/LICENSING.md)). From
+      2026-12-03 to `d230e60` the repository was public under GPL-3.0-or-later. `LICENSE`
+      at the root (with the `Required Notice:` line), the `license` expression and file in
+      `pyproject.toml`, `license` in `js/package.json`.
+- [ ] **Copyright assignment:** sign the assignment of the WSILabs copyrights from
+      Toby C. Cornish to Toby Cornish Consulting LLC, and check employment or institutional
+      agreements for IP clauses (2026-12-07). The license names the LLC as licensor.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
 - [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
       GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
