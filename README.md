@@ -67,8 +67,16 @@ NDPA to pixels needs the slide's MPP, size and center offset (see
 
 ## License
 
-GPL-3.0-or-later ([LICENSE](LICENSE)): the library, the C API, the Python package, the
-browser build, the schema and the docs. Bundled libraries keep their own licenses
+Copyright 2026 Toby C. Cornish. Source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE): free for any noncommercial use, including
+by universities, charities, public research and health organizations, and government,
+however they are funded. Commercial use needs a separate license. See
+[WSILabs licensing](https://github.com/WSILabs/.github/blob/main/LICENSING.md) for what
+counts as commercial and how to get a license.
+
+The license covers the library, the C API, the Python package, the browser build, the
+schema and the docs. Up to commit `d230e60` the repository was public under
+GPL-3.0-or-later, and copies taken then keep that license. Bundled libraries keep their own licenses
 (`third_party/`: Clipper2 BSL-1.0, pugixml and yyjson MIT, doctest MIT), and so do the
 corpus's public samples ([corpus/SOURCES.md](corpus/SOURCES.md): MIT and CC BY 4.0).
 

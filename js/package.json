@@ -2,7 +2,7 @@
   "name": "@wsilabs/wsiannotations-geometry",
   "version": "0.1.0",
   "description": "The wsi-annotations geometry (Clipper2) in the browser, as WebAssembly",
-  "license": "GPL-3.0-or-later",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "index.mjs",
   "types": "index.d.ts",

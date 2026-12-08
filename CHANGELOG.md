@@ -6,7 +6,9 @@ Python) is separate: several library versions read the same spec.
 
 ## 0.1.0 (unreleased)
 
-The first release, under GPL-3.0-or-later.
+The first release, under the PolyForm Noncommercial License 1.0.0: free for noncommercial
+use, with commercial licenses from Toby C. Cornish. Before the release the
+repository was public under GPL-3.0-or-later, up to commit `d230e60`.
 
 **Model.** One canonical model: GeoJSON features in level-0 pixels, an open property bag,
 layers and a class list, with a JSON Schema (`schema/`). A class is what a feature is,
