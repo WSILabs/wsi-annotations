@@ -1,0 +1,51 @@
+name: docs
+
+# The Python API reference, generated from the docstrings with pdoc and published to
+# GitHub Pages (https://wsilabs.github.io/wsi-annotations/) from master. Pull requests
+# build it, so a docstring that breaks the build shows there. The guide, docs/python.md,
+# is tested with the package (python/tests/test_docs.py).
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the package and the reference
+        run: |
+          pip install . pdoc==16.0.0
+          pdoc wsiannotations -o site \
+            -e wsiannotations=https://github.com/WSILabs/wsi-annotations/blob/master/python/wsiannotations/ \
+            --footer-text "wsi-annotations $(python -c 'import wsiannotations as wa; print(wa.__version__)')"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

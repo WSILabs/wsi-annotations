@@ -5,7 +5,8 @@ viewers write, holds them in one model ([model.md](../model.md)), does geometry 
 ([operations.md](../operations.md)) and writes them back out, to a vendor format or to
 training data. This guide walks through it with the sample files in the repository's
 [corpus](../corpus/README.md). Each function's own documentation is in its docstring
-(`help(wa.buffer)`).
+(`help(wa.buffer)`), and all of them are in the
+[reference](https://wsilabs.github.io/wsi-annotations/).
 
 Every example here runs as a test (`python/tests/test_docs.py`, from the repository's
 root), so what it shows is what the library does.

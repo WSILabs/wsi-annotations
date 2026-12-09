@@ -38,7 +38,8 @@ cd js && npm test
 ## Contents
 
 - [docs/python.md](docs/python.md): using the library from Python, by example. The
-  examples run as tests.
+  examples run as tests. The [Python reference](https://wsilabs.github.io/wsi-annotations/)
+  is generated from the docstrings.
 - [CHANGELOG.md](CHANGELOG.md): what each release has.
 - [plan.md](plan.md): goals, decisions so far, and the steps (spec, corpus, the
   Clipper2 spike that chose C++, library v1, vendor formats, adoption).
