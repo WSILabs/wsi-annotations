@@ -60,9 +60,11 @@ rest in `doc.issues`, each with a stable `code` and a JSON pointer into the inpu
 ### Slide geometry
 
 Coordinates in the model are the slide's level-0 pixels, with y down. Most formats store
-pixels, but NDPA stores nanometers from the slide's center, so reading it needs the
-slide's size, resolution and offset. Pass them as a `Slide` (opentile-go and wsitools read
-them from the slide file):
+pixels, but NDPA stores nanometers from the center of the glass slide, and the file has
+nothing else to convert them with. The rest is in the `.ndpi`: its level-0 size and µm
+per pixel (opentile-go and wsitools report them), and the scanned image's offset from the
+slide's center, in NDPI's TIFF tags 65422 and 65423 (which opentile-go doesn't report yet,
+WSILabs/opentile-go#142; tifffile reads them). Pass them as a `Slide`:
 
 ```pycon
 >>> cmu1 = wa.Slide(width=51200, height=38144, mpp_x=0.45641259698767683,
