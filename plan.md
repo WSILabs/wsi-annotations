@@ -23,7 +23,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
 | Geometry engine | **Clipper2**, not GEOS (2026-11-30). GEOS is GIS software (a port of JTS, LGPL 2.1); Clipper2 is built for clipping and offsetting drawn shapes, works on integers (no rounding failures, which the prior art hit in GEOS: `poly.buffer(-0.1)` to keep polygonize working), is Boost-licensed (static linking and WASM are free of conditions) and is what openscope-qt uses. What GEOS has and Clipper2 doesn't is added on top, starting with what the prior-art Python code used (step 4, operations); more as needed. Python users reach the rest of GEOS through shapely. |
-| Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs (openscope-native, the one Rust project, is abandoned). |
+| Core language | **C++**, over Clipper2 2.0.1 vendored, behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs. |
 | Layers and classes | **Separate concepts, both kept** (2026-12-02). A class is what a feature *is* (tumor, stroma: meaning, ML labels, codes); a layer is how the work is organized and where it came from (who or what drew it, which pass or model run), and is also a display group (visibility, lock, order). The same class appears in many layers and a layer holds many classes. Apps may hide either or both for a simpler experience (openscope-qt, by a setting: one layer, no classes, or neither, turned back on at any time or case by case); hiding is presentation only, so the file keeps both and nothing is lost. |
 | Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
 
@@ -103,8 +103,8 @@ speed is close to C++'s. Details and the harness: [spike/clipper2-ports/](spike/
 - [x] The Rust options through the same harness: `clipper2-rust`, `clipper2-rs`,
       `clipper2` (over the C++), `i_overlay`.
 - [x] Decide: **C++** (2026-11-30). The Rust ports were close to C++ but not exact, and
-      Rust would have been an island: openscope-native, the only Rust project, is
-      abandoned (no coherent cross-platform Rust GUI toolkit). C++ shares openscope-qt's
+      Rust would have been an island: WSILabs has no other Rust project (and no
+      coherent cross-platform Rust GUI toolkit). C++ shares openscope-qt's
       language and Clipper2, and the vcpkg/MinGW pipeline opentile-go already uses for
       C++ codecs. The cost is memory safety on untrusted files, covered by fuzzing every
       reader and running tests under sanitizers. Dropped as moot: tracing the Rust ports'
