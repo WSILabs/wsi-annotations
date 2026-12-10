@@ -48,6 +48,9 @@ everywhere in Python.
 aarch64, macOS 13.3+ arm64 and x86_64, Windows x86_64); `@wsilabs/wsiannotations-geometry`,
 the geometry as WebAssembly for browsers and Node 18+.
 
+**Documentation.** A guide to the Python package (`docs/python.md`), whose examples run as
+tests, and a docstring on every public name.
+
 **Tested** against the conformance corpus (`corpus/`: files from each vendor's viewer,
 their expected reading, and a reference reader), under ASan and UBSan, and with every
 reader fuzzed.

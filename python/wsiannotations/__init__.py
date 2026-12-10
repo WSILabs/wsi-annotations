@@ -20,6 +20,9 @@ Coordinates are level-0 pixels of the slide, y down. Distances and measurements 
 pixels unless `units` says µm (wa.microns(mpp_x, mpp_y), or a document's slide block via
 doc.units). With non-square pixels µm operations work in µm space, so a µm buffer is round
 in µm.
+
+docs/python.md in the repository is a guide, by example; each function's docstring has
+the details.
 """
 
 import ctypes
@@ -173,6 +176,7 @@ class Geometry:
         return self.to_wkt()
 
     def to_geojson(self) -> str:
+        """The geometry as GeoJSON text (RFC 7946's geometry object; coordinates in pixels)."""
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_geometry_to_geojson(self._h, ctypes.byref(out), ctypes.byref(size)))
         return _capi.take_string(out.value, size.value)
@@ -183,10 +187,12 @@ class Geometry:
 
     @property
     def type(self) -> str:
+        """The GeoJSON type: "Point", "LineString", "Polygon" or a Multi type."""
         return self.__geo_interface__["type"]
 
     @property
     def is_area(self) -> bool:
+        """Whether it's a Polygon or MultiPolygon, which the area operations take."""
         return self.type in ("Polygon", "MultiPolygon")
 
     @property
@@ -296,7 +302,8 @@ def simplify(geometry: GeometryLike, tolerance: float, units: Optional[Units] = 
 
 
 def split(areas: GeometryLike, lines: Iterable[GeometryLike]) -> Geometry:
-    """Cuts polygons along lines, as openscope-qt does: the pieces as a MultiPolygon."""
+    """Cuts polygons along lines, as openscope-qt does: the pieces as a MultiPolygon. Each
+    cut is 0.05 px wide, so the pieces don't touch and their areas add up to a hair less."""
     g = _geom(areas)
     owned = [_geom(l) for l in lines]
     arr = (ctypes.c_void_p * len(owned))(*[l._h for l in owned])
@@ -315,10 +322,12 @@ def _holds(a: GeometryLike, predicate: str, b: GeometryLike, distance: float = 0
 
 
 def intersects(a: GeometryLike, b: GeometryLike) -> bool:
+    """They share at least one point (boundaries included)."""
     return _holds(a, "intersects", b)
 
 
 def disjoint(a: GeometryLike, b: GeometryLike) -> bool:
+    """They share no point: not intersects."""
     return _holds(a, "disjoint", b)
 
 
@@ -338,10 +347,12 @@ def covered_by(a: GeometryLike, b: GeometryLike) -> bool:
 
 
 def contains(a: GeometryLike, b: GeometryLike) -> bool:
+    """b is inside a: within(b, a). A point on a's boundary isn't contained."""
     return _holds(a, "contains", b)
 
 
 def covers(a: GeometryLike, b: GeometryLike) -> bool:
+    """No part of b is outside a: covered_by(b, a). Unlike contains, a's boundary counts."""
     return _holds(a, "covers", b)
 
 
@@ -531,6 +542,8 @@ class Overlap(NamedTuple):
 
 
 def overlap(a: GeometryLike, b: GeometryLike, units: Optional[Units] = None) -> Overlap:
+    """Intersection, union, each area, IoU and Dice of two areas in one call (pixels², or
+    µm² with units). iou() and dice() give one of them."""
     ga, gb, out = _geom(a), _geom(b), (ctypes.c_double * 6)()
     _check(lib.wsiannotations_overlap(ga._h, gb._h, _units(units), out))
     return Overlap(*out)
@@ -578,8 +591,10 @@ def is_valid(geometry: GeometryLike) -> bool:
 
 
 def is_valid_reason(geometry: GeometryLike) -> str:
-    """"Valid Geometry", or why it isn't and where, as shapely words it:
-    "Ring self-intersection[5 5]"."""
+    """"Valid Geometry", or why it isn't and where, in shapely's form ("reason[x y]"),
+    though not always its words or point: "Too few points", "Ring self-intersection",
+    "Self-intersection" (rings crossing, or parts overlapping), "Hole lies outside shell",
+    "Nested holes" or "Nested shells"."""
     valid, reason, (x, y) = _validity(geometry)
     return "Valid Geometry" if valid else f"{reason}[{x:g} {y:g}]"
 
@@ -627,6 +642,7 @@ def _origin(geometry: GeometryLike, origin) -> tuple:
 
 
 def translate(geometry: GeometryLike, xoff: float = 0, yoff: float = 0) -> Geometry:
+    """Moves the geometry by (xoff, yoff) pixels."""
     return affine_transform(geometry, [1, 0, 0, 1, xoff, yoff])
 
 
@@ -747,12 +763,15 @@ class Feature:
 
     @property
     def id(self) -> str:
+        """The feature's id, unique in the document (the reader makes one when a file has none)."""
         out = ctypes.c_char_p()
         _check(lib.wsiannotations_feature_id(self._doc._h, self._layer, self._index, ctypes.byref(out)))
         return out.value.decode("utf-8")
 
     @property
     def properties(self) -> dict:
+        """The feature's properties (model.md): "name", "class", "style", "measurements" and
+        the rest, as a new dict on each call; changing it doesn't change the document."""
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_feature_properties_json(
             self._doc._h, self._layer, self._index, ctypes.byref(out), ctypes.byref(size)))
@@ -760,6 +779,7 @@ class Feature:
 
     @property
     def geometry(self) -> Geometry:
+        """The feature's geometry in level-0 pixels, a copy the caller owns."""
         out = ctypes.c_void_p()
         _check(lib.wsiannotations_feature_geometry(self._doc._h, self._layer, self._index, ctypes.byref(out)))
         return Geometry(out.value)
@@ -783,6 +803,7 @@ class Layer:
 
     @property
     def features(self) -> List[Feature]:
+        """The layer's features, in the file's order. len(layer) counts them without the list."""
         n = lib.wsiannotations_layer_feature_count(self._doc._h, self._index)
         return [Feature(self._doc, self._index, i) for i in range(n)]
 
@@ -871,6 +892,8 @@ class Document:
                                  reproducible_ids=reproducible_ids)
 
     def to_json(self, pretty: bool = False) -> str:
+        """The document as canonical JSON (model.md), the format that loses nothing; pretty
+        indents it."""
         out, size = ctypes.c_void_p(), ctypes.c_size_t()
         _check(lib.wsiannotations_document_write_json(
             self._h, _capi.WRITE_PRETTY if pretty else 0, ctypes.byref(out), ctypes.byref(size)))
@@ -1000,6 +1023,8 @@ class Document:
 
     @property
     def issues(self) -> List[Issue]:
+        """What the reader fixed, skipped or couldn't use, in the input's order; empty for a
+        clean file. A read that returns a document read what it could, errors included."""
         out = []
         for i in range(lib.wsiannotations_document_issue_count(self._h)):
             sev = ctypes.c_int()
@@ -1012,6 +1037,7 @@ class Document:
 
     @property
     def layers(self) -> List[Layer]:
+        """The document's layers, in order. A GeoJSON file reads as one layer, named after it."""
         return [Layer(self, i) for i in range(lib.wsiannotations_document_layer_count(self._h))]
 
     def to_ragged_array(self, family: Optional[str] = None, layer: Optional[int] = None) -> tuple:
