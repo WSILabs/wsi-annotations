@@ -21,8 +21,8 @@ pixels unless `units` says µm (wa.microns(mpp_x, mpp_y), or a document's slide 
 doc.units). With non-square pixels µm operations work in µm space, so a µm buffer is round
 in µm.
 
-docs/python.md in the repository is a guide, by example; each function's docstring has
-the details.
+The guide, by example: https://github.com/WSILabs/wsi-annotations/blob/master/docs/python.md.
+The reference: https://wsilabs.github.io/wsi-annotations/.
 """
 
 import ctypes
