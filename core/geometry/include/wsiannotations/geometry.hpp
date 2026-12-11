@@ -1,4 +1,4 @@
-// Geometry: Clipper2 2.0.1 and the library's operations on polygons and lines.
+// Geometry: Clipper2 3.0.0 and the library's operations on polygons and lines.
 //
 // No I/O, threads or platform code, so this module also builds with Emscripten for the
 // browser. Coordinates are level-0 pixels (doubles); Clipper2 works on integers, so they
@@ -18,7 +18,8 @@ namespace wsiannotations::geometry {
 // Clipper64 units per level-0 pixel: 1/256 px resolution, as openscope-qt uses.
 inline constexpr double kScale = 256;
 // Operations on Clipper2 throw std::invalid_argument for a coordinate beyond about 2e15 px
-// (or NaN), which its 64-bit integers can't hold with room to work.
+// (or NaN), which its 64-bit integers can't hold with room to work; offset and buffer also
+// for a distance that large, or a result (a long miter) that would leave Clipper2's range.
 
 struct Point {
     double x = 0;

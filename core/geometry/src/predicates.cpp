@@ -455,7 +455,8 @@ Shape grown(const Shape& s, double d, const Units& units) {
     if (!lines.empty()) co.AddPaths(lines, C::JoinType::Round, C::EndType::Round);
     for (const P& p : points) co.AddPath(C::Path64{p}, C::JoinType::Round, C::EndType::Round);
     C::PolyTree64 tree;
-    co.Execute(f.distance(d) * kScale, tree);
+    co.Execute(toDelta(f.distance(d)), tree);
+    requireInRange(co);
     Shape out;
     out.areas = fromTree(tree, f);
     return out;
