@@ -16,7 +16,7 @@ For sample points, whether a point belongs to the true result is worked out from
 A result on integers can't equal the true one exactly, so points within a tolerance of the
 true boundary aren't judged: 2 units from an input edge for booleans (crossings are rounded
 to integers), and 2 units plus 0.3% of delta (the default arc tolerance is 0.2%) around the
-offset distance.
+offset distance; 3 units when several closed paths are offset, as they are united first.
 
 Not judged, because there is no single true answer:
   - offsets of paths that cross or touch themselves, or of paths wound both ways;
@@ -228,6 +228,8 @@ def truth_offset(op, q, subj, opens):
         return d <= size, np.abs(d - size) > tol, np.abs(d - size), None
     if opens or end != "polygon":
         return None, None, None, "open and closed paths together"
+    if len(subj) > 1:
+        tol += 1.0  # the harness unites the paths first, which rounds their crossings to integers
     areas = [signed_area2(p) for p in subj]
     if any(a == 0 for a in areas) or len({a > 0 for a in areas}) != 1:
         return None, None, None, "paths wound both ways, or empty"
