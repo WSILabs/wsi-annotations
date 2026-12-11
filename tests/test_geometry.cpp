@@ -1,6 +1,8 @@
 #include "doctest.h"
 #include "wsiannotations/geometry.hpp"
 
+#include <chrono>
+#include <cmath>
 #include <stdexcept>
 
 using namespace wsiannotations::geometry;
@@ -85,6 +87,30 @@ TEST_CASE("unite: many holes each go to the outline that holds them") {
     }
     CHECK(frames == 40);
     CHECK(islands == 40);
+}
+
+TEST_CASE("unite: thousands of holes in a large outline stay fast") {
+    // A 200,000-vertex circle with 8,000 square holes (issue 52). About 0.2 s; it took 40 s
+    // while turning Clipper2's result into polygons compared every vertex, edge and hole of a
+    // ring with every other. The limit is loose enough for a sanitizer build on a busy
+    // runner and far below that.
+    const int n = 200000, side = 90;
+    const double radius = 40000, pi = 3.14159265358979323846;
+    Polygon poly(1);
+    for (int i = 0; i <= n; ++i)
+        poly[0].push_back({radius * std::cos(2 * pi * (i % n) / n), radius * std::sin(2 * pi * (i % n) / n)});
+    const double cell = radius * 1.3 / side, half = cell * 0.25;
+    int made = 0;
+    for (int i = 0; i < side * side && made < 8000; ++i, ++made) {
+        const double cx = (i % side - side / 2.0 + 0.5) * cell, cy = (i / side - side / 2.0 + 0.5) * cell;
+        poly.push_back(rect(cx - half, cy - half, cx + half, cy + half));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const MultiPolygon r = unite({{poly}});
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    CHECK(r.size() == 1);
+    CHECK(holes(r) == 8000);
+    CHECK(seconds < 15);
 }
 
 TEST_CASE("unite: results are closed rings; open input is fine") {
