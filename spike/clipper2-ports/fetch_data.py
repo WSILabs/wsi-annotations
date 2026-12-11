@@ -29,6 +29,7 @@ REFS = {  # name -> (repository, commit)
     "f97d65d": ("PolyClipping/Clipper2", "f97d65d"),
     "b496b45": ("PolyClipping/Clipper2", "b496b45"),
     "main": ("PolyClipping/Clipper2", "884ba821abc002d895ce72dcc21fe139c207229f"),
+    "3.0.0": ("PolyClipping/Clipper2", "Clipper2_3.0.0"),
 }
 LIB = "CPP/Clipper2Lib/"
 TESTS = ("Tests/Polygons.txt", "Tests/Lines.txt", "Tests/PolytreeHoleOwner.txt", "Tests/PolytreeHoleOwner2.txt")

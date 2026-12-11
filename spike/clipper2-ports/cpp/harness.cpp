@@ -108,7 +108,9 @@ void run(const Case& c, Result& r) {
         if (!ok) r.error = "Execute returned false";
     } else if (kind == "offset") {
         ClipperOffset co(std::stod(c.op[4]), std::stod(c.op[5]));
-        co.AddPaths(c.subjects, joinType(c.op[2]), endType(c.op[3]));
+        // Closed paths are united first, as wsi-annotations and openscope-qt do: Clipper2 offsets
+        // each path on its own, and shrinking paths that overlap leaves pieces of the overlap out.
+        co.AddPaths(c.op[3] == "polygon" ? Union(c.subjects, FillRule::NonZero) : c.subjects, joinType(c.op[2]), endType(c.op[3]));
         co.AddPaths(c.opens, joinType(c.op[2]), endType(c.op[3]));
         co.Execute(std::stod(c.op[1]), r.closed);
         if (co.ErrorCode()) r.error = "offset error " + std::to_string(co.ErrorCode());
