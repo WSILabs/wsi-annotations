@@ -84,6 +84,18 @@ inline int64_t toScaled(double v) {
     return std::llround(s);
 }
 inline C::Point64 toPoint(const Point& p) { return {toScaled(p.x), toScaled(p.y)}; }
+
+// An offset or buffer distance in working units, scaled and held to the same range.
+inline double toDelta(double d) {
+    const double s = d * kScale;
+    if (!(std::fabs(s) <= kMaxScaled)) throw std::invalid_argument("distance out of range");
+    return s;
+}
+// Clipper2 3 fails an offset whose result would leave its coordinate range (a wide miter
+// can take it there) and returns nothing; that's refused too, not passed off as empty.
+inline void requireInRange(const C::ClipperOffset& co) {
+    if (co.ErrorCode()) throw std::invalid_argument("offset out of range");
+}
 inline Point fromPoint(const C::Point64& q) { return {double(q.x) / kScale, double(q.y) / kScale}; }
 
 inline C::Path64 toPath(const std::vector<Point>& pts, bool closed, const Frame& f) {

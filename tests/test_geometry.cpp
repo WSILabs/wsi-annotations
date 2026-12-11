@@ -1,6 +1,8 @@
 #include "doctest.h"
 #include "wsiannotations/geometry.hpp"
 
+#include <stdexcept>
+
 using namespace wsiannotations::geometry;
 
 namespace {
@@ -105,6 +107,18 @@ TEST_CASE("offset merges overlapping polygons first") {
     MultiPolygon r = offset({{rect(0, 0, 10, 10)}, {rect(5, 0, 15, 10)}}, 1, OffsetOptions{Join::Miter, 2, {}});
     CHECK(r.size() == 1);
     CHECK(area(r) == 17 * 12);
+}
+
+TEST_CASE("offset and buffer refuse a distance or a result past the coordinate range") {
+    const MultiPolygon sq{{rect(0, 0, 10, 10)}};
+    CHECK_NOTHROW(offset(sq, 1e15));
+    CHECK_THROWS_AS(offset(sq, 1e16), std::invalid_argument);
+    CHECK_THROWS_AS(offset(sq, -1e16), std::invalid_argument);
+    CHECK_THROWS_AS(buffer(Line{{0, 0}, {10, 0}}, 1e16), std::invalid_argument);
+    // The distance is in range, but a miter this sharp reaches 50 times as far.
+    const MultiPolygon spike{{{{0, 0}, {1000, 20}, {0, 40}, {0, 0}}}};
+    CHECK_THROWS_AS(offset(spike, 1e15, OffsetOptions{Join::Miter, 100, {}}), std::invalid_argument);
+    CHECK_NOTHROW(offset(spike, 1e15, OffsetOptions{Join::Miter, 2, {}}));
 }
 
 TEST_CASE("buffer a line: round, flat or square ends") {

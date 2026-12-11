@@ -1,4 +1,4 @@
-// @wsilabs/wsiannotations-geometry: the library's geometry (Clipper2 2.0.1, as openscope-qt
+// @wsilabs/wsiannotations-geometry: the library's geometry (Clipper2 3.0.0, as openscope-qt
 // and the server use) in the browser, on GeoJSON geometries in level-0 pixels.
 //
 //   import { load } from '@wsilabs/wsiannotations-geometry';

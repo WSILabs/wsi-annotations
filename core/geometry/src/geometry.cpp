@@ -92,7 +92,8 @@ MultiPolygon offset(const MultiPolygon& a, double distance, const OffsetOptions&
     }
     C::ClipperOffset co(o.miterLimit, kArcTolerance);
     co.AddPaths(paths, joinType(o.join), C::EndType::Polygon);
-    co.Execute(f.distance(distance) * kScale, tree);
+    co.Execute(toDelta(f.distance(distance)), tree);
+    requireInRange(co);
     return fromTree(tree, f);
 }
 
@@ -103,7 +104,8 @@ MultiPolygon buffer(const Line& line, double distance, const BufferOptions& o) {
     C::ClipperOffset co(o.miterLimit, kArcTolerance);
     co.AddPath(toPath(line, false, f), joinType(o.join), endType(o.end));
     C::PolyTree64 tree;
-    co.Execute(f.distance(distance) * kScale, tree);
+    co.Execute(toDelta(f.distance(distance)), tree);
+    requireInRange(co);
     return fromTree(tree, f);
 }
 
