@@ -124,7 +124,16 @@ mod lars {
             }
             "offset" => {
                 let mut co = c::ClipperOffset::new(f(&k.op[4]), f(&k.op[5]), false, false);
-                if !k.subjects.is_empty() { co.add_paths(&paths(&k.subjects), jt(&k.op[2]), et(&k.op[3])); }
+                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                let mut subjects = paths(&k.subjects);
+                if k.op[3] == "polygon" && !subjects.is_empty() {
+                    let mut cl = c::Clipper64::new();
+                    cl.add_subject(&subjects);
+                    let mut united = c::Paths64::new();
+                    cl.execute(c::ClipType::Union, c::FillRule::NonZero, &mut united, None);
+                    subjects = united;
+                }
+                if !subjects.is_empty() { co.add_paths(&subjects, jt(&k.op[2]), et(&k.op[3])); }
                 if !k.opens.is_empty() { co.add_paths(&paths(&k.opens), jt(&k.op[2]), et(&k.op[3])); }
                 let mut sol = c::Paths64::new();
                 co.execute(f(&k.op[1]), &mut sol);
@@ -224,7 +233,17 @@ mod serdar {
             }
             "offset" => {
                 let mut co = c::ClipperOffset::new(f(&k.op[4]), f(&k.op[5]), false, false);
-                if !k.subjects.is_empty() { co.add_paths(&paths(&k.subjects), jt(&k.op[2]), et(&k.op[3])); }
+                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                let mut subjects = paths(&k.subjects);
+                if k.op[3] == "polygon" && !subjects.is_empty() {
+                    let mut cl = c::Clipper64::new();
+                    cl.add_subject(&subjects);
+                    match cl.execute(c::ClipType::Union, c::FillRule::NonZero) {
+                        Ok(s) => subjects = s.closed,
+                        Err(e) => return Out { err: Some(format!("{e:?}")), ..Default::default() },
+                    }
+                }
+                if !subjects.is_empty() { co.add_paths(&subjects, jt(&k.op[2]), et(&k.op[3])); }
                 if !k.opens.is_empty() { co.add_paths(&paths(&k.opens), jt(&k.op[2]), et(&k.op[3])); }
                 match co.execute(f(&k.op[1])) {
                     Ok(sol) => o.closed = back(&sol),
@@ -303,7 +322,15 @@ mod wrap {
             }
             "offset" => {
                 if f(&k.op[5]) != 0.0 { return unsupported("arc tolerance"); }
-                let mut all = k.subjects.clone();
+                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                let mut all = if k.op[3] == "polygon" && !k.subjects.is_empty() {
+                    match c::union(paths(&k.subjects), paths(&[]), c::FillRule::NonZero) {
+                        Ok(p) => back(&p),
+                        Err(e) => return Out { err: Some(format!("{e:?}")), ..Default::default() },
+                    }
+                } else {
+                    k.subjects.clone()
+                };
                 all.extend(k.opens.iter().cloned());
                 let r = c::inflate(paths(&all), f(&k.op[1]), jt(&k.op[2]), et(&k.op[3]), f(&k.op[4]));
                 o.closed = back(&r);

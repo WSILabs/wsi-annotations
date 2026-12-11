@@ -21,7 +21,8 @@ offset distance.
 Not judged, because there is no single true answer:
   - offsets of paths that cross or touch themselves, or of paths wound both ways;
   - shrinking overlapping paths, at points where "shrink each, then unite" and "unite, then
-    shrink" disagree;
+    shrink" disagree (the harnesses unite first, so an error there would still show at the
+    points where the two agree);
   - simplify, butt and square ends, open paths through booleans;
   - how a region is split into paths, and where vertices sit inside the tolerance.
 

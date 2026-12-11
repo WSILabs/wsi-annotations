@@ -29,6 +29,11 @@ flat paths and to a `PolyTree64`, `ClipperOffset` with each join and end type (m
 2, arc tolerance 0), and `SimplifyPaths`, on integer coordinates. Library defaults match
 on both sides (preserve collinear on for booleans and off for offsets, no reversal).
 
+Closed paths are united (NonZero) before they are offset, as wsi-annotations and
+openscope-qt do: Clipper2 offsets each path on its own, so shrinking paths that overlap
+leaves pieces of the overlap out. The offset rows in the tables below were measured before
+the harnesses did that, on the paths as given.
+
 | Inputs | What |
 |--------|------|
 | `polygons` | Clipper2's own `Polygons.txt` (195 tests), each as flat paths and as a tree, plus offsets at −7, 3 and 15 with every join, and simplify. |
