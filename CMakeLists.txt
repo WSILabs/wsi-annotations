@@ -56,11 +56,6 @@ add_library(clipper2 STATIC
   third_party/clipper2/src/clipper.offset.cpp
   third_party/clipper2/src/clipper.rectclip.cpp)
 target_include_directories(clipper2 SYSTEM PUBLIC third_party/clipper2/include)
-# clipper.core.h (2.0.1) uses std::back_inserter without including <iterator>; MSVC's
-# library brings it in indirectly, libc++ (Emscripten, macOS) doesn't. Vendored unchanged.
-if(NOT MSVC)
-  target_compile_options(clipper2 PUBLIC -include iterator)
-endif()
 
 # ---- geometry ----
 add_library(wsiannotations_geometry STATIC core/geometry/src/geometry.cpp core/geometry/src/predicates.cpp

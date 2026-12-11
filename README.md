@@ -4,7 +4,7 @@ One annotation model for whole-slide images, readers and writers for the vendor 
 and the conformance corpus they're tested against: the shared annotation library for
 WSILabs apps (openscope-qt, wsi-viewer and others).
 
-Status: a C++ core over Clipper2 2.0.1, with three targets, the C library
+Status: a C++ core over Clipper2 3.0.0, with three targets, the C library
 `libwsiannotations`, the Python package `wsiannotations` and a browser build of the
 geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, plain and QuPath GeoJSON, Aperio XML,
 NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML and DICOM bulk annotations;
@@ -33,7 +33,7 @@ cd js && npm test
 | `js/` | `@wsilabs/wsiannotations-geometry`: the geometry as WebAssembly |
 | `tests/` | C++ tests and the corpus runner |
 | `fuzz/` | The readers' fuzz target (libFuzzer), run in CI |
-| `third_party/` | Clipper2 2.0.1, yyjson 0.13.0, pugixml 1.16, doctest 2.5.3, vendored unchanged |
+| `third_party/` | Clipper2 3.0.0 ([PolyClipping](https://github.com/PolyClipping/Clipper2)), yyjson 0.13.0, pugixml 1.16, doctest 2.5.3, vendored unchanged |
 
 ## Contents
 

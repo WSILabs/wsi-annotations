@@ -1,6 +1,6 @@
 # Geometry operations: what the library does, and what it leaves out
 
-The library's geometry is [Clipper2](https://github.com/AngusJohnson/Clipper2) 2.0.1 plus
+The library's geometry is [Clipper2](https://github.com/PolyClipping/Clipper2) 3.0.0 plus
 operations of our own built on it (see [plan.md](plan.md), "Geometry engine"). This
 document goes through everything shapely 2.2 (GEOS) offers and decides, function by
 function, what whole-slide image annotation work needs. Python users still reach all of

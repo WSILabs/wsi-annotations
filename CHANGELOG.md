@@ -32,7 +32,8 @@ layer's, as far as the format can show it, and reports what the format can't hol
 **Machine learning.** COCO JSON (whole slide or tiles, holes kept) and label or instance
 masks, as arrays or PNG.
 
-**Geometry.** On Clipper2, in pixels or µm: booleans, offset and buffer, simplify, split
+**Geometry.** On Clipper2 3.0.0 (PolyClipping, which continues it now that the original
+repository is archived), in pixels or µm: booleans, offset and buffer, simplify, split
 along lines, make valid, fill holes and remove small pieces, convex and concave hulls,
 predicates and `select` over many items, distance and nearest points, bounds and clipping,
 centroid and a point inside, Feret and minimum-width measures, IoU, Dice and the
