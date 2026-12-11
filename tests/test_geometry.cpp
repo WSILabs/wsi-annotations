@@ -59,6 +59,34 @@ TEST_CASE("unite: an island inside a hole is a polygon of its own") {
     CHECK(area(r) == 2500 - 900 + 100);
 }
 
+TEST_CASE("unite: many holes each go to the outline that holds them") {
+    // 40 frames side by side, each with a 10 x 10 grid of holes and, in the first hole, an
+    // island with a hole of its own: every hole has one outline it belongs to among 80.
+    MultiPolygon in;
+    for (int k = 0; k < 40; ++k) {
+        const double x = k * 300.0;
+        Polygon frame{rect(x, 0, x + 210, 210)};
+        for (int i = 0; i < 10; ++i)
+            for (int j = 0; j < 10; ++j) frame.push_back(rect(x + 10 + i * 20, 10 + j * 20, x + 20 + i * 20, 20 + j * 20));
+        in.push_back(frame);
+        in.push_back({rect(x + 12, 12, x + 18, 18), rect(x + 14, 14, x + 16, 16)});
+    }
+    const MultiPolygon r = unite({in});
+    CHECK(r.size() == 80);
+    size_t frames = 0, islands = 0;
+    for (const Polygon& poly : r) {
+        if (poly.size() == 101) {
+            ++frames;
+            CHECK(area({poly}) == 210 * 210 - 100 * 100);
+        } else if (poly.size() == 2) {
+            ++islands;
+            CHECK(area({poly}) == 36 - 4);
+        }
+    }
+    CHECK(frames == 40);
+    CHECK(islands == 40);
+}
+
 TEST_CASE("unite: results are closed rings; open input is fine") {
     Ring open{{0, 0}, {10, 0}, {10, 10}, {0, 10}};
     MultiPolygon r = unite({{{open}}});
