@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <stdexcept>
+#include <vector>
 
 #include "clipper2/clipper.h"
 #include "wsiannotations/geometry.hpp"
@@ -139,31 +140,64 @@ inline void collect(const C::PolyPath64& node, const Frame& f, MultiPolygon* out
 // holes go to the outline that holds them.
 // A vertex lying on another edge of the same ring (not at its ends) is inserted into that
 // edge, so the touch becomes a repeated vertex that simpleLoops splits at.
+//
+// The edges go into a uniform grid of about one cell per vertex, each edge into the cells it
+// passes through, so a vertex is tested against the edges near it and not against them all.
 inline C::Path64 noded(const C::Path64& ring) {
     const size_t n = ring.size();
-    struct E {
-        int64_t x0, x1, y0, y1;
-        size_t i;
-    };
-    std::vector<E> edges(n);
-    for (size_t i = 0; i < n; ++i) {
+    if (n < 3) return ring;
+    int64_t x0 = ring[0].x, x1 = x0, y0 = ring[0].y, y1 = y0;
+    for (const P& p : ring) {
+        x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
+        y0 = std::min(y0, p.y), y1 = std::max(y1, p.y);
+    }
+    const int64_t g = std::max<int64_t>(1, std::llround(std::ceil(std::sqrt(double(n)))));
+    const int64_t cw = (x1 - x0) / g + 1, ch = (y1 - y0) / g + 1;  // every column and row index is below g
+    const auto cell = [&](int64_t col, int64_t row) { return size_t(col * g + row); };
+
+    // Calls f with each cell edge i may pass through.
+    const auto cellsOf = [&](size_t i, const auto& f) {
         const P& a = ring[i];
         const P& b = ring[(i + 1) % n];
-        edges[i] = {std::min(a.x, b.x), std::max(a.x, b.x), std::min(a.y, b.y), std::max(a.y, b.y), i};
-    }
-    std::sort(edges.begin(), edges.end(), [](const E& a, const E& b) { return a.x0 < b.x0; });
+        const int64_t ex0 = std::min(a.x, b.x), ex1 = std::max(a.x, b.x), ey0 = std::min(a.y, b.y), ey1 = std::max(a.y, b.y);
+        const int64_t c0 = (ex0 - x0) / cw, c1 = (ex1 - x0) / cw, r0 = (ey0 - y0) / ch, r1 = (ey1 - y0) / ch;
+        if (c0 == c1 || r0 == r1) {  // one column or one row: its bounding box is its cells
+            for (int64_t c = c0; c <= c1; ++c)
+                for (int64_t r = r0; r <= r1; ++r) f(cell(c, r));
+            return;
+        }
+        // Column by column, the rows the edge covers there. y along the edge is taken in
+        // floating point and widened by more than its error, so no cell is missed.
+        const double dx = double(b.x - a.x), dy = double(b.y - a.y);
+        const double margin = std::fabs(dy) * 0x1p-48 + 1;
+        for (int64_t c = c0; c <= c1; ++c) {
+            const int64_t xl = std::max(ex0, x0 + c * cw), xr = std::min(ex1, x0 + c * cw + (cw - 1));
+            const double ya = dy * (double(xl - a.x) / dx), yb = dy * (double(xr - a.x) / dx);
+            const int64_t lo = std::max(ey0, a.y + static_cast<int64_t>(std::floor(std::min(ya, yb) - margin)));
+            const int64_t hi = std::min(ey1, a.y + static_cast<int64_t>(std::ceil(std::max(ya, yb) + margin)));
+            for (int64_t r = (lo - y0) / ch, re = (hi - y0) / ch; r <= re; ++r) f(cell(c, r));
+        }
+    };
+    std::vector<size_t> start(size_t(g * g) + 1, 0);  // cell -> its range in `items`
+    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](size_t c) { ++start[c + 1]; });
+    for (size_t c = 1; c < start.size(); ++c) start[c] += start[c - 1];
+    std::vector<size_t> items(start.back()), fill(start.begin(), start.end() - 1);
+    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](size_t c) { items[fill[c]++] = i; });
+
     std::vector<std::vector<P>> extra(n);  // vertices to insert into each edge
-    for (size_t v = 0; v < n; ++v) {
-        const P& p = ring[v];
-        const auto end = std::upper_bound(edges.begin(), edges.end(), p.x, [](int64_t x, const E& e) { return x < e.x0; });
-        for (auto it = edges.begin(); it != end; ++it) {
-            if (it->x1 < p.x || p.y < it->y0 || p.y > it->y1) continue;
-            const P& a = ring[it->i];
-            const P& b = ring[(it->i + 1) % n];
+    bool any = false;
+    for (const P& p : ring) {
+        const size_t c = cell((p.x - x0) / cw, (p.y - y0) / ch);
+        for (size_t k = start[c]; k < start[c + 1]; ++k) {
+            const size_t i = items[k];
+            const P& a = ring[i];
+            const P& b = ring[(i + 1) % n];
             if (p == a || p == b || !onSegment(p, a, b)) continue;
-            extra[it->i].push_back(p);
+            extra[i].push_back(p);
+            any = true;
         }
     }
+    if (!any) return ring;
     C::Path64 out;
     out.reserve(n);
     for (size_t i = 0; i < n; ++i) {
@@ -182,44 +216,109 @@ inline C::Path64 noded(const C::Path64& ring) {
 
 inline std::vector<C::Path64> simpleLoops(const C::Path64& input) {
     const C::Path64 ring = noded(input);
+    const size_t n = ring.size();
+    constexpr size_t kNone = static_cast<size_t>(-1);
+    // Equal points get equal ids, so "is this point on the stack, and where" is a lookup.
+    std::vector<size_t> order(n), id(n);
+    for (size_t i = 0; i < n; ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return ring[a].x != ring[b].x ? ring[a].x < ring[b].x : ring[a].y < ring[b].y;
+    });
+    size_t ids = 0;
+    for (size_t k = 0; k < n; ++k) {
+        if (k > 0 && !(ring[order[k]] == ring[order[k - 1]])) ++ids;
+        id[order[k]] = ids;
+    }
+    if (n > 0) ++ids;
     std::vector<C::Path64> loops;
+    if (ids == n) {  // no repeated vertex: the ring is its own only loop
+        if (n >= 3) loops.push_back(ring);
+        return loops;
+    }
+    std::vector<size_t> at(ids, kNone);  // id -> its place on the stack
+    std::vector<size_t> stackId;
     C::Path64 stack;
-    for (const P& p : ring) {
-        auto seen = std::find(stack.begin(), stack.end(), p);
-        if (seen != stack.end()) {
-            C::Path64 loop(seen, stack.end());
+    for (size_t k = 0; k < n; ++k) {
+        const size_t seen = at[id[k]];
+        if (seen != kNone) {
+            C::Path64 loop(stack.begin() + static_cast<std::ptrdiff_t>(seen), stack.end());
             if (loop.size() >= 3) loops.push_back(std::move(loop));
-            stack.erase(seen + 1, stack.end());
+            for (size_t j = seen + 1; j < stack.size(); ++j) at[stackId[j]] = kNone;
+            stack.resize(seen + 1);
+            stackId.resize(seen + 1);
         } else {
-            stack.push_back(p);
+            at[id[k]] = stack.size();
+            stack.push_back(ring[k]);
+            stackId.push_back(id[k]);
         }
     }
     if (stack.size() >= 3) loops.push_back(std::move(stack));
     return loops;
 }
 
-inline int ringSide(const P& p, const C::Path64& ring) {  // 0 outside, 1 on, 2 inside
-    int w = 0;
-    for (size_t i = 0, n = ring.size(); i < n; ++i) {
-        const P& a = ring[i];
-        const P& b = ring[(i + 1) % n];
-        if (onSegment(p, a, b)) return 1;
-        if (a.y <= p.y) {
-            if (b.y > p.y && orient(a, b, p) > 0) ++w;
-        } else if (b.y <= p.y && orient(a, b, p) < 0) {
-            --w;
+// Which side of a ring a point is on, for many points against one ring: the edges are filed
+// by the horizontal bands they cross, so a point is tested against the edges level with it.
+// Bands are sized to hold, in all, about as many entries as the ring has edges.
+class RingLocator {
+public:
+    explicit RingLocator(const C::Path64& ring) : ring_(ring) {
+        const size_t n = ring.size();
+        x0_ = x1_ = ring[0].x;
+        y0_ = y1_ = ring[0].y;
+        double travel = 0;  // total vertical distance the ring covers
+        for (size_t i = 0; i < n; ++i) {
+            const P& p = ring[i];
+            x0_ = std::min(x0_, p.x), x1_ = std::max(x1_, p.x);
+            y0_ = std::min(y0_, p.y), y1_ = std::max(y1_, p.y);
+            travel += std::fabs(double(ring[(i + 1) % n].y - p.y));
         }
+        const double want = std::ceil(travel / double(n));
+        band_ = want >= double(y1_ - y0_) ? (y1_ - y0_) + 1 : std::max<int64_t>(1, static_cast<int64_t>(want));
+        start_.assign(size_t((y1_ - y0_) / band_) + 2, 0);
+        const auto bandsOf = [&](size_t i, const auto& f) {
+            const int64_t a = ring[i].y, b = ring[(i + 1) % n].y;
+            for (int64_t r = (std::min(a, b) - y0_) / band_, re = (std::max(a, b) - y0_) / band_; r <= re; ++r) f(size_t(r));
+        };
+        for (size_t i = 0; i < n; ++i) bandsOf(i, [&](size_t r) { ++start_[r + 1]; });
+        for (size_t r = 1; r < start_.size(); ++r) start_[r] += start_[r - 1];
+        items_.resize(start_.back());
+        std::vector<size_t> fill(start_.begin(), start_.end() - 1);
+        for (size_t i = 0; i < n; ++i) bandsOf(i, [&](size_t r) { items_[fill[r]++] = i; });
     }
-    return w != 0 ? 2 : 0;
-}
+
+    int side(const P& p) const {  // 0 outside, 1 on, 2 inside
+        if (p.x < x0_ || p.x > x1_ || p.y < y0_ || p.y > y1_) return 0;
+        const size_t r = size_t((p.y - y0_) / band_), n = ring_.size();
+        int w = 0;
+        for (size_t k = start_[r]; k < start_[r + 1]; ++k) {
+            const P& a = ring_[items_[k]];
+            const P& b = ring_[(items_[k] + 1) % n];
+            if (onSegment(p, a, b)) return 1;
+            if (a.y <= p.y) {
+                if (b.y > p.y && orient(a, b, p) > 0) ++w;
+            } else if (b.y <= p.y && orient(a, b, p) < 0) {
+                --w;
+            }
+        }
+        return w != 0 ? 2 : 0;
+    }
+
+    int64_t minX() const { return x0_; }
+    int64_t maxX() const { return x1_; }
+
+private:
+    const C::Path64& ring_;
+    int64_t x0_, x1_, y0_, y1_, band_;
+    std::vector<size_t> start_, items_;  // band -> its range in items_, which holds edge numbers
+};
 
 inline void collectSimple(const C::PolyPath64& node, std::vector<C::Path64>* outers, std::vector<C::Path64>* holes) {
     for (const auto& outer : node) {
         const bool positive = C::Area(outer->Polygon()) > 0;
-        for (auto& loop : simpleLoops(outer->Polygon())) ((C::Area(loop) > 0) == positive ? outers : holes)->push_back(loop);
+        for (auto& loop : simpleLoops(outer->Polygon())) ((C::Area(loop) > 0) == positive ? outers : holes)->push_back(std::move(loop));
         for (const auto& hole : *outer) {
             const bool hpos = C::Area(hole->Polygon()) > 0;
-            for (auto& loop : simpleLoops(hole->Polygon())) ((C::Area(loop) > 0) == hpos ? holes : outers)->push_back(loop);
+            for (auto& loop : simpleLoops(hole->Polygon())) ((C::Area(loop) > 0) == hpos ? holes : outers)->push_back(std::move(loop));
             collectSimple(*hole, outers, holes);
         }
     }
@@ -230,24 +329,53 @@ inline MultiPolygon fromTree(const C::PolyTree64& tree, const Frame& f = Frame(U
     collectSimple(tree, &outers, &holes);
     MultiPolygon out;
     for (const auto& o : outers) out.push_back({toRing(o, f)});
-    // Each hole to the smallest outline it lies in (a vertex off that outline's boundary).
-    for (const auto& h : holes) {
-        size_t best = out.size();
-        double bestArea = 0;
-        for (size_t i = 0; i < outers.size(); ++i) {
+    if (holes.empty()) return out;
+
+    // Each hole to the smallest outline it lies in (a vertex off that outline's boundary);
+    // of equal ones, the first. Holes are taken left to right by their first vertex, with the
+    // outlines whose extent in x holds that vertex kept at hand: no other can hold the hole.
+    const size_t none = outers.size();
+    std::vector<RingLocator> locators;
+    locators.reserve(outers.size());
+    std::vector<double> areas;
+    areas.reserve(outers.size());
+    for (const auto& o : outers) {
+        locators.emplace_back(o);
+        areas.push_back(std::abs(C::Area(o)));
+    }
+    std::vector<size_t> byX(outers.size()), holeOrder(holes.size());
+    for (size_t i = 0; i < byX.size(); ++i) byX[i] = i;
+    for (size_t i = 0; i < holeOrder.size(); ++i) holeOrder[i] = i;
+    std::sort(byX.begin(), byX.end(), [&](size_t a, size_t b) { return locators[a].minX() < locators[b].minX(); });
+    std::sort(holeOrder.begin(), holeOrder.end(), [&](size_t a, size_t b) { return holes[a][0].x < holes[b][0].x; });
+
+    std::vector<size_t> owner(holes.size(), none), open;
+    size_t next = 0;
+    for (const size_t hi : holeOrder) {
+        const C::Path64& h = holes[hi];
+        const int64_t x = h[0].x;
+        while (next < byX.size() && locators[byX[next]].minX() <= x) open.push_back(byX[next++]);
+        size_t best = none;
+        for (size_t k = 0; k < open.size();) {
+            const size_t i = open[k];
+            if (locators[i].maxX() < x) {  // behind every hole still to come
+                open[k] = open.back();
+                open.pop_back();
+                continue;
+            }
+            ++k;
             int side = 1;
             for (const P& p : h) {
-                side = ringSide(p, outers[i]);
+                side = locators[i].side(p);
                 if (side != 1) break;
             }
-            const double a = std::abs(C::Area(outers[i]));
-            if (side == 2 && (best == out.size() || a < bestArea)) {
-                best = i;
-                bestArea = a;
-            }
+            if (side != 2) continue;
+            if (best == none || areas[i] < areas[best] || (areas[i] == areas[best] && i < best)) best = i;
         }
-        if (best < out.size()) out[best].push_back(toRing(h, f));
+        owner[hi] = best;
     }
+    for (size_t hi = 0; hi < holes.size(); ++hi)
+        if (owner[hi] != none) out[owner[hi]].push_back(toRing(holes[hi], f));
     return out;
 }
 
