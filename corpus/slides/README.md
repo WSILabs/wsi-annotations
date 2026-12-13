@@ -21,6 +21,7 @@ here aren't committed.
 | `asap` | ASAP | CMU-1-Small-Region.svs | `CMU-1-Small-Region.xml` (chosen on save) |
 | `qupath` | QuPath | CMU-1-Small-Region.svs | exported GeoJSON |
 | `halo` | HALO | CMU-1-Small-Region.svs | exported `.annotations` |
+| `3dhistech` | SlideViewer | CMU-3.mrxs (unzip `CMU-3.zip` into the folder) | none: it writes into the slide's own files |
 
 Use the same slide across formats where the viewer can open it, so the same shapes can
 be compared between formats.

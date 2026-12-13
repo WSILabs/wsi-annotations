@@ -6,6 +6,10 @@ formats/**/*.svs
 formats/**/*.ndpi
 formats/**/*.bif
 formats/**/*.part
+# An MRXS slide is a .mrxs file and a data folder of the same name. SlideViewer saves its
+# annotations into that folder, so the unzipped slide is also its working copy.
+formats/**/*.mrxs
+formats/3dhistech/CMU-3/
 
 # Viewers' working sidecars, named after the slide. Commit a copy named
 # <slide>.<case>.<ext> instead, so the viewer can keep editing its own file.

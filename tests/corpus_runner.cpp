@@ -548,6 +548,9 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
         const std::string name = rel(file, root);
         const fs::path expected = file.parent_path() / (stem + "." + kase + ".expected.json");
         if (!fs::exists(expected)) return report("SKIP", name, "read", "no expected.json");
+        // Formats only the reference reader reads so far (corpus/README.md, "Runner contract").
+        if (file.parent_path().filename() == "3dhistech")
+            return report("SKIP", name, "read", "format not supported");
         try {
             ReadOptions o;
             o.slide = slide;

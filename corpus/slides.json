@@ -31,6 +31,18 @@
       "size": 227377284,
       "license": "CC0-1.0",
       "for": ["bioimagene", "ventana"]
+    },
+    {
+      "name": "CMU-3.zip",
+      "url": "https://openslide.cs.cmu.edu/download/openslide-testdata/Mirax/CMU-3.zip",
+      "sha256": "2c47170dcc35d0136e5c2793adb4a40fe4b31f57b754217b6b69ac422f280287",
+      "size": 681227303,
+      "license": "CC0-1.0",
+      "for": [],
+      "geometry": {
+        "width": 109240, "height": 220696, "mppX": 0.2325, "mppY": 0.2325,
+        "source": "OpenSlide 4.0.1 (openslide-python 1.4.7); wsitools (opentile-go) doesn't read MRXS. An MRXS slide is a folder, so it isn't linked into formats/3dhistech/: unzip it there to annotate (formats/3dhistech/README.md)."
+      }
     }
   ]
 }
