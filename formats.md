@@ -65,7 +65,7 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Lock | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Other properties | ~ string attributes | ~ string attributes | ✓ `user` | ~ string attributes | ~ coded measurements | ~ kept |
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | level-0 px (2D); mm (3D, not read) | level-0 px |
-| The library | reads | reads, writes | reads | reads | reads | ✗ (reference reader only) |
+| The library | reads | reads, writes | reads | reads | reads | reads (and SlideMaster XML) |
 
 ## Plain GeoJSON
 
@@ -649,9 +649,27 @@ length, GUID, tagged fields.
 
 ### Reading
 
-Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.py). The
-input is the slide's data folder (or a copy of the files SlideViewer wrote). The slide
-block comes from the caller; the radius of a TMA core uses `Slidedat.ini`'s µm per pixel.
+Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.py) and the
+library (`readSlideviewer` and friends in `core/src/formats.cpp`). The input is the slide's
+data folder (or a copy of the files SlideViewer wrote):
+
+- **On disk:** `readAnnotationsFile` (C: `wsiannotations_document_read_file`; Python:
+  `Document.read`) takes the slide's `.mrxs` file, which means the data folder beside it
+  of the same name, or the data folder itself. It reads `Slidedat.ini` and `Index.dat`,
+  then only the data files the annotation records point into, never the image tiles.
+- **In memory** (an archive, a server's blob store): `slideviewerDataFiles` names the data
+  files to load, from `Slidedat.ini` and `Index.dat`; `readSlideviewer` takes all of them
+  by name (matched ignoring case). C: `wsiannotations_slideviewer_data_files` and
+  `wsiannotations_document_read_slideviewer`; Python: `slideviewer_data_files` and
+  `Document.from_slideviewer`.
+- **Errors:** a file missing is `missing-file` (C: `WSIANNOTATIONS_ERROR_FILE`); a
+  `Slidedat.ini` without the keys it needs, or an `Index.dat` cut short or pointing past
+  a file's end, is a read error. A record that doesn't parse is skipped and reported
+  (`feature-skipped`, `class-skipped`), and the rest are read.
+
+The slide block's µm per pixel come from `Slidedat.ini` (`LAYER_0_LEVEL_0_SECTION`), and
+the caller's slide wins (its width and height too: `Slidedat.ini` doesn't say them as
+OpenSlide does). A TMA core's radius uses that µm per pixel.
 
 - **Layers:** `slideviewer` "Annotations", `slideviewer_tma` "TMA cores",
   `slideviewer_markers` "Markers", each only when it has something; `fillOpacity` 0.
@@ -677,7 +695,11 @@ block comes from the caller; the radius of a TMA core uses `Slidedat.ini`'s µm 
 (`name`, `color_bgr` as hex in B, G, R order, `type`) in the same coordinates as the slide's
 own records. `polygon` has `p` points; `circle` (TMA cores) `x`, `y` and `r` in px. It
 holds only regions and TMA cores, closes open polygons and reverses point order. The
-reference reader reads it into one layer, `slidemaster`, for comparison.
+reference reader and the library (`readSlidemaster`, detected by `readAnnotations` from
+the root element) read it into one layer, `slidemaster` "SlideMaster export": `id`
+`slidemaster_<n>` in file order, `name`, `color`; a `polygon` closed, a `circle` the
+128-segment ring with a `radius` hint. The regions of interest are kept on the layer
+under `slidemaster`.
 
 ### Writing
 

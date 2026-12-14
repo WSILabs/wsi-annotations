@@ -1,4 +1,6 @@
 import json
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -68,3 +70,36 @@ def test_round_trip_to_a_file(tmp_path):
     doc.write(p)
     again = wa.Document.read(p)
     assert again.layers[0].features[0].properties == {"keep": {"me": [1, None]}}
+
+
+SLIDEVIEWER = (Path(__file__).resolve().parents[2] / "corpus" / "formats" / "3dhistech"
+               / "CMU-3.one-of-each.slideviewer")
+
+
+def test_slideviewer_from_a_folder_an_mrxs_and_memory(tmp_path):
+    folder = wa.Document.read(SLIDEVIEWER)
+    assert folder.format == "slideviewer"
+    assert [len(layer) for layer in folder.layers] == [16, 7, 63]
+    assert [i.code for i in folder.issues] == ["no-area"]  # Annotation 10, a rectangle drawn flat
+
+    # A slide's .mrxs file names the data folder beside it.
+    (tmp_path / "slide.mrxs").write_bytes(b"")
+    shutil.copytree(SLIDEVIEWER, tmp_path / "slide")
+    assert wa.Document.read(tmp_path / "slide.mrxs").to_json() == folder.to_json()
+
+    # In memory: Slidedat.ini and Index.dat say which data files to load.
+    ini, index = (SLIDEVIEWER / "Slidedat.ini").read_bytes(), (SLIDEVIEWER / "Index.dat").read_bytes()
+    names = wa.slideviewer_data_files(ini, index)
+    assert names == ["Data0023.dat", "Data0025.dat", "Data0026.dat", "Data0027.dat", "Data0028.dat"]
+    files = {"slidedat.INI": ini, "Index.dat": index, **{n: (SLIDEVIEWER / n).read_bytes() for n in names}}
+    assert wa.Document.from_slideviewer(files).to_json() == folder.to_json()
+
+    # A data file missing is a file error, not a parse error.
+    (tmp_path / "slide" / "Data0027.dat").unlink()
+    with pytest.raises(wa.WsiAnnotationsError) as e:
+        wa.Document.read(tmp_path / "slide")
+    assert e.value.kind == "file error"
+    del files["Data0027.dat"]
+    with pytest.raises(wa.WsiAnnotationsError) as e:
+        wa.Document.from_slideviewer(files)
+    assert e.value.kind == "file error"

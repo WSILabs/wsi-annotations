@@ -61,5 +61,26 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     } catch (const ReadError&) {
         // Unreadable input is reported, not a crash.
     }
+    // SlideViewer: the same bytes as Index.dat and as the one data file, under a Slidedat.ini
+    // declaring every layer it reads, so the index walk and both kinds of record get them.
+    try {
+        static const char* const ini =
+            "[GENERAL]\nSLIDE_ID = X\n[HIERARCHICAL]\nNONHIER_COUNT = 5\n"
+            "NONHIER_0_NAME = Slide object layer\nNONHIER_0_COUNT = 1\nNONHIER_0_VAL_0 = SlideObjectLayer_SlideFlag\n"
+            "NONHIER_1_NAME = BinaryAnnotationLayer_UserName=\"Everyone\"_type:BinAnnotTmaMasterLayer\"\nNONHIER_1_COUNT = 1\n"
+            "NONHIER_1_VAL_0 = BinaryAnnotationSeqDataStore\n"
+            "NONHIER_2_NAME = BinaryAnnotationLayer_UserName=\"Everyone\"_type:BinAnnotTmaExtLayer\"\nNONHIER_2_COUNT = 1\n"
+            "NONHIER_2_VAL_0 = BinaryAnnotationSeqDataStore\n"
+            "NONHIER_3_NAME = BinaryAnnotationLayer_UserName=\"Everyone\"_type:BinAnnotMarkerCatLayer\"\nNONHIER_3_COUNT = 1\n"
+            "NONHIER_3_VAL_0 = BinaryAnnotationSeqDataStore\n"
+            "NONHIER_4_NAME = BinaryAnnotationLayer_UserName=\"Everyone\"_type:BinAnnotMarkerLayer\"\nNONHIER_4_COUNT = 1\n"
+            "NONHIER_4_VAL_0 = BinaryAnnotationSeqDataStore\n"
+            "[DATAFILE]\nFILE_COUNT = 1\nFILE_0 = Data0000.dat\n"
+            "[LAYER_0_LEVEL_0_SECTION]\nMICROMETER_PER_PIXEL_X = 0.25\nMICROMETER_PER_PIXEL_Y = 0.25\n";
+        (void)slideviewerDataFiles(ini, text);
+        const ReadResult r = readSlideviewer({{"Slidedat.ini", ini}, {"Index.dat", text}, {"Data0000.dat", text}});
+        (void)writeJson(r.document);
+    } catch (const ReadError&) {
+    }
     return 0;
 }

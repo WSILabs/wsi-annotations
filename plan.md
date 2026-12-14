@@ -70,8 +70,8 @@ own implementation.
       invalid cases in `schema/tests/invalid/`.
 - [ ] Format samples with their expected canonical JSON. **Done** for Aperio, NDPA, HALO,
       ASAP, HistomicsTK, BioImagene, DICOM, QuPath GeoJSON and wsi-viewer (#44,
-      2026-12-06), and 3DHISTECH SlideViewer (2026-12-12; read by the reference reader
-      only so far, so the library's runners skip it). Plain GeoJSON has none yet: its writer is tested in
+      2026-12-06), and 3DHISTECH SlideViewer (2026-12-12; the library reads it from
+      2026-12-13). Plain GeoJSON has none yet: its writer is tested in
       `tests/test_json.cpp`.
 - [x] Geometry fixtures with expected results for each operation (`corpus/geometry/`, one
       folder per operation).
@@ -327,8 +327,11 @@ apps.
    (`Slidedat.ini`, `Index.dat`, new data files): XML annotation records, binary TMA cores
    and markers. **Format worked out, reference reader done** (2026-12-12), from one
    SlideViewer sample on CMU-3 checked against its snapshot, its measurements and the
-   slide; SlideMaster's lossy XML export read too. Library reader: to do. Its input is a
-   folder, not one file or string, so `readAnnotations` needs a way to take one.
+   slide; SlideMaster's lossy XML export read too. **Library reader done** (2026-12-13):
+   `readAnnotationsFile` takes the .mrxs file or its data folder and loads only the files
+   holding annotations (0.3 s on CMU-3's 652 MB); `readSlideviewer` takes them in memory,
+   with `slideviewerDataFiles` naming them. SlideMaster's export is detected by
+   `readAnnotations`. Fuzzed with a seed made from the sample.
 7. COCO and mask export for ML. **Done** (2026-12-01): `writeCoco` (one image, or tiles
    with overlap, cut to them; holes as cuts, since COCO's polygons have none) and
    `rasterize` (label and instance masks, pixel centers, later on top) with a PNG encoder of

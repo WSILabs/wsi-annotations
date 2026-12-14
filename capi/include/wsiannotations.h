@@ -40,6 +40,7 @@ typedef enum wsiannotations_status {
     WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION = 3, /* a newer major spec version */
     WSIANNOTATIONS_ERROR_GEOMETRY = 4,         /* geometry the operation can't take */
     WSIANNOTATIONS_ERROR_NEEDS_SLIDE = 5,      /* the format needs the slide's geometry (NDPA) */
+    WSIANNOTATIONS_ERROR_FILE = 6,             /* a file, or a file a slide needs, can't be read */
     WSIANNOTATIONS_ERROR_INTERNAL = 99,
     WSIANNOTATIONS_STATUS_FORCE_32BIT_ = 0x7FFFFFFF
 } wsiannotations_status;
@@ -126,13 +127,35 @@ typedef struct wsiannotations_slide {
     double offset_x_nm, offset_y_nm; /* Hamamatsu: the image center's offset from the slide center */
 } wsiannotations_slide;
 
-/* Reads any supported format, detected from its content: canonical JSON or GeoJSON, Aperio
- * ImageScope XML, or Hamamatsu NDPA. slide may be null (NDPA can't be read without it). name
- * names the layer for GeoJSON input, as in wsiannotations_document_read_json. *format (if
- * not null) gets its name, as formatName: "json", "geojson", "qupath", "aperio", ...; static. */
+/* Reads any supported format, detected from its content: canonical JSON or GeoJSON (plain or
+ * QuPath's), Aperio, HALO, ASAP or BioImagene XML, HistomicsTK JSON, Hamamatsu NDPA, DICOM
+ * bulk annotations or 3DHISTECH SlideMaster XML. slide may be null (NDPA can't be read
+ * without it). name names the layer for GeoJSON input, as in
+ * wsiannotations_document_read_json. *format (if not null) gets its name, as formatName:
+ * "json", "geojson", "qupath", "aperio", ...; static. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read(
     const char* data, size_t size, const char* name, const wsiannotations_slide* slide, int flags,
     wsiannotations_document** out, const char** format);
+
+/* The same from a file (path in UTF-8), or 3DHISTECH SlideViewer's annotations from an MRXS
+ * slide: path is its .mrxs file or its data folder, and only Slidedat.ini, Index.dat and the
+ * data files holding annotations are read (*format "slideviewer"). A file that can't be
+ * read is WSIANNOTATIONS_ERROR_FILE. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read_file(
+    const char* path, const char* name, const wsiannotations_slide* slide, int flags,
+    wsiannotations_document** out, const char** format);
+
+/* SlideViewer's annotations from a slide's files in memory (a browser, an archive). First
+ * the data files to load: *out gets a JSON array of their names, as Slidedat.ini names them,
+ * from the slide's Slidedat.ini and Index.dat; free it with wsiannotations_free. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_slideviewer_data_files(
+    const char* ini, size_t ini_size, const char* index, size_t index_size, char** out);
+
+/* Then the document, from count files: names[i] ("Slidedat.ini", "Index.dat" and those data
+ * files; matched ignoring case) and their bytes, data[i] of sizes[i]. */
+WSIANNOTATIONS_API wsiannotations_status wsiannotations_document_read_slideviewer(
+    const char* const* names, const char* const* data, const size_t* sizes, size_t count,
+    const wsiannotations_slide* slide, int flags, wsiannotations_document** out);
 
 /* Flags for wsiannotations_document_write_json and wsiannotations_document_write. */
 #define WSIANNOTATIONS_WRITE_PRETTY 1

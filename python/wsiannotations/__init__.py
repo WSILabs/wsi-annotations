@@ -28,7 +28,7 @@ The reference: https://wsilabs.github.io/wsi-annotations/.
 import ctypes
 import json
 import os
-from typing import Any, Iterable, List, NamedTuple, Optional, Sequence, Union
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Union
 
 from . import _capi
 from ._capi import lib
@@ -41,14 +41,14 @@ __all__ = ["Document", "Mask", "Layer", "Feature", "Geometry", "Issue", "WsiAnno
            "convex_hull", "feret_diameter", "feret_line", "minimum_rotated_rectangle", "rectangle_sides",
            "minimum_width", "minimum_bounding_circle", "Overlap", "overlap", "iou", "dice", "hausdorff_distance",
            "concave_hull", "is_valid", "is_valid_reason", "make_valid", "fill_holes", "remove_small_pieces", "affine_transform", "translate", "scale",
-           "rotate", "skew", "to_ragged_array", "from_ragged_array",
+           "rotate", "skew", "to_ragged_array", "from_ragged_array", "slideviewer_data_files",
            "__version__", "spec_version"]
 
 __version__ = lib.wsiannotations_version().decode()
 spec_version = lib.wsiannotations_spec_version().decode()
 
 _STATUS = {1: "invalid argument", 2: "parse error", 3: "unsupported version", 4: "geometry error",
-           5: "needs slide geometry", 99: "internal error"}
+           5: "needs slide geometry", 6: "file error", 99: "internal error"}
 
 
 class WsiAnnotationsError(Exception):
@@ -811,6 +811,16 @@ class Layer:
         return lib.wsiannotations_layer_feature_count(self._doc._h, self._index)
 
 
+def slideviewer_data_files(slidedat_ini: bytes, index_dat: bytes) -> List[str]:
+    """The data files holding an MRXS slide's SlideViewer annotations, by the names its
+    Slidedat.ini gives them, from its Slidedat.ini and Index.dat: what to load for
+    Document.from_slideviewer, rather than the whole slide."""
+    out = ctypes.c_void_p()
+    ini, index = bytes(slidedat_ini), bytes(index_dat)
+    _check(lib.wsiannotations_slideviewer_data_files(ini, len(ini), index, len(index), ctypes.byref(out)))
+    return json.loads(_capi.take_string(out.value, len(ctypes.string_at(out.value))))
+
+
 def _flags(best_effort: bool, reproducible_ids: bool) -> int:
     return (_capi.READ_BEST_EFFORT if best_effort else 0) | (_capi.READ_REPRODUCIBLE_IDS if reproducible_ids else 0)
 
@@ -851,7 +861,7 @@ class Document:
 
     def __init__(self, handle: int, format: str = "json"):
         self._h = handle
-        self.format = format  # what it was read from: "json", "aperio", "ndpa", "halo" or "asap"
+        self.format = format  # what it was read from: "json", "aperio", "ndpa", "slideviewer", ... (formats.md)
 
     def __del__(self):
         h, self._h = getattr(self, "_h", None), None
@@ -874,8 +884,10 @@ class Document:
     @classmethod
     def from_data(cls, data: Union[str, bytes], name: Optional[str] = None, slide: Optional[Slide] = None,
                   best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
-        """Reads any supported format, detected from its content: canonical JSON or GeoJSON,
-        Aperio ImageScope XML, or Hamamatsu NDPA (which needs the slide's geometry)."""
+        """Reads any supported format, detected from its content: canonical JSON, plain or
+        QuPath GeoJSON, Aperio, HALO, ASAP or BioImagene XML, HistomicsTK JSON, Hamamatsu NDPA
+        (which needs the slide's geometry), DICOM bulk annotations or 3DHISTECH SlideMaster
+        XML. SlideViewer's annotations are a slide's files: see read and from_slideviewer."""
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
         flags = _flags(best_effort, reproducible_ids)
@@ -886,10 +898,34 @@ class Document:
     @classmethod
     def read(cls, path: Union[str, os.PathLike], slide: Optional[Slide] = None,
              best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
-        """Reads a file in any supported format (see from_data)."""
+        """Reads a file in any supported format (see from_data), or 3DHISTECH SlideViewer's
+        annotations from an MRXS slide: path is its .mrxs file or its data folder, of which
+        only the files holding annotations are read."""
+        if os.path.isdir(path) or os.fspath(path).lower().endswith(".mrxs"):
+            out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
+            _check(lib.wsiannotations_document_read_file(
+                os.fsencode(path), None, _slide(slide),
+                _flags(best_effort, reproducible_ids), ctypes.byref(out), ctypes.byref(fmt)))
+            return cls(out.value, fmt.value.decode())
         with open(path, "rb") as f:
             return cls.from_data(f.read(), name=os.path.basename(path), slide=slide, best_effort=best_effort,
                                  reproducible_ids=reproducible_ids)
+
+    @classmethod
+    def from_slideviewer(cls, files: Dict[str, bytes], slide: Optional[Slide] = None,
+                         reproducible_ids: bool = False) -> "Document":
+        """SlideViewer's annotations from a slide's files in memory, by name: "Slidedat.ini",
+        "Index.dat" and the data files slideviewer_data_files names (matched ignoring case)."""
+        names = list(files)
+        blobs = [bytes(files[n]) for n in names]
+        n = len(names)
+        c_names = (ctypes.c_char_p * n)(*[k.encode("utf-8") for k in names])
+        c_data = (ctypes.c_char_p * n)(*blobs)
+        c_sizes = (ctypes.c_size_t * n)(*[len(b) for b in blobs])
+        out = ctypes.c_void_p()
+        _check(lib.wsiannotations_document_read_slideviewer(
+            c_names, c_data, c_sizes, n, _slide(slide), _flags(False, reproducible_ids), ctypes.byref(out)))
+        return cls(out.value, "slideviewer")
 
     def to_json(self, pretty: bool = False) -> str:
         """The document as canonical JSON (model.md), the format that loses nothing; pretty

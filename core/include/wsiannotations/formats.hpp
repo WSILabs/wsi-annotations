@@ -5,6 +5,7 @@
 // format can restore it and every other writer passes it through.
 #pragma once
 
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -12,21 +13,30 @@
 
 namespace wsiannotations {
 
-enum class Format { Unknown, Json, Geojson, Qupath, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene, Dicom };
+enum class Format { Unknown, Json, Geojson, Qupath, Aperio, Ndpa, Halo, Asap, Histomicstk, Bioimagene, Dicom, Slidemaster,
+                    Slideviewer };
 
 // What the data is, from its content: canonical JSON (a document with "layers"), QuPath
 // GeoJSON (features with QuPath's objectType, or 0.3's object_type), other GeoJSON, Aperio ImageScope XML
 // (<Annotations> with <Vertex> vertices), BioImagene XML (the same, with rt… region types or
 // its <SlideAnnotation> and <GridMap>), HALO XML (<Annotations> with <V> vertices), or
 // Hamamatsu NDPA (<annotations> of <ndpviewstate>), ASAP XML (<ASAP_Annotations>), or
-// HistomicsTK / DSA JSON (annotations with "elements", bare or in Girder records, one or a list).
+// HistomicsTK / DSA JSON (annotations with "elements", bare or in Girder records, one or a list),
+// or 3DHISTECH SlideMaster's XML export (<annotation_meta_data>). Never Slideviewer: that's a
+// folder, not one file (readAnnotationsFile).
 Format detectFormat(std::string_view data);
 const char* formatName(Format f);  // "json", "geojson", "qupath", "aperio", "ndpa", "halo", "asap",
-                                   // "histomicstk", "bioimagene", "dicom", "unknown"
+                                   // "histomicstk", "bioimagene", "dicom", "slidemaster",
+                                   // "slideviewer", "unknown"
 
 // Reads any supported format, by its content. Throws ReadError for data it can't read at
 // all (not a known format, malformed XML, NDPA without the slide geometry it needs).
 ReadResult readAnnotations(std::string_view data, const ReadOptions& options = {});
+
+// Reads a file as readAnnotations does, or an MRXS slide's SlideViewer annotations: given its
+// .mrxs file or its data folder (readSlideviewerFolder). path is UTF-8. *format (if not null)
+// gets what was read. Throws ReadError when the file can't be read ("missing-file").
+ReadResult readAnnotationsFile(const std::string& path, const ReadOptions& options = {}, Format* format = nullptr);
 
 // Aperio ImageScope XML (aperio-annotation-format.md): layers from <Annotation>, features
 // from <Region> (freehand and rectangles as polygons, ellipses as 128-segment rings with
@@ -64,6 +74,31 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options = {});
 // Hamamatsu NDP.view NDPA (ndpa-annotation-format.md): coordinates are nm from the slide's
 // center, so options.slide must give width, height, mppX, mppY, offsetXnm and offsetYnm.
 ReadResult readNdpa(std::string_view xml, const ReadOptions& options = {});
+
+// 3DHISTECH SlideViewer (formats.md, "3DHISTECH SlideViewer"): annotations saved into an MRXS
+// slide's own files. `files` maps a file's name to its bytes: "Slidedat.ini", "Index.dat" and
+// the data files slideviewerDataFiles names (names match ignoring case). Three layers:
+// "Annotations" (regions, rulers as measure lines, arrows as points at their tip), "TMA cores"
+// (circles) and "Markers" (points, their categories the document's classes). What the model
+// has no place for is kept under "slideviewer". Only the records Index.dat lists are read:
+// the data files also hold deleted and older versions. Throws ReadError for a slide without
+// the files or the structure it needs.
+using SlideFiles = std::map<std::string, std::string_view>;
+ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options = {});
+
+// The data files (as Slidedat.ini's [DATAFILE] names them) that hold a slide's annotations,
+// from its Slidedat.ini and Index.dat: the rest of the slide (its image tiles, gigabytes)
+// needn't be loaded.
+std::vector<std::string> slideviewerDataFiles(std::string_view slidedatIni, std::string_view indexDat);
+
+// readSlideviewer on a slide on disk: its .mrxs file (the data folder beside it, of the same
+// name) or the data folder itself. path is UTF-8.
+ReadResult readSlideviewerFolder(const std::string& path, const ReadOptions& options = {});
+
+// 3DHISTECH SlideMaster's XML export (formats.md, "SlideMaster's XML export"): regions as
+// polygons and TMA cores as circles, in one layer. The export leaves out rulers, arrows,
+// notes and markers.
+ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options = {});
 
 // ---- writing ----------------------------------------------------------------------------
 

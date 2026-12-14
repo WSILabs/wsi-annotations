@@ -21,8 +21,10 @@ version 1.0.
 **Reading.** Canonical JSON; plain and QuPath GeoJSON (0.3 and 0.7 spellings, metadata
 descriptions and arrowheads, repeated keys); Aperio ImageScope XML; Hamamatsu NDPA (with
 the slide's geometry); HALO XML; ASAP XML; HistomicsTK / DSA JSON; BioImagene / VENTANA
-XML; DICOM bulk annotations (Sup 222). The format is detected from the content, and
-what a reader can't take is reported as issues, not dropped silently.
+XML; DICOM bulk annotations (Sup 222); 3DHISTECH SlideViewer's annotations, from an MRXS
+slide's own files (its .mrxs file, its data folder, or the files in memory), and
+SlideMaster's XML export. The format is detected from the content, and what a reader
+can't take is reported as issues, not dropped silently.
 
 **Writing.** Canonical JSON; plain GeoJSON (with each feature's layer) and QuPath GeoJSON;
 Aperio XML; NDPA; ASAP XML; HistomicsTK JSON; DICOM bulk annotations, on the slide's own

@@ -1,6 +1,9 @@
 // The C API: ownership, errors and the union, as a C caller sees them.
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <vector>
 
 #include "doctest.h"
 #include "wsiannotations.h"
@@ -80,6 +83,58 @@ TEST_CASE("C API: errors are statuses with a message, not crashes") {
     wsiannotations_document_free(nullptr);
     wsiannotations_geometry_free(nullptr);
     wsiannotations_free(nullptr);
+}
+
+TEST_CASE("C API: SlideViewer, from a folder and from memory") {
+    const std::string folder = std::string(WSIANNOTATIONS_SOURCE_DIR) + "/corpus/formats/3dhistech/CMU-3.one-of-each.slideviewer";
+    wsiannotations_document* doc = nullptr;
+    const char* format = nullptr;
+    REQUIRE(wsiannotations_document_read_file(folder.c_str(), nullptr, nullptr, 0, &doc, &format) == WSIANNOTATIONS_OK);
+    CHECK(std::string(format) == "slideviewer");
+    REQUIRE(wsiannotations_document_layer_count(doc) == 3);
+    CHECK(wsiannotations_layer_feature_count(doc, 2) == 63);
+    char* fromFolder = nullptr;
+    REQUIRE(wsiannotations_document_write_json(doc, 0, &fromFolder, nullptr) == WSIANNOTATIONS_OK);
+    wsiannotations_document_free(doc);
+
+    const auto read = [&](const std::string& name) {
+        std::ifstream in(folder + "/" + name, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    std::vector<std::string> names{"Slidedat.ini", "Index.dat"}, bytes{read("Slidedat.ini"), read("Index.dat")};
+    char* list = nullptr;
+    REQUIRE(wsiannotations_slideviewer_data_files(bytes[0].data(), bytes[0].size(), bytes[1].data(), bytes[1].size(), &list) ==
+            WSIANNOTATIONS_OK);
+    CHECK(std::string(list) == R"(["Data0023.dat","Data0025.dat","Data0026.dat","Data0027.dat","Data0028.dat"])");
+    wsiannotations_free(list);
+    for (const char* n : {"Data0023.dat", "Data0025.dat", "Data0026.dat", "Data0027.dat", "Data0028.dat"}) {
+        names.push_back(n);
+        bytes.push_back(read(n));
+    }
+    std::vector<const char*> n, d;
+    std::vector<size_t> sizes;
+    for (size_t i = 0; i < names.size(); ++i) {
+        n.push_back(names[i].c_str());
+        d.push_back(bytes[i].data());
+        sizes.push_back(bytes[i].size());
+    }
+    REQUIRE(wsiannotations_document_read_slideviewer(n.data(), d.data(), sizes.data(), n.size(), nullptr, 0, &doc) ==
+            WSIANNOTATIONS_OK);
+    char* fromMemory = nullptr;
+    REQUIRE(wsiannotations_document_write_json(doc, 0, &fromMemory, nullptr) == WSIANNOTATIONS_OK);
+    CHECK(std::string(fromMemory) == std::string(fromFolder));
+    wsiannotations_free(fromMemory);
+    wsiannotations_free(fromFolder);
+    wsiannotations_document_free(doc);
+
+    // A data file missing, or a folder that isn't there, is a file error.
+    CHECK(wsiannotations_document_read_slideviewer(n.data(), d.data(), sizes.data(), n.size() - 1, nullptr, 0, &doc) ==
+          WSIANNOTATIONS_ERROR_FILE);
+    CHECK(std::string(wsiannotations_last_error()).find("Data0028.dat") != std::string::npos);
+    CHECK(wsiannotations_document_read_file((folder + "-missing.mrxs").c_str(), nullptr, nullptr, 0, &doc, nullptr) ==
+          WSIANNOTATIONS_ERROR_FILE);
+    CHECK(doc == nullptr);
+    CHECK(wsiannotations_document_read_file(nullptr, nullptr, nullptr, 0, &doc, nullptr) == WSIANNOTATIONS_ERROR_INVALID_ARGUMENT);
 }
 
 TEST_CASE("C API: union") {

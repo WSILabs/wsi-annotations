@@ -548,15 +548,13 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
         const std::string name = rel(file, root);
         const fs::path expected = file.parent_path() / (stem + "." + kase + ".expected.json");
         if (!fs::exists(expected)) return report("SKIP", name, "read", "no expected.json");
-        // Formats only the reference reader reads so far (corpus/README.md, "Runner contract").
-        if (file.parent_path().filename() == "3dhistech")
-            return report("SKIP", name, "read", "format not supported");
         try {
             ReadOptions o;
             o.slide = slide;
             o.name = fname;
             o.idClock = 0;  // ids a reader generates, the same every run
-            const std::string out = writeJson(readAnnotations(slurp(file), o).document);
+            // A file, or a SlideViewer sample: the files SlideViewer wrote into the slide's folder.
+            const std::string out = writeJson(readAnnotationsFile(file.u8string(), o).document);
             Doc a(slurp(expected)), b(out);
             std::string why;
             coordinateTolerance = file.parent_path().filename() == "ndpa" ? 1e-3 : 1e-6;
@@ -598,12 +596,14 @@ void formatSample(const fs::path& file, const fs::path& root, const std::map<std
     }
 }
 
-std::vector<fs::path> files(const fs::path& dir, const std::string& suffix) {
+// Files (or, with folders, folders) under dir whose names end in suffix.
+std::vector<fs::path> files(const fs::path& dir, const std::string& suffix, bool folders = false) {
     std::vector<fs::path> out;
     if (!fs::exists(dir)) return out;
     for (const auto& e : fs::recursive_directory_iterator(dir)) {
         const std::string n = e.path().filename().string();
-        if (e.is_regular_file() && n.size() >= suffix.size() && n.compare(n.size() - suffix.size(), suffix.size(), suffix) == 0)
+        if ((folders ? e.is_directory() : e.is_regular_file()) && n.size() >= suffix.size() &&
+            n.compare(n.size() - suffix.size(), suffix.size(), suffix) == 0)
             out.push_back(e.path());
     }
     std::sort(out.begin(), out.end());
@@ -621,6 +621,7 @@ int main(int argc, char** argv) {
     const auto slides = slideGeometry(root);
     for (const char* ext : {".xml", ".ndpa", ".annotations", ".json", ".dcm", ".geojson"})
         for (const auto& p : files(root / "corpus/formats", ext)) formatSample(p, root, slides);
+    for (const auto& p : files(root / "corpus/formats", ".slideviewer", true)) formatSample(p, root, slides);
     for (const auto& p : files(root / "corpus/geometry", ".json")) fixture(p, root);
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;

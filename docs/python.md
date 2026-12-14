@@ -36,8 +36,8 @@ numpy.
 
 `Document.read` takes any format the library reads and tells it from the content, not the
 file's name: canonical JSON, plain and QuPath GeoJSON, Aperio ImageScope XML, Hamamatsu
-NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML and DICOM bulk annotations.
-[formats.md](../formats.md) has what each holds and how it reads.
+NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML, DICOM bulk annotations and
+3DHISTECH SlideMaster XML. [formats.md](../formats.md) has what each holds and how it reads.
 
 ```pycon
 >>> from pathlib import Path
@@ -85,6 +85,24 @@ Without it the read fails with a `WsiAnnotationsError` whose `kind` says why:
 needs slide geometry
 
 ```
+
+### MRXS slides
+
+3DHISTECH SlideViewer keeps no annotation file: it saves into the slide's own files. Give
+`Document.read` the slide's `.mrxs` file or its data folder, and it reads only the files
+that hold annotations, not the image. The corpus's sample is a copy of those files:
+
+```pycon
+>>> mrxs = wa.Document.read(corpus / "3dhistech/CMU-3.one-of-each.slideviewer")
+>>> mrxs.format, [len(layer) for layer in mrxs.layers]  # annotations, TMA cores, markers
+('slideviewer', [16, 7, 63])
+>>> [(i.code, i.message) for i in mrxs.issues]
+[('no-area', '4dc1dc66-42bd-4953-a8d1-2b1fd15f5824 (Annotation 10) has no area')]
+
+```
+
+When the files aren't on disk, `slideviewer_data_files` names the data files to fetch,
+from `Slidedat.ini` and `Index.dat`, and `Document.from_slideviewer` reads them by name.
 
 ## Layers, features and properties
 
