@@ -9,10 +9,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "dicom.hpp"
@@ -292,6 +296,7 @@ Format detectFormat(std::string_view data) {
         }
         if (root == "annotations") return Format::Ndpa;
         if (root == "ASAP_Annotations") return Format::Asap;
+        if (root == "annotation_meta_data") return Format::Slidemaster;
         return Format::Unknown;
     }
     return Format::Unknown;
@@ -309,6 +314,8 @@ const char* formatName(Format f) {
     case Format::Histomicstk: return "histomicstk";
     case Format::Bioimagene: return "bioimagene";
     case Format::Dicom: return "dicom";
+    case Format::Slidemaster: return "slidemaster";
+    case Format::Slideviewer: return "slideviewer";
     default: return "unknown";
     }
 }
@@ -329,9 +336,11 @@ ReadResult readAnnotations(std::string_view data, const ReadOptions& options) {
     case Format::Histomicstk: return readHistomicstk(data, options);
     case Format::Bioimagene: return readBioimagene(data, options);
     case Format::Dicom: return readDicom(data, options);
+    case Format::Slidemaster: return readSlidemaster(data, options);
     default:
         throw ReadError("not a format this library reads: canonical JSON, GeoJSON, HistomicsTK JSON, Aperio XML, "
-                        "BioImagene XML, HALO XML, ASAP XML, NDPA or DICOM bulk annotations",
+                        "BioImagene XML, HALO XML, ASAP XML, NDPA, DICOM bulk annotations or SlideMaster XML "
+                        "(SlideViewer's annotations are read from the slide's folder)",
                         "unknown-format");
     }
 }
@@ -1640,6 +1649,705 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
         f.properties = props.json();
         layer.features.push_back(std::move(f));
     }
+    r.document.layers.push_back(std::move(layer));
+    uniqueIds(&r);
+    return r;
+}
+
+// ---- 3DHISTECH SlideViewer (MRXS slide object layers) ---------------------------------------
+
+namespace {
+
+using Ini = std::map<std::string, std::map<std::string, std::string>>;
+
+// Slidedat.ini as Python's configparser reads it: [sections], key = value (or key: value),
+// keys case-sensitive, a later duplicate winning; # and ; comment lines.
+Ini parseIni(std::string_view text) {
+    Ini out;
+    if (text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
+    std::map<std::string, std::string>* section = nullptr;
+    for (size_t i = 0; i < text.size();) {
+        size_t e = text.find('\n', i);
+        if (e == std::string_view::npos) e = text.size();
+        const std::string line = trim(std::string(text.substr(i, e - i)));
+        i = e + 1;
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = &out[line.substr(1, line.size() - 2)];
+            continue;
+        }
+        const size_t eq = line.find_first_of("=:");
+        if (section && eq != std::string::npos) (*section)[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+    }
+    return out;
+}
+
+const std::string* iniValue(const Ini& ini, const std::string& section, const std::string& key) {
+    const auto s = ini.find(section);
+    if (s == ini.end()) return nullptr;
+    const auto v = s->second.find(key);
+    return v == s->second.end() ? nullptr : &v->second;
+}
+
+const std::string& iniRequired(const Ini& ini, const std::string& section, const std::string& key) {
+    const std::string* v = iniValue(ini, section, key);
+    if (!v) throw ReadError("Slidedat.ini has no " + key + " in [" + section + "]", "not-a-document");
+    return *v;
+}
+
+long long iniCount(const Ini& ini, const std::string& section, const std::string& key) {
+    const std::string& v = iniRequired(ini, section, key);
+    char* end = nullptr;
+    const long long n = std::strtoll(v.c_str(), &end, 10);
+    if (end == v.c_str() || *end || n < 0 || n > 100000)
+        throw ReadError("Slidedat.ini's " + key + " isn't a count: " + v, "not-a-document");
+    return n;
+}
+
+// A little-endian int32 at o; a ReadError naming `what` when the data is cut short.
+int32_t le32(std::string_view b, uint64_t o, const std::string& what) {
+    if (o > b.size() || b.size() - o < 4) throw ReadError(what + " is cut short");
+    const auto* p = reinterpret_cast<const unsigned char*>(b.data() + o);
+    return static_cast<int32_t>(uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24);
+}
+
+// A GUID from its 16 bytes as Windows stores it (the first three groups little-endian),
+// lowercase, without braces.
+std::string guidText(std::string_view b) {
+    static const int order[16] = {3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15};
+    std::string out;
+    for (int i = 0; i < 16; ++i) {
+        char buf[3];
+        std::snprintf(buf, sizeof buf, "%02x", static_cast<unsigned char>(b[order[i]]));
+        out += buf;
+        if (i == 3 || i == 5 || i == 7 || i == 9) out += '-';
+    }
+    return out;
+}
+
+void appendUtf8(std::string* out, uint32_t c) {
+    if (c < 0x80) {
+        *out += char(c);
+    } else if (c < 0x800) {
+        *out += char(0xC0 | c >> 6);
+        *out += char(0x80 | (c & 0x3F));
+    } else if (c < 0x10000) {
+        *out += char(0xE0 | c >> 12);
+        *out += char(0x80 | ((c >> 6) & 0x3F));
+        *out += char(0x80 | (c & 0x3F));
+    } else {
+        *out += char(0xF0 | c >> 18);
+        *out += char(0x80 | ((c >> 12) & 0x3F));
+        *out += char(0x80 | ((c >> 6) & 0x3F));
+        *out += char(0x80 | (c & 0x3F));
+    }
+}
+
+std::string latin1ToUtf8(std::string_view b) {
+    std::string out;
+    for (const char c : b) appendUtf8(&out, static_cast<unsigned char>(c));
+    return out;
+}
+
+// UTF-16LE; an unpaired surrogate becomes U+FFFD.
+std::string utf16ToUtf8(std::string_view b) {
+    std::string out;
+    const auto unit = [&](size_t i) {
+        return uint32_t(static_cast<unsigned char>(b[i])) | uint32_t(static_cast<unsigned char>(b[i + 1])) << 8;
+    };
+    for (size_t i = 0; i + 1 < b.size(); i += 2) {
+        uint32_t c = unit(i);
+        if (c >= 0xD800 && c < 0xDC00 && i + 3 < b.size() && unit(i + 2) >= 0xDC00 && unit(i + 2) < 0xE000) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (unit(i + 2) - 0xDC00);
+            i += 2;
+        } else if (c >= 0xD800 && c < 0xE000) {
+            c = 0xFFFD;
+        }
+        appendUtf8(&out, c);
+    }
+    return out;
+}
+
+// A binary record's field: what its tag's type says it holds.
+struct SvField {
+    long long i = 0;
+    std::string text;              // s, w (UTF-8), g (a GUID)
+    std::vector<int32_t> rect;     // r
+    unsigned char color[4] = {};   // c: RGBA
+};
+
+// A binary record's tagged fields from offset o to the 0 byte that ends the record: a tag
+// byte, then a value of the tag's type: i int32, b byte, g GUID, r rectangle (4 int32), c
+// color (RGBA), s an int32 byte count and Latin-1 text, w the same in UTF-16LE.
+std::map<int, SvField> svFields(std::string_view b, size_t o, const std::map<int, char>& types) {
+    std::map<int, SvField> out;
+    const auto need = [&](size_t n) {
+        if (o > b.size() || b.size() - o < n) throw ReadError("a binary record is cut short");
+    };
+    for (;;) {
+        need(1);
+        const int tag = static_cast<unsigned char>(b[o]);
+        if (tag == 0) break;
+        ++o;
+        const auto t = types.find(tag);
+        if (t == types.end()) throw ReadError("a binary record has a field of unknown tag " + std::to_string(tag));
+        SvField f;
+        switch (t->second) {
+        case 'i': f.i = le32(b, o, "a binary record"); o += 4; break;
+        case 'b': need(1); f.i = static_cast<unsigned char>(b[o]); o += 1; break;
+        case 'g': need(16); f.text = guidText(b.substr(o, 16)); o += 16; break;
+        case 'r':
+            for (int k = 0; k < 4; ++k) f.rect.push_back(le32(b, o + 4 * k, "a binary record"));
+            o += 16;
+            break;
+        case 'c': need(4); std::memcpy(f.color, b.data() + o, 4); o += 4; break;
+        default: {  // s, w
+            const int32_t n = le32(b, o, "a binary record");
+            o += 4;
+            if (n < 0) throw ReadError("a binary record has a negative text length");
+            need(size_t(n));
+            std::string s = t->second == 'w' ? utf16ToUtf8(b.substr(o, n)) : latin1ToUtf8(b.substr(o, n));
+            while (!s.empty() && s.back() == '\0') s.pop_back();
+            f.text = std::move(s);
+            o += size_t(n);
+        }
+        }
+        out[tag] = std::move(f);
+    }
+    if (o != b.size() - 1) throw ReadError("a binary record has " + std::to_string(b.size() - 1 - o) + " bytes after its fields");
+    return out;
+}
+
+// A record of a BinaryAnnotationSeqDataStore: int32 length, bounding box (4 int32), GUID,
+// version byte, tagged fields.
+std::pair<std::string, std::map<int, SvField>> svRecord(std::string_view b, const std::map<int, char>& types) {
+    if (b.size() < 38 || le32(b, 0, "a binary record") != static_cast<int64_t>(b.size()))
+        throw ReadError("a binary record's length doesn't match");
+    return {guidText(b.substr(20, 16)), svFields(b, 37, types)};
+}
+
+// "#rrggbb" from RGB bytes, as JSON.
+std::string rgbBytesJson(const unsigned char* c) { return rgbJson(Rgb{c[0], c[1], c[2]}); }
+
+const char* const kSvFlags = "SlideObjectLayer_SlideFlag";
+const char* const kSvStore = "BinaryAnnotationSeqDataStore";
+std::string svBinaryLayer(const char* type) { return std::string("BinaryAnnotationLayer_UserName=\"Everyone\"_type:") + type + "\""; }
+
+// Where a record's blobs are: Index.dat's non-hierarchical root has a pointer per value
+// (NONHIER_<n>_VAL_<v>, in Slidedat.ini's order) to (0, first page); a page is (count, next
+// page) and count entries of five int32s: image index, 0, offset, length, file number.
+struct SvEntry {
+    int32_t file;
+    int32_t offset, length;
+};
+
+class SvIndex {
+public:
+    SvIndex(const Ini& ini, std::string_view index) : ini_(ini), index_(index) {
+        const long long layers = iniCount(ini, "HIERARCHICAL", "NONHIER_COUNT");
+        for (long long n = 0; n < layers; ++n) {
+            const std::string k = "NONHIER_" + std::to_string(n);
+            const std::string& name = iniRequired(ini, "HIERARCHICAL", k + "_NAME");
+            const long long values = iniCount(ini, "HIERARCHICAL", k + "_COUNT");
+            for (long long v = 0; v < values; ++v)
+                records_.push_back({name, iniRequired(ini, "HIERARCHICAL", k + "_VAL_" + std::to_string(v))});
+        }
+        const std::string& id = iniRequired(ini, "GENERAL", "SLIDE_ID");
+        root_ = le32(index, 5 + id.size() + 4, "Index.dat");
+    }
+
+    std::vector<SvEntry> entries(const std::string& layer, const std::string& value) const {
+        std::vector<SvEntry> out;
+        const auto at = std::find(records_.begin(), records_.end(), std::make_pair(layer, value));
+        if (at == records_.end()) return out;
+        if (root_ < 0) throw ReadError("Index.dat's root pointer is negative");
+        const int32_t p = le32(index_, uint64_t(root_) + 4 * uint64_t(at - records_.begin()), "Index.dat");
+        if (p <= 0) return out;
+        std::set<int32_t> seen;
+        for (int32_t page = le32(index_, uint64_t(p) + 4, "Index.dat"); page;) {
+            if (page < 0 || !seen.insert(page).second) throw ReadError("Index.dat's pages for " + value + " loop or go negative");
+            const int32_t count = le32(index_, uint64_t(page), "Index.dat"), next = le32(index_, uint64_t(page) + 4, "Index.dat");
+            if (count < 0 || uint64_t(count) > index_.size() / 20) throw ReadError("Index.dat has a page of " + std::to_string(count) + " entries");
+            for (int32_t j = 0; j < count; ++j) {
+                const uint64_t e = uint64_t(page) + 8 + 20 * uint64_t(j);
+                out.push_back({le32(index_, e + 16, "Index.dat"), le32(index_, e + 8, "Index.dat"), le32(index_, e + 12, "Index.dat")});
+            }
+            page = next;
+        }
+        return out;
+    }
+
+    // Every annotation record's entries.
+    std::vector<SvEntry> all() const {
+        std::vector<SvEntry> out;
+        for (const auto& [layer, value] : annotationRecords()) {
+            const std::vector<SvEntry> e = entries(layer, value);
+            out.insert(out.end(), e.begin(), e.end());
+        }
+        return out;
+    }
+
+    static std::vector<std::pair<std::string, std::string>> annotationRecords() {
+        return {{"Slide object layer", kSvFlags},
+                {svBinaryLayer("BinAnnotTmaMasterLayer"), kSvStore},
+                {svBinaryLayer("BinAnnotTmaExtLayer"), kSvStore},
+                {svBinaryLayer("BinAnnotMarkerCatLayer"), kSvStore},
+                {svBinaryLayer("BinAnnotMarkerLayer"), kSvStore}};
+    }
+
+    std::string fileName(int32_t file) const {
+        const std::string* name = iniValue(ini_, "DATAFILE", "FILE_" + std::to_string(file));
+        if (!name) throw ReadError("Index.dat names data file " + std::to_string(file) + ", which Slidedat.ini doesn't list");
+        return *name;
+    }
+
+private:
+    const Ini& ini_;
+    std::string_view index_;
+    std::vector<std::pair<std::string, std::string>> records_;
+    int32_t root_ = 0;
+};
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::string_view slideFile(const SlideFiles& files, const std::string& name) {
+    if (const auto it = files.find(name); it != files.end()) return it->second;
+    for (const auto& [k, v] : files)
+        if (lower(k) == lower(name)) return v;
+    throw ReadError("the slide's " + name + " wasn't given", "missing-file");
+}
+
+// An element's attributes as an object, but those `drop` says to leave out.
+template <typename Drop>
+std::string attributesBut(const pugi::xml_node& n, Drop drop) {
+    Obj o;
+    for (const pugi::xml_attribute& a : n.attributes())
+        if (!drop(std::string(a.name()))) o.str(a.name(), a.value());
+    return o.json();
+}
+
+void descendants(const pugi::xml_node& n, const char* name, std::vector<pugi::xml_node>* out) {
+    for (const pugi::xml_node c : n.children()) {
+        if (c.type() != pugi::node_element) continue;
+        if (std::strcmp(c.name(), name) == 0) out->push_back(c);
+        descendants(c, name, out);
+    }
+}
+
+}  // namespace
+
+std::vector<std::string> slideviewerDataFiles(std::string_view slidedatIni, std::string_view indexDat) {
+    const Ini ini = parseIni(slidedatIni);
+    const SvIndex index(ini, indexDat);
+    std::vector<std::string> out;
+    for (const SvEntry& e : index.all()) {
+        const std::string name = index.fileName(e.file);
+        if (std::find(out.begin(), out.end(), name) == out.end()) out.push_back(name);
+    }
+    return out;
+}
+
+ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) {
+    const Ini ini = parseIni(slideFile(files, "Slidedat.ini"));
+    if (!ini.count("HIERARCHICAL")) throw ReadError("not an MRXS slide: Slidedat.ini has no [HIERARCHICAL]", "not-a-document");
+    const SvIndex index(ini, slideFile(files, "Index.dat"));
+    // Records don't overlap, so what's read from a file can't add up to more than the file:
+    // an Index.dat listing one span many times would otherwise be read that many times.
+    std::map<std::string, uint64_t> taken;
+    const auto blobs = [&](const std::string& layer, const std::string& value) {
+        std::vector<std::string_view> out;
+        for (const SvEntry& e : index.entries(layer, value)) {
+            const std::string name = index.fileName(e.file);
+            const std::string_view data = slideFile(files, name);
+            if (e.offset < 0 || e.length < 0 || uint64_t(e.offset) + uint64_t(e.length) > data.size())
+                throw ReadError("Index.dat points past the end of " + name);
+            if ((taken[name] += uint64_t(e.length)) > data.size())
+                throw ReadError("Index.dat's records in " + name + " overlap");
+            out.push_back(data.substr(size_t(e.offset), size_t(e.length)));
+        }
+        return out;
+    };
+
+    ReadResult r;
+    Document& doc = r.document;
+    // µm per pixel: the slide's level 0, unless the slide says.
+    std::optional<double> mppX, mppY;
+    for (const auto& [key, field] : {std::pair<const char*, std::optional<double>*>{"MICROMETER_PER_PIXEL_X", &mppX},
+                                     {"MICROMETER_PER_PIXEL_Y", &mppY}}) {
+        if (const std::string* v = iniValue(ini, "LAYER_0_LEVEL_0_SECTION", key)) {
+            bool ok = false;
+            const double d = toNumber(v->c_str(), &ok);
+            if (ok && d > 0) *field = d;
+        }
+    }
+    if (mppX && mppY) {
+        Slide s;
+        s.mppX = mppX;
+        s.mppY = mppY;
+        doc.slide = s;
+    }
+    applySlide(&doc, options, &r.issues);
+    if (doc.slide) {
+        if (doc.slide->mppX) mppX = doc.slide->mppX;
+        if (doc.slide->mppY) mppY = doc.slide->mppY;
+    }
+
+    // Annotations: XML, one <data> per object; entry 0 is the header describing the attributes.
+    {
+        Layer layer = makeLayer("slideviewer", "Annotations", Rgb{0, 0, 255});
+        const std::vector<std::string_view> records = blobs("Slide object layer", kSvFlags);
+        const std::set<std::string> labels{"SimpleBookmark", "SimpleBookmark2", "SlideFlag", "TMABookmark"};
+        const std::set<std::string> shapes{"polygon_data", "MeasureingBookmark"};
+        for (size_t k = 1; k < records.size(); ++k) {
+            const std::string path = "/Slide object layer/" + std::to_string(k);
+            pugi::xml_document x;
+            if (!x.load_buffer(records[k].data(), records[k].size(), pugi::parse_default, pugi::encoding_utf8)) {
+                warn(&r.issues, "feature-skipped", "annotation record " + std::to_string(k) + " isn't XML; skipped", path);
+                continue;
+            }
+            const pugi::xml_node data = x.child("data");
+            const pugi::xml_node flagData = data.child("slide_flag_data");
+            const pugi::xml_node flag = flagData.child("slide_flag");
+            std::string fid = flag.attribute("ObjectGUID").value();
+            if (!fid.empty() && fid.front() == '{') fid.erase(0, 1);
+            if (!fid.empty() && fid.back() == '}') fid.pop_back();
+            fid = lower(fid);
+            if (!flag || fid.empty()) {
+                warn(&r.issues, "feature-skipped", "annotation record " + std::to_string(k) + " has no slide_flag or ObjectGUID; skipped", path);
+                continue;
+            }
+            Obj sv;
+            const pugi::xml_node privilege = data.child("object_privilege");
+            const pugi::xml_node descriptor = privilege.child("descriptor");
+            sv.add("descriptor", attributes(descriptor));
+            std::string accessors = "[";
+            for (const pugi::xml_node a : privilege.child("accessors").children("accessor"))
+                accessors += (accessors.size() > 1 ? "," : "") + attributes(a);
+            sv.add("accessors", accessors + "]");
+            sv.add("slide_flag", attributesBut(flag, [](const std::string& k) { return k.rfind("br", 0) == 0 || k.rfind("ap", 0) == 0; }));
+
+            Obj props;
+            pugi::xml_node label, shape;
+            for (const pugi::xml_node c : flagData.children()) {
+                if (c.type() != pugi::node_element) continue;
+                if (!label && labels.count(c.name())) label = c;
+                if (!shape && shapes.count(c.name())) shape = c;
+            }
+            std::string name;
+            if (label) {
+                name = label.attribute("Caption").value();
+                if (!name.empty()) props.str("name", name);
+                if (const std::string desc = label.attribute("Desc").value(); !desc.empty()) props.str("description", desc);
+                sv.add(label.name(), attributesBut(label, [](const std::string& k) { return k == "Caption" || k == "Desc"; }));
+            }
+            // LineColor: a Windows COLORREF, 0x00BBGGRR, in decimal.
+            const char* lineColor = flag.attribute("LineColor").as_string("255");
+            char* end = nullptr;
+            long long ref = std::strtoll(lineColor, &end, 10);
+            if (end == lineColor) {
+                warn(&r.issues, "bad-color", fid + " has an unreadable LineColor " + lineColor + "; red used", path);
+                ref = 255;
+            }
+            props.add("color", rgbJson(Rgb{uint8_t(ref & 0xFF), uint8_t((ref >> 8) & 0xFF), uint8_t((ref >> 16) & 0xFF)}));
+            // CreationDate, "dd/mm/yyyy hh:mm:ss" in UTC.
+            const std::string created = descriptor.attribute("CreationDate").value();
+            // Its digits in place: dd/mm/yyyy hh:mm:ss.
+            const auto digitsAt = [&](std::initializer_list<size_t> at) {
+                for (size_t i : at)
+                    if (!std::isdigit(static_cast<unsigned char>(created[i]))) return false;
+                return true;
+            };
+            if (created.size() == 19 && created[2] == '/' && created[5] == '/' && created[10] == ' ' && created[13] == ':' &&
+                created[16] == ':' && digitsAt({0, 1, 3, 4, 6, 7, 8, 9, 11, 12, 14, 15, 17, 18})) {
+                props.str("created", created.substr(6, 4) + "-" + created.substr(3, 2) + "-" + created.substr(0, 2) + "T" +
+                                         created.substr(11, 8) + ".000Z");
+            } else if (!created.empty()) {
+                warn(&r.issues, "bad-date", fid + " has an unreadable CreationDate " + created, path);
+            }
+
+            Feature f;
+            f.id = fid;
+            if (shape) {
+                sv.add(shape.name(), attributes(shape));
+                std::vector<pugi::xml_node> nodes;
+                descendants(shape, "polygon_point", &nodes);
+                geometry::Ring points;
+                for (const pugi::xml_node p : nodes) {
+                    bool okx = false, oky = false;
+                    const double px = toNumber(p.attribute("polypointX").value(), &okx), py = toNumber(p.attribute("polypointY").value(), &oky);
+                    if (okx && oky) points.push_back({px, py});
+                }
+                if (points.size() < 2) {
+                    warn(&r.issues, "feature-skipped", fid + " has fewer than two points; skipped", path);
+                    continue;
+                }
+                if (std::strcmp(shape.name(), "MeasureingBookmark") == 0) {
+                    props.str("type", "measure");
+                    f.geometry = makeGeometry(GeometryType::LineString, {points});
+                } else if (points.size() >= 4 && points.front() == points.back()) {
+                    f.geometry = makeGeometry(GeometryType::Polygon, {points});
+                    if (geometry::ringArea(points) == 0)
+                        warn(&r.issues, "no-area", fid + " (" + name + ") has no area", path);
+                } else {
+                    f.geometry = makeGeometry(GeometryType::LineString, {points});  // drawn open
+                }
+            } else if (label && std::strcmp(label.name(), "SlideFlag") == 0) {  // an arrow: its tip
+                bool okx = false, oky = false;
+                const double ax = toNumber(flag.attribute("apX").value(), &okx), ay = toNumber(flag.attribute("apY").value(), &oky);
+                if (!okx || !oky) {
+                    warn(&r.issues, "feature-skipped", fid + " is an arrow without its point; skipped", path);
+                    continue;
+                }
+                f.geometry = makeGeometry(GeometryType::Point, {{{ax, ay}}});
+            } else {
+                warn(&r.issues, "feature-skipped", fid + " has no shape; skipped", path);
+                continue;
+            }
+            props.add("slideviewer", sv.json());
+            f.properties = props.json();
+            layer.features.push_back(std::move(f));
+        }
+        if (!layer.features.empty()) doc.layers.push_back(std::move(layer));
+    }
+
+    // TMA cores: a master record (center, sizes in µm, color) and an extension (name), by GUID.
+    {
+        std::map<std::string, std::map<int, SvField>> names;
+        for (const std::string_view b : blobs(svBinaryLayer("BinAnnotTmaExtLayer"), kSvStore)) {
+            try {
+                if (b.size() < 23 || b[0] != 1 || le32(b, 2, "a TMA extension record") != static_cast<int64_t>(b.size()))
+                    throw ReadError("a TMA extension record is framed wrong");
+                names[guidText(b.substr(6, 16))] = svFields(b, 22, {{6, 's'}, {7, 's'}});
+            } catch (const ReadError& e) {
+                warn(&r.issues, "feature-skipped", std::string(e.what()) + "; a TMA core's name is skipped", "/TMA cores");
+            }
+        }
+        Layer layer = makeLayer("slideviewer_tma", "TMA cores", Rgb{0, 0, 255});
+        for (const std::string_view b : blobs(svBinaryLayer("BinAnnotTmaMasterLayer"), kSvStore)) {
+            std::string guid;
+            std::map<int, SvField> f;
+            try {
+                std::tie(guid, f) = svRecord(b, {{1, 'g'}, {2, 'r'}, {3, 'i'}, {4, 'i'}, {5, 'c'}});
+            } catch (const ReadError& e) {
+                warn(&r.issues, "feature-skipped", std::string(e.what()) + "; a TMA core is skipped", "/TMA cores");
+                continue;
+            }
+            if (!f.count(2) || !f.count(3) || !f.count(5)) {
+                warn(&r.issues, "feature-skipped", "TMA core " + guid + " lacks its center, size or color; skipped", "/TMA cores");
+                continue;
+            }
+            if (!mppX) {
+                warn(&r.issues, "feature-skipped", "TMA core " + guid + ": the slide's µm per pixel isn't known; skipped", "/TMA cores");
+                continue;
+            }
+            const auto ext = names.find(f.count(1) ? f[1].text : guid);
+            const double radius = double(f[3].i) / 2 / *mppX;
+            Obj props;
+            if (ext != names.end() && ext->second.count(6) && !ext->second.at(6).text.empty()) props.str("name", ext->second.at(6).text);
+            props.add("color", rgbBytesJson(f[5].color));
+            props.add("radius", number(std::round(radius * 1e6) / 1e6));
+            Obj sv;
+            sv.str("guid", guid).add("diameterUm", number(double(f[3].i)));
+            sv.add("field4", f.count(4) ? number(double(f[4].i)) : "null");
+            sv.add("alpha", std::to_string(f[5].color[3]));
+            sv.str("field7", ext != names.end() && ext->second.count(7) ? ext->second.at(7).text : "");
+            props.add("slideviewer", sv.json());
+            if (mppY && std::abs(*mppX - *mppY) > 1e-9)
+                warn(&r.issues, "non-square-pixels", "TMA core " + guid + ": pixels aren't square; the core is drawn round in x", "/TMA cores");
+            Feature feat;
+            feat.id = guid;
+            feat.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(f[2].rect[0], f[2].rect[1], radius, radius)});
+            feat.properties = props.json();
+            layer.features.push_back(std::move(feat));
+        }
+        if (!layer.features.empty()) doc.layers.push_back(std::move(layer));
+    }
+
+    // Markers: points in categories; the categories are the document's classes.
+    {
+        std::map<std::string, std::string> categories;  // GUID -> name
+        std::string raw = "[";                            // everything a category holds, kept on the layer
+        for (const std::string_view b : blobs(svBinaryLayer("BinAnnotMarkerCatLayer"), kSvStore)) {
+            std::string guid;
+            std::map<int, SvField> f;
+            try {
+                std::tie(guid, f) = svRecord(b, {{1, 'i'}, {2, 'b'}, {3, 'c'}, {4, 'c'}, {5, 'i'}, {6, 'w'}});
+            } catch (const ReadError& e) {
+                warn(&r.issues, "class-skipped", std::string(e.what()) + "; a marker category is skipped", "/Markers");
+                continue;
+            }
+            if (!f.count(1) || !f.count(2) || !f.count(3) || !f.count(4) || !f.count(5) || !f.count(6)) {
+                warn(&r.issues, "class-skipped", "marker category " + guid + " lacks a field; skipped", "/Markers");
+                continue;
+            }
+            categories[guid] = f[6].text;
+            Class c;
+            c.name = f[6].text;
+            c.color = Rgb{f[3].color[0], f[3].color[1], f[3].color[2]};
+            doc.classes.push_back(std::move(c));
+            Obj o;
+            o.str("guid", guid).str("name", f[6].text).add("field1", number(double(f[1].i))).add("field2", number(double(f[2].i)));
+            o.add("color", rgbBytesJson(f[3].color)).add("alpha", std::to_string(f[3].color[3]));
+            o.add("color2", rgbBytesJson(f[4].color)).add("alpha2", std::to_string(f[4].color[3]));
+            o.add("field5", number(double(f[5].i)));
+            raw += (raw.size() > 1 ? "," : "") + o.json();
+        }
+        Layer layer = makeLayer("slideviewer_markers", "Markers", Rgb{0, 0, 255});
+        for (const std::string_view b : blobs(svBinaryLayer("BinAnnotMarkerLayer"), kSvStore)) {
+            std::string guid;
+            std::map<int, SvField> f;
+            try {
+                std::tie(guid, f) = svRecord(b, {{1, 'i'}, {2, 'g'}});
+            } catch (const ReadError& e) {
+                warn(&r.issues, "feature-skipped", std::string(e.what()) + "; a marker is skipped", "/Markers");
+                continue;
+            }
+            // The point is the bounding box's top-left.
+            const double x = le32(b, 4, "a marker"), y = le32(b, 8, "a marker");
+            Obj props;
+            const std::string category = f.count(2) ? f[2].text : "";
+            if (const auto c = categories.find(category); c != categories.end())
+                props.add("classification", Obj().str("name", c->second).json());
+            else if (!category.empty())
+                warn(&r.issues, "unknown-class", "marker " + guid + " names category " + category + ", which isn't listed", "/Markers");
+            Obj sv;
+            sv.str("guid", guid).add("category", category.empty() ? "null" : quote(category));
+            sv.add("field1", f.count(1) ? number(double(f[1].i)) : "null");
+            props.add("slideviewer", sv.json());
+            Feature feat;
+            feat.id = guid;
+            feat.geometry = makeGeometry(GeometryType::Point, {{{x, y}}});
+            feat.properties = props.json();
+            layer.features.push_back(std::move(feat));
+        }
+        if (!layer.features.empty() || !doc.classes.empty()) {
+            layer.extra.push_back({"slideviewer", Obj().add("categories", raw + "]").json()});
+            doc.layers.push_back(std::move(layer));
+        }
+    }
+    uniqueIds(&r);
+    return r;
+}
+
+ReadResult readSlideviewerFolder(const std::string& path, const ReadOptions& options) {
+    namespace fs = std::filesystem;
+    fs::path folder = fs::u8path(path);
+    std::error_code ec;
+    if (!fs::is_directory(folder, ec)) {
+        if (lower(folder.extension().u8string()) != ".mrxs")
+            throw ReadError("not an MRXS slide or its data folder: " + path, "not-a-document");
+        folder = folder.parent_path() / folder.stem();  // the data folder beside it, of the same name
+    }
+    std::map<std::string, std::string> owned;
+    const auto load = [&](const std::string& name) {
+        std::ifstream in(folder / fs::u8path(name), std::ios::binary);
+        if (!in) throw ReadError("can't read " + (folder / fs::u8path(name)).u8string(), "missing-file");
+        owned[name] = std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    load("Slidedat.ini");
+    load("Index.dat");
+    for (const std::string& name : slideviewerDataFiles(owned["Slidedat.ini"], owned["Index.dat"])) load(name);
+    SlideFiles files;
+    for (const auto& [name, data] : owned) files[name] = data;
+    return readSlideviewer(files, options);
+}
+
+ReadResult readAnnotationsFile(const std::string& path, const ReadOptions& options, Format* format) {
+    namespace fs = std::filesystem;
+    const fs::path p = fs::u8path(path);
+    std::error_code ec;
+    if (fs::is_directory(p, ec) || lower(p.extension().u8string()) == ".mrxs") {
+        if (format) *format = Format::Slideviewer;
+        return readSlideviewerFolder(path, options);
+    }
+    std::ifstream in(p, std::ios::binary);
+    if (!in) throw ReadError("can't read " + path, "missing-file");
+    const std::string data(std::istreambuf_iterator<char>(in), {});
+    if (format) *format = detectFormat(data);
+    return readAnnotations(data, options);
+}
+
+// ---- 3DHISTECH SlideMaster's XML export -------------------------------------------------------
+
+ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options) {
+    const pugi::xml_document x = parseXml(xml);
+    const pugi::xml_node root = x.child("annotation_meta_data");
+    if (!root) throw ReadError("not SlideMaster XML: no <annotation_meta_data>", "not-a-document");
+    ReadResult r;
+    applySlide(&r.document, options, &r.issues);
+    const pugi::xml_node dest = root.child("destination");
+    Layer layer = makeLayer("slidemaster", "SlideMaster export", Rgb{0, 0, 255});
+    std::vector<pugi::xml_node> annotations;
+    descendants(dest, "annotation", &annotations);
+    size_t n = 0;
+    for (const pugi::xml_node a : annotations) {
+        const std::string fid = "slidemaster_" + std::to_string(++n);
+        const std::string path = "/annotation_meta_data/destination/annotation/" + std::to_string(n - 1);
+        Obj props;
+        if (const std::string name = a.attribute("name").value(); !name.empty()) props.str("name", name);
+        const std::string bgr = a.attribute("color_bgr").as_string("0000FF");
+        Rgb color{255, 0, 0};
+        if (!hexColor("#" + bgr.substr(bgr.size() >= 6 ? 4 : 0, 2) + bgr.substr(bgr.size() >= 6 ? 2 : 0, 2) + bgr.substr(0, 2), &color))
+            warn(&r.issues, "bad-color", fid + " has an unreadable color_bgr " + bgr + "; red used", path);
+        props.add("color", rgbJson(color));
+        const std::string kind = a.attribute("type").value();
+        Feature f;
+        f.id = fid;
+        if (kind == "polygon") {
+            std::vector<pugi::xml_node> nodes;
+            descendants(a, "p", &nodes);
+            geometry::Ring points;
+            for (const pugi::xml_node p : nodes) {
+                bool okx = false, oky = false;
+                const double px = toNumber(p.attribute("x").value(), &okx), py = toNumber(p.attribute("y").value(), &oky);
+                if (okx && oky) points.push_back({px, py});
+            }
+            points = closedRing(points);
+            if (points.size() < 4) {
+                warn(&r.issues, "feature-skipped", fid + " has fewer than three points; skipped", path);
+                continue;
+            }
+            f.geometry = makeGeometry(GeometryType::Polygon, {points});
+        } else if (kind == "circle") {
+            bool okx = false, oky = false, okr = false;
+            const double cx = toNumber(a.attribute("x").value(), &okx), cy = toNumber(a.attribute("y").value(), &oky);
+            const double radius = toNumber(a.attribute("r").value(), &okr);
+            if (!okx || !oky || !okr || radius <= 0) {
+                warn(&r.issues, "feature-skipped", fid + " is a circle without its center or radius; skipped", path);
+                continue;
+            }
+            props.add("radius", number(radius));
+            f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(cx, cy, radius, radius)});
+        } else {
+            warn(&r.issues, "unknown-type", fid + " has unknown type " + kind + "; skipped", path);
+            continue;
+        }
+        f.properties = props.json();
+        layer.features.push_back(std::move(f));
+    }
+    // The export's regions of interest: the source's (with its zoom level) and the destination's.
+    const auto merged = [](std::initializer_list<pugi::xml_node> nodes, const char* first, const char* firstValue) {
+        std::vector<std::pair<std::string, std::string>> kv;
+        if (first) kv.push_back({first, firstValue ? quote(firstValue) : "null"});
+        for (const pugi::xml_node n : nodes)
+            for (const pugi::xml_attribute& at : n.attributes()) {
+                auto it = std::find_if(kv.begin(), kv.end(), [&](const auto& e) { return e.first == at.name(); });
+                if (it == kv.end()) kv.push_back({at.name(), quote(at.value())});
+                else it->second = quote(at.value());
+            }
+        Obj o;
+        for (const auto& [k, v] : kv) o.add(k, v);
+        return o.json();
+    };
+    const pugi::xml_node source = root.child("source");
+    const pugi::xml_attribute zoom = source.attribute("zoom_level");
+    Obj sm;
+    sm.add("source", merged({source.child("region_of_interest")}, "zoom_level", zoom ? zoom.value() : nullptr));
+    sm.add("destination", merged({dest, dest.child("region_of_interest")}, nullptr, nullptr));
+    layer.extra.push_back({"slidemaster", sm.json()});
     r.document.layers.push_back(std::move(layer));
     uniqueIds(&r);
     return r;

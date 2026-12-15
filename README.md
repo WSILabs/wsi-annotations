@@ -7,7 +7,8 @@ WSILabs apps (openscope-qt, wsi-viewer and others).
 Status: a C++ core over Clipper2 3.0.0, with three targets, the C library
 `libwsiannotations`, the Python package `wsiannotations` and a browser build of the
 geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, plain and QuPath GeoJSON, Aperio XML,
-NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML and DICOM bulk annotations;
+NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML, DICOM bulk annotations, and 3DHISTECH
+SlideViewer's annotations from an MRXS slide (and SlideMaster's XML export);
 writes canonical JSON, plain and QuPath GeoJSON, Aperio XML, NDPA, ASAP XML, HistomicsTK JSON and DICOM bulk
 annotations; exports COCO JSON and label masks for machine learning; exchanges geometry as GeoJSON, WKB, WKT
 and ragged arrays; and has the geometry operations in

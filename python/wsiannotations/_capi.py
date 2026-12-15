@@ -55,6 +55,12 @@ _SIGNATURES = {
     "wsiannotations_document_read": (
         ctypes.c_int,
         [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_char_pp]),
+    "wsiannotations_document_read_file": (
+        ctypes.c_int, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, c_void_pp, c_char_pp]),
+    "wsiannotations_slideviewer_data_files": (
+        ctypes.c_int, [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t, c_void_pp]),
+    "wsiannotations_document_read_slideviewer": (
+        ctypes.c_int, [c_char_pp, c_char_pp, c_size_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_int, c_void_pp]),
     "wsiannotations_document_free": (None, [ctypes.c_void_p]),
     "wsiannotations_document_issue_count": (ctypes.c_size_t, [ctypes.c_void_p]),
     "wsiannotations_document_issue": (

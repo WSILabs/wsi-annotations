@@ -46,6 +46,7 @@ wsiannotations_status guarded(F&& f) {
     } catch (const ReadError& e) {
         return fail(e.code() == "unsupported-version" ? WSIANNOTATIONS_ERROR_UNSUPPORTED_VERSION
                     : e.code() == "needs-slide"       ? WSIANNOTATIONS_ERROR_NEEDS_SLIDE
+                    : e.code() == "missing-file"      ? WSIANNOTATIONS_ERROR_FILE
                                                       : WSIANNOTATIONS_ERROR_PARSE,
                     e.what());
     } catch (const std::invalid_argument& e) {
@@ -181,6 +182,15 @@ std::string dropsJson(const std::vector<Drop>& drops) {
                 jsonQuote(drops[i].what) + ",\"detail\":" + jsonQuote(drops[i].detail) + "}";
     return list + "]";
 }
+
+ReadOptions readOptions(const char* name, const wsiannotations_slide* slide, int flags) {
+    ReadOptions o;
+    if (name) o.name = name;
+    o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
+    if (flags & WSIANNOTATIONS_READ_REPRODUCIBLE_IDS) o.idClock = 0;
+    o.slide = slideOf(slide);
+    return o;
+}
 }  // namespace
 
 extern "C" {
@@ -191,14 +201,53 @@ wsiannotations_status wsiannotations_document_read(const char* data, size_t size
     if (!out || (!data && size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
     *out = nullptr;
     return guarded([&] {
-        ReadOptions o;
-        if (name) o.name = name;
-        o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
-        if (flags & WSIANNOTATIONS_READ_REPRODUCIBLE_IDS) o.idClock = 0;
-        o.slide = slideOf(slide);
         const std::string_view text(data ? data : "", size);
         if (format) *format = formatName(detectFormat(text));
-        ReadResult r = readAnnotations(text, o);
+        ReadResult r = readAnnotations(text, readOptions(name, slide, flags));
+        *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_document_read_file(const char* path, const char* name,
+                                                        const wsiannotations_slide* slide, int flags,
+                                                        wsiannotations_document** out, const char** format) {
+    if (!out || !path) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        Format f = Format::Unknown;
+        ReadResult r = readAnnotationsFile(path, readOptions(name, slide, flags), &f);
+        if (format) *format = formatName(f);
+        *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
+        return WSIANNOTATIONS_OK;
+    });
+}
+
+wsiannotations_status wsiannotations_slideviewer_data_files(const char* ini, size_t ini_size, const char* index,
+                                                            size_t index_size, char** out) {
+    if (!out || (!ini && ini_size) || (!index && index_size)) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        std::string list = "[";
+        for (const std::string& n : slideviewerDataFiles({ini ? ini : "", ini_size}, {index ? index : "", index_size}))
+            list += (list.size() > 1 ? "," : "") + jsonQuote(n);
+        return giveString(list + "]", out, nullptr);
+    });
+}
+
+wsiannotations_status wsiannotations_document_read_slideviewer(const char* const* names, const char* const* data,
+                                                               const size_t* sizes, size_t count,
+                                                               const wsiannotations_slide* slide, int flags,
+                                                               wsiannotations_document** out) {
+    if (!out || (count && (!names || !data || !sizes))) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+    *out = nullptr;
+    return guarded([&] {
+        SlideFiles files;
+        for (size_t i = 0; i < count; ++i) {
+            if (!names[i] || (!data[i] && sizes[i])) return fail(WSIANNOTATIONS_ERROR_INVALID_ARGUMENT, "null argument");
+            files[names[i]] = std::string_view(data[i] ? data[i] : "", sizes[i]);
+        }
+        ReadResult r = readSlideviewer(files, readOptions(nullptr, slide, flags));
         *out = new wsiannotations_document{std::move(r.document), std::move(r.issues)};
         return WSIANNOTATIONS_OK;
     });
