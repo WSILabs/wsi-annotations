@@ -13,15 +13,23 @@ root), so what it shows is what the library does.
 
 ## Installing
 
-Until the first release is published, install from the repository. The package builds the
-C++ library, so it needs CMake and a C++ compiler (on Windows, the Visual Studio Build
-Tools):
+Releases are on GitHub, not PyPI, with a wheel for each platform (Linux x86_64 and
+aarch64, macOS 13.3+ arm64 and x86_64, Windows x86_64) that serves every Python 3.9+. pip
+picks the right one from the release's page:
+
+```
+pip install wsiannotations --find-links https://github.com/WSILabs/wsi-annotations/releases/expanded_assets/v0.1.0
+```
+
+To install from the repository instead (unreleased changes, or another platform), pip
+builds the C++ library, so it needs CMake and a C++ compiler (on Windows, the Visual Studio
+Build Tools):
 
 ```
 pip install "git+https://github.com/WSILabs/wsi-annotations"
 ```
 
-To pin a version, add `@<commit>` to the URL. shapely and numpy are optional: the package
+To pin a commit, add `@<commit>` to the URL. shapely and numpy are optional: the package
 works with them where they're installed, and only the ragged-array and mask functions need
 numpy.
 

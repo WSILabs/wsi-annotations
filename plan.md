@@ -285,7 +285,8 @@ Steps:
 - [x] Wheels built for every platform (2026-11-30, `.github/workflows/wheels.yml`,
       cibuildwheel): Linux x86_64 and aarch64 (manylinux_2_28), Windows AMD64 (C++ runtime
       linked in), macOS arm64 and x86_64 (13.3 and later), each tested against the corpus,
-      plus the sdist. Built on tags and on demand; nothing is published yet.
+      plus the sdist. Built on tags and on demand, and published as a GitHub release on a
+      version tag (0.1.0, 2026-12-14).
 - [x] Passes the whole corpus in CI on every platform and target: Linux, Windows and
       macOS, the wheels, and the browser build (geometry).
 
@@ -463,12 +464,13 @@ tick them off here.
       once it does business as WSILabs, takes a signed assignment (a draft exists) and a
       check of employment or institutional agreements for IP clauses.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
-- [ ] **Releases:** approve the first tag, and where wheels are published (PyPI or only
-      GitHub releases). Nothing is published until then. Ready otherwise (2026-12-02):
-      `CHANGELOG.md` has 0.1.0, one version everywhere (checked by
-      `python/tests/test_version.py`), the package metadata filled in, and a wheel built
-      locally passes the tests installed on its own. Build release sdists in CI, not
-      locally: a local one takes untracked files too.
+- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0`, published as a GitHub release
+      only, not on PyPI (PyPI can be added at a later release; a PyPI version can't be
+      re-uploaded). A version tag makes `wheels.yml` build every wheel and the sdist and
+      publish them with the version's `CHANGELOG.md` section as notes; it refuses a tag that
+      doesn't match `pyproject.toml` or a section still marked unreleased. One version
+      everywhere (checked by `python/tests/test_version.py`). Build release sdists in CI,
+      not locally: a local one takes untracked files too.
 
 ## Open questions
 
