@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-14)
 
 The first release, under the PolyForm Noncommercial License 1.0.0: free for noncommercial
 use, with commercial licenses from Toby C. Cornish. Before the release the

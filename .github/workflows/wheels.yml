@@ -1,8 +1,8 @@
 name: wheels
 
 # Wheels for every platform (cibuildwheel) and the sdist, each wheel tested against the
-# corpus. Built, never published: publishing waits for the first release (plan.md,
-# "Waiting on the maintainer").
+# corpus. On a version tag (v0.1.0) they're published as a GitHub release, with that
+# version's CHANGELOG.md section as its notes. Not on PyPI (decided 2026-12-14).
 
 on:
   workflow_dispatch:
@@ -40,3 +40,30 @@ jobs:
         with:
           name: sdist
           path: dist/*.tar.gz
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: The tag, the package and the changelog agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"$version\"" pyproject.toml || { echo "pyproject.toml isn't $version"; exit 1; }
+          # The version's section, without its heading, up to the next one.
+          awk -v v="$version" '/^## /{p = index($0, "## " v " ") == 1; next} p' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has no $version section"; exit 1; }
+          ! grep -q "^## $version (unreleased)" CHANGELOG.md || { echo "CHANGELOG.md still calls $version unreleased"; exit 1; }
+          ls dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
