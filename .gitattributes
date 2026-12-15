@@ -6,3 +6,6 @@ corpus/written/** text eol=lf
 *.dcm binary
 # Screenshots of the viewer checks are images.
 corpus/written/*.png binary
+# SlideViewer samples: Index.dat points into the data files by byte offset, so they're
+# kept byte for byte (Data0023.dat is text with CRLF line ends).
+corpus/formats/3dhistech/*.slideviewer/** binary

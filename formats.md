@@ -43,29 +43,29 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | nm from slide center |
 | The library | reads, writes (`geojson`) | reads, writes (`qupath`) | reads, writes (canonical) | reads, writes | reads, writes |
 
-| | HALO XML | ASAP XML | HistomicsTK JSON | BioImagene XML | DICOM ANN |
-|--|:--:|:--:|:--:|:--:|:--:|
-| Points | ✓ pin | ✓ dot, point set | ✓ point | ? unseen | ✓ |
-| Lines | ~ open polygon | ~ 2-point measurement only | ✓ open polyline | ~ ruler | ✓ polyline |
-| Polygons | ✓ | ✓ (and splines) | ✓ closed polyline | ✓ | ✓ |
-| Holes | ~ negative regions | ✗ | ✓ `holes` | ~ negative pen | ✗ (Sup. 255: exclusivity) |
-| Multi-part | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Class list | ✗ | ~ groups | ~ groups | ✗ | ~ groups, coded |
-| Class codes | ✗ | ✗ | ✗ | ✗ | ✓ category, type, modifiers |
-| Provenance | ✗ | ✗ | ~ Girder's `creatorId`, kept | ✗ | ✓ generation type, algorithm; creator per document |
-| Feature class | ~ layer | ~ group | ✓ `group` | ✗ | ✓ group's type code |
-| Feature color | ✗ per layer only | ✓ (a grouped one draws its group's) | ✓ `lineColor` | ✗ per layer only | ✗ per group only |
-| Layers | ✓ | ~ groups | ✓ one per annotation | ✓ | ✓ one per group |
-| Name / text | ✗ | ✓ `Name` | ✓ `label` | ✓ `Text` | ✗ |
-| Arrows | ✗ | ✗ | ✓ | ? unseen | ✗ |
-| Measurements | ✓ ruler | ✓ measurement | ✗ | ✓ ruler | ~ values per annotation (area, …) |
-| Circles | ~ as an ellipse | ✗ polygon | ✓ center + radius | ? unseen | ~ as an ellipse |
-| Ellipses | ✓ box corners | ✗ polygon | ✓ center, axes, rotation | ? unseen | ✓ axis ends |
-| Rectangles | ✓ | ✓ | ✓ center, size, rotation | ? unseen | ✓ 4 corners |
-| Lock | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Other properties | ~ string attributes | ~ string attributes | ✓ `user` | ~ string attributes | ~ coded measurements |
-| Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | level-0 px (2D); mm (3D, not read) |
-| The library | reads | reads, writes | reads | reads | reads |
+| | HALO XML | ASAP XML | HistomicsTK JSON | BioImagene XML | DICOM ANN | SlideViewer |
+|--|:--:|:--:|:--:|:--:|:--:|:--:|
+| Points | ✓ pin | ✓ dot, point set | ✓ point | ? unseen | ✓ | ✓ markers |
+| Lines | ~ open polygon | ~ 2-point measurement only | ✓ open polyline | ~ ruler | ✓ polyline | ~ open polygon, ruler |
+| Polygons | ✓ | ✓ (and splines) | ✓ closed polyline | ✓ | ✓ | ✓ |
+| Holes | ~ negative regions | ✗ | ✓ `holes` | ~ negative pen | ✗ (Sup. 255: exclusivity) | ✗ |
+| Multi-part | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Class list | ✗ | ~ groups | ~ groups | ✗ | ~ groups, coded | ~ marker categories |
+| Class codes | ✗ | ✗ | ✗ | ✗ | ✓ category, type, modifiers | ✗ (an unseen `ICD` code) |
+| Provenance | ✗ | ✗ | ~ Girder's `creatorId`, kept | ✗ | ✓ generation type, algorithm; creator per document | ~ creator GUID, kept |
+| Feature class | ~ layer | ~ group | ✓ `group` | ✗ | ✓ group's type code | ~ markers only |
+| Feature color | ✗ per layer only | ✓ (a grouped one draws its group's) | ✓ `lineColor` | ✗ per layer only | ✗ per group only | ✓ |
+| Layers | ✓ | ~ groups | ✓ one per annotation | ✓ | ✓ one per group | ✗ fixed: annotations, TMA, markers |
+| Name / text | ✗ | ✓ `Name` | ✓ `label` | ✓ `Text` | ✗ | ✓ `Caption`, `Desc` |
+| Arrows | ✗ | ✗ | ✓ | ? unseen | ✗ | ~ tip and direction, screen size |
+| Measurements | ✓ ruler | ✓ measurement | ✗ | ✓ ruler | ~ values per annotation (area, …) | ✓ ruler |
+| Circles | ~ as an ellipse | ✗ polygon | ✓ center + radius | ? unseen | ~ as an ellipse | ~ polygon; TMA cores ✓ center + diameter |
+| Ellipses | ✓ box corners | ✗ polygon | ✓ center, axes, rotation | ? unseen | ✓ axis ends | ~ polygon |
+| Rectangles | ✓ | ✓ | ✓ center, size, rotation | ? unseen | ✓ 4 corners | ~ polygon |
+| Lock | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Other properties | ~ string attributes | ~ string attributes | ✓ `user` | ~ string attributes | ~ coded measurements | ~ kept |
+| Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | level-0 px (2D); mm (3D, not read) | level-0 px |
+| The library | reads | reads, writes | reads | reads | reads | ✗ (reference reader only) |
 
 ## Plain GeoJSON
 
@@ -580,6 +580,108 @@ BioImagene's viewer in 2011 (40 freehand regions).
 ### Writing
 
 Not yet.
+
+## 3DHISTECH SlideViewer (MRXS slide object layers)
+
+SlideViewer (and CaseViewer, its predecessor, very likely) saves annotations into the MRXS
+slide itself, not beside it: non-hierarchical layers declared in `Slidedat.ini`, indexed
+in `Index.dat`, stored in new `DataNNNN.dat` files in the slide's data folder. Worked out
+from one sample (corpus/formats/3dhistech/, SlideViewer 2.9); 3DHISTECH publishes nothing on it.
+OpenSlide's `Index.dat` layout (its MIRAX driver) is the starting point.
+
+**Index.dat.** After the 5-byte version and the 32-character `SLIDE_ID`, two int32s point
+to the hierarchical and non-hierarchical roots. The non-hierarchical root is one int32
+pointer per value of every `NONHIER_<n>` layer, in `Slidedat.ini`'s order. Each points to
+a record (int32 0, int32 first page); a page is int32 count, int32 next page (0 at the
+end), then entries of five int32s: image index, 0, offset, length, file number
+(`FILE_<n>` of `[DATAFILE]`). Only listed entries are current: the data files are
+append-only, and edited and deleted annotations stay in them.
+
+**Coordinates:** level-0 pixels of the image as OpenSlide reads it, origin its top-left
+(not OpenSlide's `bounds-x`/`-y`), so they can be negative or past the image's edge.
+Checked by markers placed on nuclei, and by SlideViewer's own lengths and areas at
+`LAYER_0_LEVEL_0_SECTION`'s `MICROMETER_PER_PIXEL_X`.
+
+**Layers it adds:**
+
+| `NONHIER_<n>_NAME` | Value | Data |
+|--------------------|-------|------|
+| `Slide object layer` | `SlideObjectLayer_SlideFlag` | Annotations, XML: entry 0 is a header describing each attribute, the rest one `<data>` each. |
+| | `SlideObjectLayer_SlideFlag_History` | The edit log, XML (`<Diff>`, `<SubDiff>`, user and time per change). Not read. |
+| `BinaryAnnotationLayer_UserName="Everyone"_type:BinAnnotTmaMasterLayer"` | `BinaryAnnotationSeqDataStore` | TMA cores. |
+| `…BinAnnotTmaExtLayer"` | same | TMA core names. |
+| `…BinAnnotMarkerCatLayer"` | same | Marker categories. |
+| `…BinAnnotMarkerLayer"` | same | Markers. |
+
+Each binary layer also declares a `BinaryAnnotationDataDescription` value, but the sample
+stores nothing for it, so the field meanings below are inferred.
+
+**Annotation records** (`<data>`): `object_privilege` (a `descriptor` with `ID`,
+`Creator`, `Owner`, `CreationDate` in UTC as `dd/mm/yyyy hh:mm:ss`, `DeletionDate`;
+`accessors`), then `slide_flag_data` with a `slide_flag` (bounding box `brLeft`…`brBottom`,
+anchor `apX`/`apY`, `Text`, `ObjectGUID`, `LineColor` a COLORREF, `TextBkColor`,
+`TextBoxX`/`Y`), a label element and a shape element:
+
+- Label: `SimpleBookmark` (`Caption`, `Desc`) for regions and rulers, `SlideFlag`
+  (`Caption`, `Desc`, `Direction`) for arrows. The header also defines `SimpleBookmark2`,
+  `TMABookmark` and `ICD` (`Code`, `Desc`, `Version`), unseen. `Caption` is the name shown;
+  `Text` keeps the default name ("Annotation 1") after a rename.
+- Shape: `polygon_data` with `polygon_points` of `polygon_point` (`polypointX`/`Y`): every
+  region tool (rectangle, circle and ellipse as 5- or 31-point polygons, closed by
+  repeating the first point; an open polygon without it). `MeasureingBookmark` (sic) with
+  two points: a ruler. An arrow has no shape element: its tip is the anchor, and it's
+  drawn at a fixed screen size, its tail in the `Direction` (1 is toward the upper right,
+  the only value seen).
+
+**Binary records** (TMA master, marker categories, markers): int32 length (the whole
+record), bounding box (4 int32), GUID (16 bytes), version byte, then tagged fields, each
+a tag byte and a value, up to a 0 byte. Values: int32, byte, GUID, rectangle (4 int32),
+color (4 bytes R, G, B, A), and text (int32 byte count, then Latin-1 or UTF-16LE with a
+terminating NUL). The TMA extension's records differ: byte 1, version byte, int32
+length, GUID, tagged fields.
+
+| Layer | Version | Fields |
+|-------|---------|--------|
+| TMA master | 0x10 | 1 GUID (its own, the extension's key), 2 rectangle (the 1-px center), 3 int32 the core's diameter in µm, 4 int32 a second size in µm (larger than 3: an outer ring?), 5 color |
+| TMA extension | 0x10 | 6 text (name), 7 text (empty) |
+| Marker category | 0x10 | 1 int32 (5), 2 byte (1 or 0), 3 color, 4 color (the same as 3 so far), 5 int32 (2), 6 UTF-16 text (name) |
+| Marker | 0x11 | 1 int32 (−1), 2 GUID (its category); the point is the bounding box's top-left |
+
+### Reading
+
+Implemented by [corpus/tools/reference_reader.py](corpus/tools/reference_reader.py). The
+input is the slide's data folder (or a copy of the files SlideViewer wrote). The slide
+block comes from the caller; the radius of a TMA core uses `Slidedat.ini`'s µm per pixel.
+
+- **Layers:** `slideviewer` "Annotations", `slideviewer_tma` "TMA cores",
+  `slideviewer_markers` "Markers", each only when it has something; `fillOpacity` 0.
+- **Annotations:** `id` the `ObjectGUID` (lowercase, no braces); `name` from `Caption`,
+  `description` from `Desc` when not empty, `color` from `LineColor`, `created` from
+  `CreationDate`. A closed `polygon_data` is a `Polygon`, an open one a `LineString`; a
+  ruler a `LineString` with `type: "measure"`; an arrow a `Point` at its tip (the model's
+  arrows are lines, and SlideViewer's has no length in slide pixels). A polygon with no
+  area is kept and reported. Everything else, but coordinates, is kept under
+  `slideviewer`: `descriptor`, `accessors`, `slide_flag` (without the bounding box and
+  anchor), and the label and shape elements' attributes by element name.
+- **TMA cores:** `id` the GUID; a `Polygon` (the 128-segment ring) with a `radius` hint of
+  half the diameter; `name` from the extension, `color` from field 5. Kept under
+  `slideviewer`: `guid`, `diameterUm`, `field4`, `alpha`, `field7`.
+- **Markers:** `Point`s with `classification` their category's name. The categories are
+  the document's classes, in order, with field 3 as the color; everything a category
+  holds is kept on the markers layer as `slideviewer.categories`.
+
+### SlideMaster's XML export
+
+`<annotation_meta_data version="1.1">`: a `source` and a `destination` region of interest
+(the image's and the non-empty area's sizes, offsets 0), µm per pixel, and `annotation`s
+(`name`, `color_bgr` as hex in B, G, R order, `type`) in the same coordinates as the slide's
+own records. `polygon` has `p` points; `circle` (TMA cores) `x`, `y` and `r` in px. It
+holds only regions and TMA cores, closes open polygons and reverses point order. The
+reference reader reads it into one layer, `slidemaster`, for comparison.
+
+### Writing
+
+Not planned: writing means adding records to a slide's own files.
 
 ## DICOM Microscopy Bulk Simple Annotations
 

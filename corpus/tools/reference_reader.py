@@ -1040,6 +1040,244 @@ def read_ndpa(path, slide):
     return document(slide, [layer("ndpa", "NDP.view", "#ff0000", features)]), warnings
 
 
+# ---- 3DHISTECH SlideViewer (MRXS slide object layers) ------------------------------------
+
+SV_FLAGS = "SlideObjectLayer_SlideFlag"
+SV_BINARY = 'BinaryAnnotationLayer_UserName="Everyone"_type:{}"'
+SV_TMA, SV_TMA_EXT = SV_BINARY.format("BinAnnotTmaMasterLayer"), SV_BINARY.format("BinAnnotTmaExtLayer")
+SV_CATS, SV_MARKERS = SV_BINARY.format("BinAnnotMarkerCatLayer"), SV_BINARY.format("BinAnnotMarkerLayer")
+SV_SHAPES = {"polygon_data", "MeasureingBookmark"}
+SV_LABELS = {"SimpleBookmark", "SimpleBookmark2", "SlideFlag", "TMABookmark"}
+
+
+def sv_guid(raw):
+    import uuid
+    return str(uuid.UUID(bytes_le=bytes(raw)))
+
+
+def sv_fields(b, o, types):
+    """A binary record's tagged fields from offset o to the 0 that ends them: a tag byte, then
+    a value of the tag's type: i int32, b byte, g GUID, r rectangle (4 int32), c color (RGBA
+    bytes), s an int32 byte count and Latin-1 text, w the same in UTF-16LE."""
+    import struct
+    out = {}
+    while b[o] != 0:
+        tag, o = b[o], o + 1
+        kind = types[tag]
+        if kind == "i":
+            out[tag], o = struct.unpack_from("<i", b, o)[0], o + 4
+        elif kind == "b":
+            out[tag], o = b[o], o + 1
+        elif kind == "g":
+            out[tag], o = sv_guid(b[o:o + 16]), o + 16
+        elif kind == "r":
+            out[tag], o = list(struct.unpack_from("<4i", b, o)), o + 16
+        elif kind == "c":
+            out[tag], o = b[o:o + 4], o + 4
+        else:
+            n = struct.unpack_from("<i", b, o)[0]
+            text = b[o + 4:o + 4 + n].decode("utf-16-le" if kind == "w" else "latin-1")
+            out[tag], o = text.rstrip("\0"), o + 4 + n
+    if o != len(b) - 1:
+        raise ValueError(f"binary record: {len(b) - 1 - o} bytes after its fields")
+    return out
+
+
+def sv_record(b, types):
+    """A record of a BinaryAnnotationSeqDataStore: int32 length, bounding box (4 int32), GUID,
+    version byte, tagged fields."""
+    import struct
+    if struct.unpack_from("<i", b, 0)[0] != len(b):
+        raise ValueError("binary record: length doesn't match")
+    return sv_guid(b[20:36]), sv_fields(b, 37, types)
+
+
+def sv_created(text):
+    """descriptor CreationDate, "dd/mm/yyyy hh:mm:ss" in UTC, as the model's created."""
+    d, t = text.split(" ")
+    day, month, year = d.split("/")
+    return f"{year}-{month}-{day}T{t}.000Z"
+
+
+def read_slideviewer(path, slide):
+    """A slide's data folder (Slidedat.ini, Index.dat, DataNNNN.dat) as SlideViewer leaves it.
+    Only the records Index.dat lists are current: the data files are append-only, so edited
+    and deleted annotations are still in them."""
+    import configparser
+    import struct
+    folder = Path(path)
+    ini = configparser.ConfigParser(interpolation=None, strict=False)
+    ini.optionxform = str
+    ini.read_string((folder / "Slidedat.ini").read_text(encoding="utf-8-sig"))
+    level0 = ini["LAYER_0_LEVEL_0_SECTION"]
+    mpp_x, mpp_y = float(level0["MICROMETER_PER_PIXEL_X"]), float(level0["MICROMETER_PER_PIXEL_Y"])
+
+    # Index.dat's non-hierarchical records come in Slidedat.ini's order of NONHIER_<n>_VAL_<v>.
+    records = []
+    hier = ini["HIERARCHICAL"]
+    for n in range(int(hier["NONHIER_COUNT"])):
+        name = hier[f"NONHIER_{n}_NAME"]
+        records += [(name, hier[f"NONHIER_{n}_VAL_{v}"]) for v in range(int(hier[f"NONHIER_{n}_COUNT"]))]
+    index = (folder / "Index.dat").read_bytes()
+    i32 = lambda o: struct.unpack_from("<i", index, o)[0]
+    root = i32(5 + len(ini["GENERAL"]["SLIDE_ID"]) + 4)
+    files = {}
+
+    def entries(layer_name, value="BinaryAnnotationSeqDataStore"):
+        """The blobs one record lists, by image index: pages of (count, next page), each entry
+        five int32s (image index, 0, offset, length, file number)."""
+        if (layer_name, value) not in records:
+            return []
+        p = i32(root + 4 * records.index((layer_name, value)))
+        out = []
+        if p <= 0:
+            return out
+        page = i32(p + 4)
+        while page:
+            count, following = i32(page), i32(page + 4)
+            for j in range(count):
+                _, _, offset, length, fileno = struct.unpack_from("<5i", index, page + 8 + 20 * j)
+                if fileno not in files:
+                    files[fileno] = (folder / ini["DATAFILE"][f"FILE_{fileno}"]).read_bytes()
+                out.append(files[fileno][offset:offset + length])
+            page = following
+        return out
+
+    warnings = []
+    layers = []
+
+    # Annotations: XML, one <data> per object; entry 0 is the header describing the attributes.
+    features = []
+    for blob in entries("Slide object layer", SV_FLAGS)[1:]:
+        data = ET.fromstring(blob.decode("utf-8"))
+        flag_data = data.find("slide_flag_data")
+        flag = flag_data.find("slide_flag")
+        sv = {"descriptor": dict(data.find("object_privilege/descriptor").attrib),
+              "accessors": [dict(a.attrib) for a in data.findall("object_privilege/accessors/accessor")],
+              "slide_flag": {k: v for k, v in flag.attrib.items() if k[:2] not in ("br", "ap")}}
+        props = {}
+        label = next((c for c in flag_data if c.tag in SV_LABELS), None)
+        if label is not None:
+            if label.get("Caption"):
+                props["name"] = label.get("Caption")
+            if label.get("Desc"):
+                props["description"] = label.get("Desc")
+            sv[label.tag] = {k: v for k, v in label.attrib.items() if k not in ("Caption", "Desc")}
+        props["color"] = colorref_to_hex(flag.get("LineColor"))
+        created = sv["descriptor"].get("CreationDate")
+        if created:
+            props["created"] = sv_created(created)
+        fid = flag.get("ObjectGUID").strip("{}").lower()
+
+        shape = next((c for c in flag_data if c.tag in SV_SHAPES), None)
+        if shape is not None:
+            sv[shape.tag] = {k: v for k, v in shape.attrib.items()}
+            points = [[float(p.get("polypointX")), float(p.get("polypointY"))]
+                      for p in shape.iter("polygon_point")]
+            if shape.tag == "MeasureingBookmark":
+                props["type"] = "measure"
+                geom = ("LineString", points)
+            elif len(points) >= 4 and points[0] == points[-1]:
+                geom = ("Polygon", [points])
+                ring = points
+                if not sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:])):
+                    warnings.append(f"{fid} ({props.get('name', '')}) has no area")
+            else:
+                geom = ("LineString", points)
+        elif label is not None and label.tag == "SlideFlag":
+            geom = ("Point", [float(flag.get("apX")), float(flag.get("apY"))])
+        else:
+            warnings.append(f"{fid} has no shape; skipped")
+            continue
+        props["slideviewer"] = sv
+        features.append(feature(fid, geom[0], geom[1], props))
+    if features:
+        layers.append(layer("slideviewer", "Annotations", "#0000ff", features))
+
+    # TMA cores: a master record (center, sizes in µm, color) and an extension (name), by GUID.
+    names = {}
+    for b in entries(SV_TMA_EXT):
+        if b[0] != 1 or struct.unpack_from("<i", b, 2)[0] != len(b):
+            raise ValueError("TMA extension record: bad framing")
+        names[sv_guid(b[6:22])] = sv_fields(b, 22, {6: "s", 7: "s"})
+    features = []
+    for b in entries(SV_TMA):
+        guid, f = sv_record(b, {1: "g", 2: "r", 3: "i", 4: "i", 5: "c"})
+        ext = names.get(f.get(1, guid), {})
+        cx, cy = f[2][0], f[2][1]
+        r = f[3] / 2 / mpp_x
+        props = {}
+        if ext.get(6):
+            props["name"] = ext[6]
+        props["color"] = rgb_hex(f[5])
+        props["radius"] = round(r, DIGITS)
+        props["slideviewer"] = {"guid": guid, "diameterUm": f[3], "field4": f[4],
+                                "alpha": f[5][3], "field7": ext.get(7, "")}
+        if abs(mpp_x - mpp_y) > 1e-9:
+            warnings.append(f"{guid}: pixels aren't square; the core is drawn round in x")
+        features.append(feature(guid, "Polygon", [ellipse_ring(cx, cy, r, r)], props))
+    if features:
+        layers.append(layer("slideviewer_tma", "TMA cores", "#0000ff", features))
+
+    # Markers: points in categories; the categories are the document's classes.
+    classes = []
+    categories = {}   # GUID -> name
+    raw = []          # everything a category holds, kept on the markers layer
+    for b in entries(SV_CATS):
+        guid, f = sv_record(b, {1: "i", 2: "b", 3: "c", 4: "c", 5: "i", 6: "w"})
+        categories[guid] = f[6]
+        classes.append({"name": f[6], "color": rgb_hex(f[3])})
+        raw.append({"guid": guid, "name": f[6], "field1": f[1], "field2": f[2], "color": rgb_hex(f[3]),
+                    "alpha": f[3][3], "color2": rgb_hex(f[4]), "alpha2": f[4][3], "field5": f[5]})
+    features = []
+    for b in entries(SV_MARKERS):
+        guid, f = sv_record(b, {1: "i", 2: "g"})
+        x, y = struct.unpack_from("<2i", b, 4)
+        props = {}
+        if f.get(2) in categories:
+            props["classification"] = {"name": categories[f[2]]}
+        elif f.get(2):
+            warnings.append(f"marker {guid} names category {f[2]}, which isn't listed")
+        props["slideviewer"] = {"guid": guid, "category": f.get(2), "field1": f.get(1)}
+        features.append(feature(guid, "Point", [float(x), float(y)], props))
+    if features or classes:
+        layers.append(layer("slideviewer_markers", "Markers", "#0000ff", features,
+                            {"slideviewer": {"categories": raw}}))
+
+    return document(slide, layers, {"classes": classes} if classes else None), warnings
+
+
+def read_slidemaster_xml(path, slide):
+    """SlideMaster's annotation export (<annotation_meta_data>): regions as closed polygons and
+    TMA cores as circles, in level-0 px. It leaves out rulers, arrows, notes and markers,
+    closes open polygons and reverses their point order."""
+    root = ET.parse(path).getroot()
+    dest = root.find("destination")
+    warnings = []
+    features = []
+    for n, a in enumerate(dest.iter("annotation"), 1):
+        bgr = a.get("color_bgr", "0000FF")
+        props = {"name": a.get("name")} if a.get("name") else {}
+        props["color"] = "#" + (bgr[4:6] + bgr[2:4] + bgr[0:2]).lower()
+        kind = a.get("type")
+        if kind == "polygon":
+            points = [[float(p.get("x")), float(p.get("y"))] for p in a.iter("p")]
+            geom = ("Polygon", [closed(points)])
+        elif kind == "circle":
+            r = float(a.get("r"))
+            props["radius"] = r
+            geom = ("Polygon", [ellipse_ring(float(a.get("x")), float(a.get("y")), r, r)])
+        else:
+            warnings.append(f"slidemaster_{n} has unknown type {kind}; skipped")
+            continue
+        features.append(feature(f"slidemaster_{n}", geom[0], geom[1], props))
+    sv = {"source": {"zoom_level": root.find("source").get("zoom_level"),
+                     **root.find("source/region_of_interest").attrib},
+          "destination": {k: v for k, v in dest.attrib.items()} | dict(dest.find("region_of_interest").attrib)}
+    return document(slide, [layer("slidemaster", "SlideMaster export", "#0000ff", features,
+                                  {"slidemaster": sv})]), warnings
+
+
 # ---- wsi-viewer -----------------------------------------------------------------------
 
 def read_wsi_viewer(path, slide):
@@ -1059,18 +1297,21 @@ def read_wsi_viewer(path, slide):
 
 # ---- driver -------------------------------------------------------------------------
 
-READERS = {"aperio": (".xml", read_aperio), "ndpa": (".ndpa", read_ndpa), "halo": (".annotations", read_halo),
-           "asap": (".xml", read_asap), "histomicstk": (".json", read_histomicstk),
-           "bioimagene": (".xml", read_bioimagene), "dicom": (".dcm", read_dicom),
-           "geojson": (".geojson", read_geojson), "qupath": (".geojson", read_geojson),
-           "wsi-viewer": (".json", read_wsi_viewer)}
-SLIDE_EXTENSIONS = {"svs", "ndpi", "bif"}
+READERS = [("aperio", ".xml", read_aperio), ("ndpa", ".ndpa", read_ndpa), ("halo", ".annotations", read_halo),
+           ("asap", ".xml", read_asap), ("histomicstk", ".json", read_histomicstk),
+           ("bioimagene", ".xml", read_bioimagene), ("dicom", ".dcm", read_dicom),
+           ("geojson", ".geojson", read_geojson), ("qupath", ".geojson", read_geojson),
+           ("wsi-viewer", ".json", read_wsi_viewer),
+           # A SlideViewer sample is a folder: the files it writes into the slide's data folder.
+           ("3dhistech", ".slideviewer", read_slideviewer),
+           ("3dhistech", ".xml", read_slidemaster_xml)]
+SLIDE_EXTENSIONS = {"svs", "ndpi", "bif", "mrxs"}
 
 
 def samples():
     slides = {Path(s["name"]).stem: s.get("geometry")
               for s in json.loads((CORPUS / "slides.json").read_text(encoding="utf-8"))["slides"]}
-    for fmt, (ext, reader) in READERS.items():
+    for fmt, ext, reader in READERS:
         for path in sorted((CORPUS / "formats" / fmt).glob(f"*{ext}")):
             # The slide it's on; a slide that isn't public (not in slides.json) has no geometry.
             stem = next((s for s in slides if path.name.startswith(s + ".")), path.name.split(".")[0])

@@ -44,6 +44,10 @@ SLIDES = {
     for s in json.loads((ROOT / "corpus" / "slides.json").read_text(encoding="utf-8"))["slides"]}
 
 
+# Formats only the reference reader reads so far (corpus/README.md, "Runner contract").
+NOT_READ = {"3dhistech"}
+
+
 def _format_samples():
     """formats/<format>/<slide>.<case>.<ext> with an expected.json; not the viewers' sidecars."""
     out = []
@@ -77,6 +81,8 @@ def _same(a, b, tol, path=""):
 @pytest.mark.parametrize("sample", _format_samples(), ids=lambda s: s[0].relative_to(ROOT).as_posix())
 def test_format_sample_reads_as_expected(sample):
     path, stem, case = sample
+    if path.parent.name in NOT_READ:
+        pytest.skip("format not supported")
     doc = wa.Document.read(path, slide=SLIDES.get(stem), reproducible_ids=True)
     # wsi-viewer's files are canonical JSON; the folder names the rest.
     assert doc.format == {"wsi-viewer": "json"}.get(path.parent.name, path.parent.name)
