@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "wsiannotations"
-version = "0.1.0"
+version = "0.1.1"
 description = "Whole-slide image annotations in one model: canonical JSON, vendor formats and geometry (libwsiannotations)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -57,10 +57,12 @@ test-requires = ["pytest", "jsonschema", "shapely", "xmlschema", "pydicom"]
 test-command = "pytest {project}/python/tests -q"
 
 [tool.cibuildwheel.macos]
-# Both architectures from an arm64 runner (x86_64 tested under Rosetta). 13.3 is the first
-# macOS whose libc++ has std::to_chars for doubles, which the writers use.
+# Both architectures from an arm64 runner (x86_64 tested under Rosetta). macOS 11, the first
+# on Apple silicon; building for it makes anything newer in libc++ a compile error. The
+# library mustn't use std::to_chars for doubles (macOS 13.3): pip treats every macOS 13 as
+# 13.0, so a wheel can't ask for 13.3 (0.1.0's said 13.0 and needed 13.3).
 archs = ["arm64", "x86_64"]
-environment = { MACOSX_DEPLOYMENT_TARGET = "13.3" }
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

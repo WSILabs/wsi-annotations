@@ -284,9 +284,9 @@ Steps:
       haven't (the wheels' macOS jobs ran on #38 without waiting).
 - [x] Wheels built for every platform (2026-11-30, `.github/workflows/wheels.yml`,
       cibuildwheel): Linux x86_64 and aarch64 (manylinux_2_28), Windows AMD64 (C++ runtime
-      linked in), macOS arm64 and x86_64 (13.3 and later), each tested against the corpus,
-      plus the sdist. Built on tags and on demand, and published as a GitHub release on a
-      version tag (0.1.0, 2026-12-14).
+      linked in), macOS arm64 and x86_64 (11 and later; 13.3 in 0.1.0), each tested against
+      the corpus, plus the sdist. Built on tags and on demand, and published as a GitHub
+      release on a version tag (0.1.0, 2026-12-14).
 - [x] Passes the whole corpus in CI on every platform and target: Linux, Windows and
       macOS, the wheels, and the browser build (geometry).
 
