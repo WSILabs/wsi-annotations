@@ -1484,6 +1484,121 @@ private:
 
 }  // namespace
 
+// ---- shared (internal.hpp) ----------------------------------------------------------------
+
+namespace detail {
+namespace {
+
+// v's shortest round-trip digits, without leading or trailing zeros ("" for 0), and the
+// power of ten of the first: v = ±d.ddd × 10^exp. yyjson finds the digits (shortest, the
+// nearest of those when there are several); the layout is ours.
+struct Decimal {
+    bool negative = false;
+    std::string digits;
+    int exp = 0;
+};
+
+Decimal decimal(double v) {
+    Decimal d;
+    d.negative = std::signbit(v);
+    yyjson_mut_val val;
+    yyjson_mut_set_real(&val, std::fabs(v));
+    char buf[40];
+    const char* end = yyjson_mut_write_number(&val, buf);
+    int point = -1, written = 0, exp = 0;
+    for (const char* p = buf; p < end; ++p) {
+        if (*p == '.') {
+            point = written;
+        } else if (*p >= '0' && *p <= '9') {
+            d.digits += *p;
+            ++written;
+        } else if (*p == 'e' || *p == 'E') {
+            exp = std::atoi(p + 1);
+            break;
+        }
+    }
+    if (point < 0) point = written;
+    // v = 0.digits × 10^(point + exp)
+    int lead = 0;
+    while (lead < int(d.digits.size()) && d.digits[size_t(lead)] == '0') ++lead;
+    d.digits.erase(0, size_t(lead));
+    while (!d.digits.empty() && d.digits.back() == '0') d.digits.pop_back();
+    d.exp = point + exp - lead - 1;
+    return d;
+}
+
+std::string nonFinite(double v) {
+    if (std::isnan(v)) return std::signbit(v) ? "-nan" : "nan";
+    return v < 0 ? "-inf" : "inf";
+}
+
+std::string fixedForm(const Decimal& d) {
+    std::string s = d.negative ? "-" : "";
+    const int n = int(d.digits.size());
+    if (n == 0) return s + "0";
+    if (d.exp >= n - 1) {
+        s += d.digits;
+        s.append(size_t(d.exp - (n - 1)), '0');
+    } else if (d.exp >= 0) {
+        s.append(d.digits, 0, size_t(d.exp) + 1);
+        s += '.';
+        s.append(d.digits, size_t(d.exp) + 1, std::string::npos);
+    } else {
+        s += "0.";
+        s.append(size_t(-d.exp - 1), '0');
+        s += d.digits;
+    }
+    return s;
+}
+
+}  // namespace
+
+std::string plainDecimal(double v) {
+    if (!std::isfinite(v)) return nonFinite(v);
+    // From 2^53 every double is an integer, and to_chars writes its exact value, not the
+    // shortest digits padded with zeros: the mantissa doubled up to it, in decimal.
+    if (std::fabs(v) >= 9007199254740992.0) {
+        int e2;
+        const double m = std::frexp(std::fabs(v), &e2);  // v = m × 2^e2, m in [0.5, 1)
+        std::string digits = std::to_string(uint64_t(std::ldexp(m, 53)));  // least significant last
+        for (int i = 53; i < e2; ++i) {
+            int carry = 0;
+            for (size_t k = digits.size(); k-- > 0;) {
+                const int d = (digits[k] - '0') * 2 + carry;
+                digits[k] = char('0' + d % 10);
+                carry = d / 10;
+            }
+            if (carry) digits.insert(digits.begin(), char('0' + carry));
+        }
+        return (std::signbit(v) ? "-" : "") + digits;
+    }
+    return fixedForm(decimal(v));
+}
+
+std::string shortestNumber(double v) {
+    if (!std::isfinite(v)) return nonFinite(v);
+    const Decimal d = decimal(v);
+    if (d.digits.empty()) return fixedForm(d);
+    std::string sci = d.negative ? "-" : "";
+    sci += d.digits[0];
+    if (d.digits.size() > 1) {
+        sci += '.';
+        sci.append(d.digits, 1, std::string::npos);
+    }
+    sci += d.exp < 0 ? "e-" : "e+";
+    const int e = std::abs(d.exp);
+    if (e < 10) sci += '0';
+    sci += std::to_string(e);
+    // The exact form of a huge number has as many digits as the padded one, give or take
+    // one; it's only worked out where it could be the shorter.
+    const std::string padded = fixedForm(d);
+    if (padded.size() > sci.size() + 1) return sci;
+    const std::string fixed = plainDecimal(v);
+    return sci.size() < fixed.size() ? sci : fixed;
+}
+
+}  // namespace detail
+
 // ---- public -------------------------------------------------------------------------------
 
 geometry::MultiPolygon Geometry::toMultiPolygon() const {

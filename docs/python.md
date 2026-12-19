@@ -14,7 +14,7 @@ root), so what it shows is what the library does.
 ## Installing
 
 Releases are on GitHub, not PyPI, with a wheel for each platform (Linux x86_64 and
-aarch64, macOS 13.3+ arm64 and x86_64, Windows x86_64) that serves every Python 3.9+. pip
+aarch64, macOS 11+ arm64 and x86_64, Windows x86_64) that serves every Python 3.9+. pip
 picks the right one from the release's page:
 
 ```
