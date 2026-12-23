@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <limits>
 #include <map>
 #include <random>
 #include <memory>
@@ -15,6 +16,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "pugixml.hpp"
@@ -1795,6 +1797,164 @@ std::vector<uint16_t> rgbToLab(Rgb c) {
     return {scale(L, 0, 100), scale(A, -128, 255), scale(B, -128, 255)};
 }
 
+// An element of a parsed file as one to write, with its text in UTF-8 (the writer's
+// character set). False if it, or anything in it, has no known VR (an implicit VR file's
+// element outside the parser's dictionary), which can't be written faithfully.
+bool copied(const dicom::Element& e, bool utf8, Out* out) {
+    *out = Out{e.tag, e.vr, "", {}};
+    if (e.sequence) {
+        out->vr = "SQ";
+        for (const dicom::Dataset& item : e.items) {
+            OutSet s;
+            for (const dicom::Element& c : item) {
+                Out o;
+                if (!copied(c, utf8, &o)) return false;
+                s.push_back(std::move(o));
+            }
+            out->items.push_back(std::move(s));
+        }
+        return true;
+    }
+    if (std::strcmp(e.vr, "UN") == 0) return false;
+    out->bytes = dicom::isStringVr(e.vr) ? dicom::text(&e, utf8) : std::string(e.value);
+    return true;
+}
+
+std::string unbase64(std::string_view s) {
+    std::string out;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (char ch : s) {
+        int v;
+        if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
+        else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
+        else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
+        else if (ch == '+') v = 62;
+        else if (ch == '/') v = 63;
+        else continue;  // '=' and anything else
+        acc = acc << 6 | uint32_t(v);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += char(acc >> bits & 0xFF);
+        }
+    }
+    return out;
+}
+
+// A dataset kept in DICOM's JSON model (formats.cpp, modelElement) as elements again. False
+// if anything in it isn't in the model's shape.
+bool fromModel(yyjson_val* dataset, OutSet* out, int depth = 0);
+
+// A JSON number as T, if it's one exactly (an integer VR's value must be a whole number in
+// its range; a float VR's, finite).
+template <typename T>
+bool asNumber(yyjson_val* x, T* out) {
+    if (!yyjson_is_num(x)) return false;
+    const double d = yyjson_get_num(x);
+    if (!std::isfinite(d)) return false;
+    if constexpr (std::is_floating_point_v<T>) {
+        *out = T(d);
+        return true;
+    } else {
+        // [min, max]: max + 1 is a power of two, exact as a double.
+        const double hi = std::ldexp(1.0, std::numeric_limits<T>::digits);  // max + 1
+        if (std::floor(d) != d || d < double(std::numeric_limits<T>::min()) || d >= hi) return false;
+        *out = T(d);
+        return true;
+    }
+}
+
+bool fromModelElement(const char* key, yyjson_val* v, Out* out, int depth) {
+    if (std::strlen(key) != 8 || !yyjson_is_obj(v)) return false;
+    uint32_t t = 0;
+    for (const char* c = key; *c; ++c) {
+        const char h = char(std::toupper(static_cast<unsigned char>(*c)));
+        if (!std::isxdigit(static_cast<unsigned char>(h))) return false;
+        t = t << 4 | uint32_t(h <= '9' ? h - '0' : h - 'A' + 10);
+    }
+    const uint16_t group = uint16_t(t >> 16);
+    if (group == 0x0000 || group == 0x0002 || group == 0xFFFE) return false;  // not dataset elements
+    const std::string vr = str(yyjson_obj_get(v, "vr"));
+    const bool binaryVr = vr == "OB" || vr == "OD" || vr == "OF" || vr == "OL" || vr == "OV" || vr == "OW" ||
+                          vr == "UN" || vr == "AT";
+    if (!(vr == "SQ" || binaryVr || dicom::isStringVr(vr.c_str()) || dicom::isNumberVr(vr.c_str()))) return false;
+    *out = Out{t, vr, "", {}};
+    yyjson_val* value = yyjson_obj_get(v, "Value");
+    if (yyjson_val* b = yyjson_obj_get(v, "InlineBinary")) {
+        if (!binaryVr || value || !yyjson_is_str(b)) return false;
+        out->bytes = unbase64(str(b));
+        return true;
+    }
+    if (!value) return true;  // empty
+    if (!yyjson_is_arr(value) || binaryVr) return false;
+    size_t i, max;
+    yyjson_val* x;
+    if (vr == "SQ") {
+        yyjson_arr_foreach(value, i, max, x) {
+            OutSet item;
+            if (!fromModel(x, &item, depth + 1)) return false;
+            out->items.push_back(std::move(item));
+        }
+        return true;
+    }
+    bool ok = true;
+    const auto put = [&](auto sample) {
+        using T = decltype(sample);
+        std::vector<T> b;
+        yyjson_arr_foreach(value, i, max, x) {
+            T n;
+            if (!asNumber(x, &n)) ok = false;
+            else b.push_back(n);
+        }
+        out->bytes = binary(b);
+    };
+    if (vr == "US") put(uint16_t());
+    else if (vr == "SS") put(int16_t());
+    else if (vr == "UL") put(uint32_t());
+    else if (vr == "SL") put(int32_t());
+    else if (vr == "UV") put(uint64_t());
+    else if (vr == "SV") put(int64_t());
+    else if (vr == "FL") put(float());
+    else if (vr == "FD") put(double());
+    else if (dicom::isStringVr(vr.c_str())) {
+        std::string text;
+        yyjson_arr_foreach(value, i, max, x) {
+            if (i) text += '\\';
+            if (yyjson_is_num(x) && std::isfinite(yyjson_get_num(x))) text += detail::shortestNumber(yyjson_get_num(x));  // IS, DS
+            else if (yyjson_is_obj(x)) text += str(yyjson_obj_get(x, "Alphabetic"));  // PN
+            else if (yyjson_is_str(x)) text += str(x);
+            else ok = false;
+        }
+        out->bytes = text;
+    } else {
+        return false;
+    }
+    return ok;
+}
+
+bool fromModel(yyjson_val* dataset, OutSet* out, int depth) {
+    if (!yyjson_is_obj(dataset) || depth > 32) return false;  // real specimens nest a few levels
+    size_t i, max;
+    yyjson_val *k, *v;
+    yyjson_obj_foreach(dataset, i, max, k, v) {
+        Out e;
+        if (!fromModelElement(yyjson_get_str(k), v, &e, depth)) return false;
+        out->push_back(std::move(e));
+    }
+    return true;
+}
+
+// Whether any element in the set, or in its sequences, has this value.
+bool usesValue(const OutSet& set, const std::string& value) {
+    for (const Out& o : set) {
+        if (o.bytes == value) return true;
+        for (const OutSet& item : o.items)
+            if (usesValue(item, value)) return true;
+    }
+    return false;
+}
+
 struct Group {
     size_t layer;
     std::string cls, type;  // classification name, graphic type
@@ -1817,6 +1977,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
     // ---- the slide: its identity, from its file or from what the reader kept ----
     std::string studyUid, studyDate, studyTime, accession, referring, studyId, studyDescription;
     std::string patientName, patientId, birthDate, sex, refClass, refInstance, refSeries, seriesNumber = "1";
+    OutSet fromSlide;  // the slide's specimen and laterality, copied as they are
     if (!options.slide.empty()) {
         const dicom::File s = dicom::parse(options.slide, true);
         const bool utf8 = dicom::text(dicom::find(s.data, tag(0x0008, 0x0005)), false).find("ISO_IR 192") != std::string::npos;
@@ -1848,6 +2009,23 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         patientId = t(0x0010, 0x0020);
         birthDate = t(0x0010, 0x0030);
         sex = t(0x0010, 0x0040);
+        // The Specimen module (PS3.3 C.7.6.22), which the annotations IOD allows: the same
+        // specimen as the slide's, with what it is (which also tells a reader whether the
+        // series' Laterality applies), and the slide's Laterality if it has one.
+        OutSet specimen;
+        bool whole = true;
+        for (const uint16_t el : {0x0512, 0x0513, 0x0515, 0x0518, 0x051A, 0x0520, 0x0560})
+            if (const dicom::Element* e = dicom::find(s.data, tag(0x0040, el))) {
+                Out o;
+                if (copied(*e, utf8, &o)) specimen.push_back(std::move(o));
+                else whole = false;
+            }
+        if (whole) fromSlide = std::move(specimen);
+        else drop("document", "specimen", "the slide file's specimen description has elements of unknown VR (an implicit VR file): not copied");
+        if (const dicom::Element* e = dicom::find(s.data, tag(0x0020, 0x0060))) {
+            Out o;
+            if (copied(*e, utf8, &o)) fromSlide.push_back(std::move(o));
+        }
     } else if (const Extra* k = extraOf(doc.extra, "dicom")) {
         const Json kept(k->json);
         if (str(kept.get("SOPClassUID")) != kAnnSopClass)
@@ -1863,6 +2041,10 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         patientName = str(kept.get("PatientName"));
         patientId = str(kept.get("PatientID"));
         if (const std::string n = str(kept.get("SeriesNumber")); !n.empty()) seriesNumber = n;
+        if (yyjson_val* sp = kept.get("specimen"); sp && !fromModel(sp, &fromSlide)) {
+            fromSlide.clear();
+            drop("document", "specimen", "the kept specimen description isn't in DICOM's JSON model: not written");
+        }
         if (refInstance.empty() || studyUid.empty())
             throw ReadError("writing DICOM needs the slide's DICOM file: the document doesn't say which image it's on",
                             "needs-slide");
@@ -2069,7 +2251,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         }
         item.push_back(Out{tag(0x006A, 0x000C), "UL", binary(std::vector<uint32_t>{uint32_t(g.annotations.size())}), {}});
         item.push_back(dstr(tag(0x006A, 0x000D), "CS", "YES"));
-        item.push_back(dstr(tag(0x006A, 0x000F), "CS", "YES"));
+        // Annotation Applies to All Z Planes (006A,000F) only with 3D coordinates; these are 2D.
         item.push_back(dstr(tag(0x0070, 0x0023), "CS", g.type));
 
         // Color: the class's, else the layer's; features' own colors are lost.
@@ -2199,6 +2381,12 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         dstr(tag(0x0070, 0x0084), "PN", creator),
     };
     if (!studyDescription.empty()) ds.push_back(dstr(tag(0x0008, 0x1030), "LO", studyDescription));
+    for (Out& o : fromSlide) ds.push_back(std::move(o));
+    // Our local codes' scheme, named for readers (PS3.3 C.12.1.1.4; "99" marks a local one).
+    if (std::any_of(items.begin(), items.end(), [](const OutSet& g) { return usesValue(g, "99WSIANN"); }))
+        ds.push_back(dseq(tag(0x0008, 0x0110), {{dstr(tag(0x0008, 0x0102), "SH", "99WSIANN"),
+                                                  dstr(tag(0x0008, 0x0115), "ST", "wsi-annotations local codes"),
+                                                  dstr(tag(0x0008, 0x0116), "ST", "WSILabs")}}));
     OutSet ref{dstr(tag(0x0008, 0x1150), "UI", refClass.empty() ? kWsiSopClass : refClass),
                dstr(tag(0x0008, 0x1155), "UI", refInstance)};
     ds.push_back(dseq(tag(0x0008, 0x1140), {ref}));

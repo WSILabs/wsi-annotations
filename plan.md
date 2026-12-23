@@ -320,7 +320,10 @@ apps.
    small DICOM parser (pydicom in the reference reader as the check), from highdicom's
    sample, three from IDC and two synthetic ones; Supplement 255's elements kept.
    **Writing done** (2026-12-01), on the slide's own DICOM file; read back by highdicom.
-   Not yet checked with `dciodvfy` (dicom3tools), the standard's validator.
+   **Checked with `dciodvfy`** (dicom3tools, the standard's validator; 2026-12-23,
+   `corpus/tools/check_dicom.py`, in CI): it found the Z-planes flag on 2D groups, and the
+   specimen left out (now copied from the slide, and kept by the reader); no errors of our
+   own remain (formats.md, DICOM "Writing").
 5. Old BioImagene XML (close to Aperio's). **Reading done** (2026-11-30), from the 2011
    sample. Current Roche/VENTANA software only if it
    turns out to export portable files.
@@ -351,7 +354,7 @@ writer, once there's output to check and corpus samples to derive it from:
 | HALO, BioImagene XML | XSD | Ours, the same way, once they have writers. |
 | HistomicsTK | JSON Schema | large_image's own annotation schema. |
 | Plain GeoJSON | JSON Schema | geojson.org's; QuPath's conventions as a small schema of ours on top. |
-| DICOM ANN | DICOM validation | `dciodvfy` (dicom3tools). |
+| DICOM ANN | DICOM validation | `dciodvfy` (dicom3tools), in CI (`corpus/tools/check_dicom.py`). |
 | COCO, TIAToolbox | JSON Schema or a script | Ours, if we write them. |
 
 - **Our own vendor schemas check our writers' output only, never input.** They record what

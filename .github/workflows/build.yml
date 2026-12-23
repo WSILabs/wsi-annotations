@@ -38,6 +38,11 @@ jobs:
         run: |
           pip install dist/*.whl pytest jsonschema shapely xmlschema pydicom highdicom pycocotools
           pytest -v python/tests
+      - name: The DICOM writer's output, checked by dciodvfy
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q dicom3tools
+          python corpus/tools/check_dicom.py
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.os }}

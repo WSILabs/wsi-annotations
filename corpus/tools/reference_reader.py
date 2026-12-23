@@ -672,6 +672,63 @@ def dicom_json(ds, utf8, skip=()):
     return {dicom_key(t): dicom_value(ds, t, utf8) for t in ds.keys() if t not in skip}
 
 
+DICOM_BINARY_VRS = {"OB", "OD", "OF", "OL", "OV", "OW", "UN"}
+
+
+def model_element(ds, tag, utf8):
+    """An element in DICOM's JSON model (PS3.18 F.2), as the library keeps what it keeps whole
+    (formats.md, "DICOM"): {"vr", "Value"}, person names as {"Alphabetic"}, IS and DS as
+    numbers when they're JSON numbers, binary VRs (and any VR that's neither text nor numbers)
+    as "InlineBinary"."""
+    import base64
+    elem = ds.get_item(tag)
+    vr = dicom_vr(tag, elem.VR)
+    out = {"vr": vr}
+    if vr == "SQ":
+        items = ds[tag].value
+        if items:
+            out["Value"] = [model_dataset(item, utf8) for item in items]
+        return out
+    raw = elem.value or b""
+    if not isinstance(raw, (bytes, bytearray)):
+        raw = "\\".join(raw) if isinstance(raw, (list, tuple)) or type(raw).__name__ == "MultiValue" else str(raw)
+        raw = raw.encode("utf-8")
+    if vr in DICOM_BINARY_VRS or (vr not in DICOM_STRING_VRS and vr not in DICOM_NUMBER_FORMATS):
+        if raw:
+            out["InlineBinary"] = base64.b64encode(raw).decode("ascii")
+        return out
+    if vr in DICOM_NUMBER_FORMATS:
+        v = [x if math.isfinite(x) else None for x in dicom_numbers(vr, raw)]
+        if v:
+            out["Value"] = v
+        return out
+    text = raw.rstrip(b" \0").decode("utf-8" if utf8 else "latin-1", errors="replace")
+    if not text:
+        return out
+    values = []
+    for part in text.split("\\"):
+        if vr not in ("LT", "ST", "UT"):
+            part = part.lstrip(" ")
+        if vr == "PN":
+            values.append({"Alphabetic": part})
+            continue
+        if vr in ("IS", "DS") and part and set(part) <= set("+-.0123456789eE"):
+            try:
+                n = json.loads(part)
+                if isinstance(n, (int, float)):
+                    values.append(n)
+                    continue
+            except ValueError:
+                pass
+        values.append(part)
+    out["Value"] = values
+    return out
+
+
+def model_dataset(ds, utf8):
+    return {f"{t:08X}": model_element(ds, t, utf8) for t in ds.keys()}
+
+
 def dicom_text(ds, tag, utf8):
     return dicom_value(ds, tag, utf8) if tag in ds else ""
 
@@ -724,6 +781,11 @@ def read_dicom(path, slide):
     for t in ds.keys():
         if t >> 16 == 0x006A and t not in DICOM_NAMED:
             kept[dicom_key(t)] = dicom_value(ds, t, utf8)
+    # The Specimen module and the series' Laterality, whole (formats.md, "DICOM").
+    specimen = [t for t in (0x00200060, 0x00400512, 0x00400513, 0x00400515, 0x00400518, 0x0040051A, 0x00400520,
+                            0x00400560) if t in ds]
+    if specimen:
+        kept["specimen"] = {f"{t:08X}": model_element(ds, t, utf8) for t in specimen}
     creator = dicom_text(ds, 0x00700084, utf8)
 
     def code_of(item, top=True):

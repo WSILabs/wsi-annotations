@@ -1244,6 +1244,73 @@ std::string dicomJson(const dicom::Dataset& d, bool utf8, std::initializer_list<
     return o.json();
 }
 
+// An element in DICOM's JSON model (PS3.18 F.2), for what's kept whole whatever it holds:
+// {"vr": ..., "Value": [...]}, person names as {"Alphabetic": ...}, IS and DS as numbers,
+// OB/OD/OF/OL/OV/OW/UN (and any other VR that's neither text nor numbers) as "InlineBinary"
+// (base64). A dataset is an object keyed by tag
+// ("GGGGEEEE").
+std::string modelDataset(const dicom::Dataset& d, bool utf8);
+
+std::string modelElement(const dicom::Element& e, bool utf8) {
+    const std::string vr = e.sequence ? "SQ" : e.vr;
+    Obj o;
+    o.str("vr", vr);
+    if (e.sequence) {
+        std::string items = "[";
+        for (size_t i = 0; i < e.items.size(); ++i) items += (i ? "," : "") + modelDataset(e.items[i], utf8);
+        if (!e.items.empty()) o.add("Value", items + "]");
+        return o.json();
+    }
+    bool binary = !dicom::isStringVr(e.vr) && !dicom::isNumberVr(e.vr);  // UN, OB, AT, ...
+    for (const char* b : {"OD", "OF", "OL", "OV", "OW"}) binary = binary || vr == b;
+    if (binary) {
+        if (!e.value.empty()) o.str("InlineBinary", base64(e.value));
+        return o.json();
+    }
+    if (dicom::isNumberVr(e.vr)) {
+        const std::vector<double> v = dicom::numbers(&e);
+        std::string out = "[";
+        for (size_t i = 0; i < v.size(); ++i) out += (i ? "," : "") + (std::isfinite(v[i]) ? number(v[i]) : std::string("null"));
+        if (!v.empty()) o.add("Value", out + "]");
+        return o.json();
+    }
+    const std::string text = dicom::text(&e, utf8);
+    if (text.empty()) return o.json();
+    std::string out = "[";
+    size_t at = 0;
+    for (bool first = true;; first = false) {
+        const size_t end = text.find('\\', at);
+        std::string part = text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        while (!part.empty() && part.front() == ' ' && vr != "LT" && vr != "ST" && vr != "UT") part.erase(0, 1);
+        if (!first) out += ",";
+        // An IS or DS value as a number when it's one in JSON's grammar too (whatever the
+        // locale), else as its text.
+        bool numeric = false;
+        if ((vr == "IS" || vr == "DS") && !part.empty() && part.find_first_not_of("+-.0123456789eE") == std::string::npos) {
+            yyjson_doc* j = yyjson_read(part.data(), part.size(), 0);
+            numeric = j && yyjson_is_num(yyjson_doc_get_root(j));
+            yyjson_doc_free(j);
+        }
+        if (vr == "PN") out += Obj().str("Alphabetic", part).json();
+        else if (numeric) out += part;
+        else out += quote(part);
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    o.add("Value", out + "]");
+    return o.json();
+}
+
+std::string modelDataset(const dicom::Dataset& d, bool utf8) {
+    Obj o;
+    for (const dicom::Element& e : d) {
+        std::string t = dicom::tagText(e.tag);  // "GGGG,EEEE"
+        t.erase(4, 1);
+        o.add(t, modelElement(e, utf8));
+    }
+    return o.json();
+}
+
 // The first item of a code sequence's Code Meaning.
 std::string codeMeaning(const dicom::Dataset& d, uint32_t sequence, bool utf8) {
     const dicom::Element* s = dicom::find(d, sequence);
@@ -1340,6 +1407,13 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
         // Top-level 006A elements this reader doesn't know (a later supplement's).
         for (const dicom::Element& e : ds)
             if (e.tag >> 16 == 0x006A && !dicom::keyword(e.tag)) kept.add(dicom::tagText(e.tag), dicomValue(e, utf8));
+        // The Specimen module (PS3.3 C.7.6.22) and the series' Laterality, whole, in DICOM's
+        // JSON model, so a writer can put them back as they were.
+        dicom::Dataset specimen;
+        for (uint32_t t : {tag(0x0020, 0x0060), tag(0x0040, 0x0512), tag(0x0040, 0x0513), tag(0x0040, 0x0515),
+                           tag(0x0040, 0x0518), tag(0x0040, 0x051A), tag(0x0040, 0x0520), tag(0x0040, 0x0560)})
+            if (const dicom::Element* e = find(ds, t)) specimen.push_back(*e);
+        if (!specimen.empty()) kept.add("specimen", modelDataset(specimen, utf8));
         doc.extra.push_back({"dicom", kept.json()});
     }
     applySlide(&doc, options, &r.issues);

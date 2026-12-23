@@ -761,7 +761,12 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   source and parameters), and any element the reader doesn't know,
   keyed `gggg,eeee`, so Supplement 255's will be there), and its measurements'
   definitions (concept and unit codes). Values: text, numbers, lists of objects for
-  sequences, base64 for anything else.
+  sequences, base64 for anything else. The specimen (the Specimen module: container and
+  specimen descriptions, with their preparation steps and anatomy codes) and the series'
+  `Laterality` are kept whole as `dicom.specimen`, in DICOM's JSON model (PS3.18 F.2:
+  keyed `GGGGEEEE`, `{"vr", "Value"}`, person names as `{"Alphabetic"}`, IS and DS as
+  numbers when they're JSON numbers, binary values as `InlineBinary`), since they hold
+  elements of every kind.
 - **No holes:** Supplement 222 has none, and forbids keyholing.
 - **Supplement 255** (Microscopy Bulk Enhanced Annotations; a public comment draft, 2026,
   its tags not yet assigned): groups in a "mutual exclusivity group" with an order, the
@@ -782,7 +787,12 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
 - **The file:** a new instance in a new series of the slide's study: Supplement 222, explicit
   VR little endian, `2D`, `VOLUME`, new 2.25 UIDs, the slide's patient and study fields,
   `ReferencedImageSequence` and `ReferencedSeriesSequence` to the image, and this library
-  as the equipment.
+  as the equipment. The slide's specimen (its Specimen module, which the annotations IOD
+  allows) and `Laterality`, copied as they are, text in UTF-8; or, for a document read from
+  DICOM, the kept `dicom.specimen`. Besides naming the specimen, it tells a reader whether
+  the series needs a laterality. `CodingSchemeIdentificationSequence` names `99WSIANN` when
+  the file uses it. No `AnnotationAppliesToAllZPlanes` or `CommonZCoordinateValue`: the
+  standard has them only for `3D` coordinates.
 - **Groups:** one per layer, class and graphic type, in order: a point `POINT`, a line
   `POLYLINE`, a polygon `ELLIPSE` (ellipse or circle hint, or a turned ellipse the reader
   made), `RECTANGLE` (an axis-aligned 4-corner ring, or one from a `RECTANGLE` group), else
@@ -806,6 +816,14 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   and other properties.
 - The corpus samples come back the same, but for the synthetic one's 2-point polygon, which
   reads as a line and so goes out as one.
+- **Checked by dciodvfy** (dicom3tools, the standard's validator; `corpus/tools/check_dicom.py`,
+  run in CI): every corpus sample written as DICOM, each DICOM sample written back and every
+  other format's on a synthetic slide with a specimen, has no errors of its own. What's
+  left is dciodvfy's false positive on `CommonZCoordinateValue` (reported on every 2D group
+  whether it's there or not; highdicom's and IDC's files get it too), and, for a sample
+  written back, the errors its input has (two highdicom samples' incomplete specimens and
+  missing referenced series). Warnings: `99WSIANN`, like any scheme outside dciodvfy's
+  list, and the inputs' own.
 
 ## COCO and masks
 
