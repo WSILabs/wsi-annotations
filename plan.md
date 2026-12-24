@@ -162,6 +162,17 @@ same kind, not a new burden:
    (`x86_64-pc-windows-gnu` on Windows, which MinGW links with no C++ runtime to carry),
    shipped with the cbindgen header. Behind a build tag, like opentile-go's codecs:
    without cgo, annotation calls return an "unavailable" error.
+
+   **What was done instead (2026-12-24, #65):** a Go package in this repository (`go/`,
+   with the module at the root) whose cgo build compiles the library's sources, so a Go
+   project depends on it as on any module, pinned by the library's version tag, and needs
+   only a C++ compiler. No prebuilt library and no vcpkg port: wsitools uses vcpkg only for
+   its static release binaries, and its CI and local builds use Homebrew and msys2, where
+   a port would mean an extra step everywhere (and a port needs a home and its own version
+   bumps). A vcpkg port is left for C and C++ consumers who want one. The build tag is the
+   consumer's (wsitools: `nowsiannotations`). The cost is a second build description beside
+   CMake; `go/wsiannotations_test.go` fails when they differ, in CI on Linux, macOS and
+   Windows (MinGW).
 2. **WASM in wazero, if annotation I/O must work without cgo.** Build the core for
    `wasm32-wasip1`, embed the `.wasm`, run it with [wazero](https://wazero.io), a pure-Go
    runtime (precedent: ncruces/go-sqlite3). Documents cross as bytes (JSON, WKB). Slower
@@ -180,7 +191,7 @@ library sits beside `libopentile` without that problem.
 
 Three targets from the first commit, not added later: the **C library** (`libwsiannotations`, a
 C API over the C++ core), the **Python package**, and the **browser build** of the geometry
-(WASM). Go bindings follow when a Go service needs them.
+(WASM). Go bindings followed when wsitools needed them (#65).
 
 ```
 core/          C++17 core (CMake): model, canonical JSON, readers and writers
@@ -188,7 +199,7 @@ core/geometry/ Clipper2 3.0.0 (vendored) and our operations: no I/O, threads or 
 capi/          wsiannotations.h (hand-written) and its extern "C" implementation: libwsiannotations
 python/        the wsiannotations package: ctypes over libwsiannotations, like opentile_go
 js/            Emscripten build of core/geometry with a small TypeScript wrapper (npm)
-go/            cgo bindings behind a build tag (later)
+go/            Go bindings: cgo compiles the library from these sources (the module is the root)
 third_party/   small dependencies, vendored unchanged: Clipper2, yyjson (JSON), doctest
 ```
 
@@ -278,7 +289,12 @@ Steps:
       workflow, and is `buffer(front, d, end="flat")` then `split(band, [front])`; which side
       is which is the caller's logic, with a predicate. The corpus has the band split as a
       fixture (`split/band-along-its-line`).
-- [ ] Go bindings, when a Go service needs them.
+- [x] Go bindings (2026-12-24, #65, for wsitools' `sparsify --mask`): `go/`, package
+      `wsiannotations` of the module `github.com/wsilabs/wsi-annotations`. Reading (any
+      format, issues), layers and features (properties, class, geometry), writing, geometry
+      from and to GeoJSON, WKT and WKB, and the operations wsitools needs (union, offset,
+      buffer, make-valid, bounds, predicates, clipping to a rectangle); the rest of the C
+      API as Go users need it. Tested on the corpus in CI (gcc, Apple clang, MinGW gcc).
 - [x] macOS back in pull-request CI (2026-12-04). From 2026-11-30 it ran on master and on
       demand only, as its runners kept queueing until canceled; public repositories' runners
       haven't (the wheels' macOS jobs ran on #38 without waiting).

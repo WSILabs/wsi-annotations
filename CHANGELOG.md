@@ -4,6 +4,18 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.2 (unreleased)
+
+**Go bindings** (#65; [docs/go.md](docs/go.md)). The package `wsiannotations` in `go/`,
+of the module `github.com/wsilabs/wsi-annotations` (tagged with the library's versions):
+cgo compiles the library from the module's sources, so a Go project needs only a C++
+compiler (gcc, Apple clang, or MinGW gcc on Windows). It reads any format, with its issues;
+walks layers and features (id, properties, class, geometry); writes canonical JSON and the
+formats the library writes; makes geometry from and to GeoJSON, WKT and WKB; and has union,
+difference, intersection, offset, buffer, simplify, make-valid, clipping to a rectangle,
+area, length, bounds, validity, distance and the predicates. Tested on the corpus in CI on
+Linux, macOS and Windows.
+
 ## 0.1.1 (2026-12-23)
 
 **macOS wheels for macOS 11 and later.** 0.1.0's macOS wheels were labeled for macOS 13.0
