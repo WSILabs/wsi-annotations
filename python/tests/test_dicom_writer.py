@@ -31,11 +31,31 @@ def features(doc):
     return [f for layer in json.loads(doc.to_json())["layers"] for f in layer["features"]["features"]]
 
 
+def code(value, scheme, meaning):
+    from pydicom.dataset import Dataset
+    c = Dataset()
+    c.CodeValue, c.CodingSchemeDesignator, c.CodeMeaning = value, scheme, meaning
+    return c
+
+
 def slide_header(columns=2220, rows=2967, sop_class=WSI_CLASS, image_type=("ORIGINAL", "PRIMARY", "VOLUME", "NONE")):
-    """A whole-slide image's header, no pixel data: what the writer reads of a slide."""
+    """A whole-slide image's header, no pixel data: what the writer reads of a slide. Its
+    specimen is a colon sample, described in Latin-1."""
     from pydicom.dataset import Dataset, FileMetaDataset
     from pydicom.uid import ExplicitVRLittleEndian
     ds = Dataset()
+    ds.SpecificCharacterSet = "ISO_IR 100"
+    ds.ContainerIdentifier = "S1-A1"
+    ds.IssuerOfTheContainerIdentifierSequence = []
+    ds.ContainerTypeCodeSequence = [code("433466003", "SCT", "Microscope slide")]
+    specimen = Dataset()
+    specimen.SpecimenIdentifier = "S1-A"
+    specimen.SpecimenUID = "1.2.826.0.1.3680043.10.1385.7.4"
+    specimen.IssuerOfTheSpecimenIdentifierSequence = []
+    specimen.SpecimenPreparationSequence = []
+    specimen.SpecimenShortDescription = "Côlon, résection"
+    specimen.PrimaryAnatomicStructureSequence = [code("71854001", "SCT", "Colon")]
+    ds.SpecimenDescriptionSequence = [specimen]
     ds.SOPClassUID = sop_class
     ds.SOPInstanceUID = "1.2.826.0.1.3680043.10.1385.7.1"
     ds.ImageType = list(image_type)
@@ -68,7 +88,14 @@ def test_a_dicom_sample_written_back_reads_the_same(path):
         assert close(x["geometry"], y["geometry"]), x["id"]
         assert close(x["properties"], y["properties"]), x["id"]
     ds = pydicom.dcmread(io.BytesIO(data))
-    assert ds.Modality == "ANN" and ds.StudyInstanceUID == pydicom.dcmread(path).StudyInstanceUID
+    source = pydicom.dcmread(path)
+    assert ds.Modality == "ANN" and ds.StudyInstanceUID == source.StudyInstanceUID
+    # The specimen comes back as it was (kept whole by the reader, formats.md "DICOM").
+    for k in ("ContainerIdentifier", "IssuerOfTheContainerIdentifierSequence", "ContainerTypeCodeSequence",
+              "SpecimenDescriptionSequence"):
+        assert (k in ds) == (k in source), k
+        if k in source:
+            assert ds[k].value == source[k].value, k
     hd = pytest.importorskip("highdicom")
     assert len(hd.ann.MicroscopyBulkSimpleAnnotations.from_dataset(ds).get_annotation_groups()) == len(
         json.loads(back.to_json())["layers"])
@@ -83,6 +110,18 @@ def test_aperio_written_on_a_slide_joins_its_study_and_refers_to_its_image():
     assert ds.ReferencedImageSequence[0].ReferencedSOPInstanceUID == "1.2.826.0.1.3680043.10.1385.7.1"
     assert ds.ReferencedSeriesSequence[0].SeriesInstanceUID == "1.2.826.0.1.3680043.10.1385.7.3"
     assert ds.SeriesInstanceUID != ds.ReferencedSeriesSequence[0].SeriesInstanceUID  # a series of its own
+    # The slide's specimen, copied, its Latin-1 text now UTF-8 like the rest of the file.
+    assert ds.ContainerIdentifier == "S1-A1"
+    assert ds.ContainerTypeCodeSequence[0].CodeMeaning == "Microscope slide"
+    specimen = ds.SpecimenDescriptionSequence[0]
+    assert specimen.SpecimenUID == "1.2.826.0.1.3680043.10.1385.7.4"
+    assert specimen.SpecimenShortDescription == "Côlon, résection"
+    assert specimen.PrimaryAnatomicStructureSequence[0].CodeMeaning == "Colon"
+    # Its local codes' scheme is named (PS3.3 C.12.1.1.4).
+    assert [s.CodingSchemeDesignator for s in ds.CodingSchemeIdentificationSequence] == ["99WSIANN"]
+    # Annotation Applies to All Z Planes is only for 3D coordinates (PS3.3 C.37.1.2).
+    assert ds.AnnotationCoordinateType == "2D"
+    assert all("AnnotationAppliesToAllZPlanes" not in g for g in ds.AnnotationGroupSequence)
     what = {d["what"] for d in drops}
     assert {"names", "type", "negative"} <= what  # region text, arrows and rulers, a negative region
     back = wa.Document.from_data(data, name="back.dcm")
@@ -116,3 +155,21 @@ def test_write_picks_dicom_from_the_name(tmp_path):
     out = tmp_path / "out.dcm"
     assert doc.write(out) == []
     assert wa.Document.read(out).format == "dicom"
+
+
+@pytest.mark.parametrize("element, kept", [
+    ({"vr": "LO", "Value": ["S1"]}, True),
+    ({"vr": "US", "Value": [7]}, True),
+    ({"vr": "US", "Value": [70000]}, False),  # out of range for US
+    ({"vr": "US", "Value": [1.5]}, False),
+    ({"vr": "XX", "Value": ["S1"]}, False),  # no such VR
+    ({"vr": "OB", "Value": ["S1"]}, False),  # binary takes InlineBinary
+    ({"vr": "LO"}, True),  # empty
+])
+def test_a_kept_specimen_is_written_only_when_its_in_dicoms_json_model(element, kept):
+    doc = json.loads(wa.Document.read(SAMPLES[0]).to_json())
+    doc["dicom"]["specimen"] = {"00400512": element}
+    data, drops = wa.Document.from_data(json.dumps(doc).encode(), name="doc.json").to_dicom()
+    ds = pydicom.dcmread(io.BytesIO(data))
+    assert ("ContainerIdentifier" in ds) == kept
+    assert any(d["what"] == "specimen" for d in drops) == (not kept)

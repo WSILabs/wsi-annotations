@@ -33,6 +33,7 @@ corpus/
     fetch_slides.py       downloads slides.json into slides/ and checks them
     reference_reader.py   writes (or, with --check, checks) the expected JSON
                           (../schema/validate.py checks it's a valid document)
+    check_dicom.py        checks every sample written as DICOM with dciodvfy (dicom3tools)
   SOURCES.md              where each file came from and under what license
 ```
 

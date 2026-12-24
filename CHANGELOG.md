@@ -11,6 +11,17 @@ but needed 13.3 (for `std::to_chars` on doubles), so on 13.0 to 13.2 pip install
 whose library couldn't load. The library now formats numbers itself, the same text as
 before, and the wheels are built for macOS 11.
 
+**DICOM checked by dciodvfy.** Every corpus sample written as DICOM now passes the
+standard's validator (dicom3tools), in CI, but for one false positive of dciodvfy's and what
+written-back files keep of their inputs. Fixed on the way:
+- `AnnotationAppliesToAllZPlanes` is no longer written: the standard has it only for 3D
+  coordinates, and ours are 2D.
+- The slide's specimen (its Specimen module) and `Laterality` are copied into the
+  annotations, so they name the same specimen and readers can tell whether a laterality
+  applies. The reader keeps them whole as `dicom.specimen`, in DICOM's JSON model, so a
+  DICOM file written back keeps its specimen too.
+- `CodingSchemeIdentificationSequence` names the local scheme `99WSIANN` when it's used.
+
 ## 0.1.0 (2026-12-14)
 
 The first release, under the PolyForm Noncommercial License 1.0.0: free for noncommercial
