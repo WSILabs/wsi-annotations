@@ -55,9 +55,7 @@ std::string quote(std::string_view s) {
 
 std::string number(double v) {
     if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) return std::to_string(static_cast<long long>(v));
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.17g", v);
-    return buf;
+    return detail::cFormatG(v, 17);
 }
 
 // An object built key by key, in order.
@@ -124,7 +122,7 @@ void scalarChildren(const pugi::xml_node& n, std::initializer_list<const char*> 
 }
 
 std::string trim(std::string s) {
-    const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
+    const auto notSpace = [](unsigned char c) { return !detail::asciiSpace(c); };
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), notSpace));
     s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end());
     return s;
@@ -132,7 +130,7 @@ std::string trim(std::string s) {
 
 double toNumber(const char* text, bool* ok) {
     char* end = nullptr;
-    const double v = std::strtod(text, &end);
+    const double v = detail::cStrtod(text, &end);
     *ok = end != text && std::isfinite(v);
     return v;
 }
@@ -235,7 +233,7 @@ Format detectFormat(std::string_view data) {
     if (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xEF && static_cast<unsigned char>(data[1]) == 0xBB &&
         static_cast<unsigned char>(data[2]) == 0xBF)
         i = 3;
-    while (i < data.size() && std::isspace(static_cast<unsigned char>(data[i]))) ++i;
+    while (i < data.size() && detail::asciiSpace(static_cast<unsigned char>(data[i]))) ++i;
     if (i >= data.size()) return Format::Unknown;
     if (data[i] == '{' || data[i] == '[') {
         // HistomicsTK / DSA: an annotation with "elements", bare or as a Girder record's
@@ -278,7 +276,7 @@ Format detectFormat(std::string_view data) {
             continue;
         }
         size_t end = lt + 1;
-        while (end < data.size() && (std::isalnum(static_cast<unsigned char>(data[end])) || data[end] == '_' || data[end] == ':'))
+        while (end < data.size() && (detail::asciiAlnum(static_cast<unsigned char>(data[end])) || data[end] == '_' || data[end] == ':'))
             ++end;
         const std::string_view root = data.substr(lt + 1, end - lt - 1);
         if (root == "Annotations") {
@@ -289,7 +287,7 @@ Format detectFormat(std::string_view data) {
             // Aperio's vertices are <Vertex>, HALO's <V>: whichever comes first.
             for (size_t p = data.find("<V", end); p != std::string_view::npos; p = data.find("<V", p + 2)) {
                 const char next = p + 2 < data.size() ? data[p + 2] : '\0';
-                if (next == '/' || next == '>' || std::isspace(static_cast<unsigned char>(next))) return Format::Halo;
+                if (next == '/' || next == '>' || detail::asciiSpace(static_cast<unsigned char>(next))) return Format::Halo;
                 if (data.substr(p, 7) == "<Vertex") return Format::Aperio;
             }
             return Format::Aperio;
@@ -1436,7 +1434,7 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
         {
             Provenance p;
             std::string gen = txt(g, tag(0x006A, 0x0007));
-            for (char& ch : gen) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            for (char& ch : gen) ch = detail::asciiLower(static_cast<unsigned char>(ch));
             if (gen == "manual" || gen == "automatic" || gen == "semiautomatic") p.method = gen;
             else if (!gen.empty()) warn(&r.issues, "unknown-type", "group " + lid + " has generation type " + gen + "; left out", path);
             if (const dicom::Element* a = find(g, tag(0x006A, 0x0008)); a && !a->items.empty()) {
@@ -1983,7 +1981,7 @@ private:
 };
 
 std::string lower(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : s) c = detail::asciiLower(static_cast<unsigned char>(c));
     return s;
 }
 

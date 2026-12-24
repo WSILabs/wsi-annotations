@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <locale>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -55,6 +56,7 @@ std::string num(double v) { return detail::plainDecimal(v); }
 
 std::string fixed(double v, int digits) {
     std::ostringstream o;
+    o.imbue(std::locale::classic());
     o.setf(std::ios::fixed);
     o.precision(digits);
     o << v;
@@ -1606,8 +1608,7 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                 const bool keptFillOk = detail::dsaColor(keptFill, &fillWas, &fillAlpha);
                 if (yyjson_is_num(fo) || opacity > 0) {
                     if (!(keptFillOk && std::abs(fillAlpha - opacity) < 1e-9)) {
-                        char a[32];
-                        std::snprintf(a, sizeof a, "%g", opacity);
+                        const std::string a = detail::cFormatG(opacity, 6);
                         const std::string rgba = "rgba(" + std::to_string(own.r) + ", " + std::to_string(own.g) + ", " +
                                                  std::to_string(own.b) + ", " + a + ")";
                         put(md, el, "fillColor", yyjson_mut_strcpy(md, rgba.c_str()));
@@ -1869,7 +1870,7 @@ bool fromModelElement(const char* key, yyjson_val* v, Out* out, int depth) {
     if (std::strlen(key) != 8 || !yyjson_is_obj(v)) return false;
     uint32_t t = 0;
     for (const char* c = key; *c; ++c) {
-        const char h = char(std::toupper(static_cast<unsigned char>(*c)));
+        const char h = detail::asciiUpper(static_cast<unsigned char>(*c));
         if (!std::isxdigit(static_cast<unsigned char>(h))) return false;
         t = t << 4 | uint32_t(h <= '9' ? h - '0' : h - 'A' + 10);
     }
@@ -2014,7 +2015,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         // series' Laterality applies), and the slide's Laterality if it has one.
         OutSet specimen;
         bool whole = true;
-        for (const uint16_t el : {0x0512, 0x0513, 0x0515, 0x0518, 0x051A, 0x0520, 0x0560})
+        for (const uint16_t el : std::initializer_list<uint16_t>{0x0512, 0x0513, 0x0515, 0x0518, 0x051A, 0x0520, 0x0560})
             if (const dicom::Element* e = dicom::find(s.data, tag(0x0040, el))) {
                 Out o;
                 if (copied(*e, utf8, &o)) specimen.push_back(std::move(o));
@@ -2216,7 +2217,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         // algorithm, as the reader kept it while its name and version are the same, else new.
         const Provenance* prov = l.provenance ? &*l.provenance : nullptr;
         std::string gen = prov ? prov->method : "";
-        for (char& ch : gen) ch = char(std::toupper(static_cast<unsigned char>(ch)));
+        for (char& ch : gen) ch = detail::asciiUpper(static_cast<unsigned char>(ch));
         item.push_back(dstr(tag(0x006A, 0x0007), "CS", gen.empty() ? "MANUAL" : gen));
         if ((prov && prov->hasAlgorithm) || (!gen.empty() && gen != "MANUAL")) {
             const std::string name = prov && prov->hasAlgorithm ? prov->algorithmName : "unknown";

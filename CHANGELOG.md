@@ -22,6 +22,14 @@ written-back files keep of their inputs. Fixed on the way:
   DICOM file written back keeps its specimen too.
 - `CodingSchemeIdentificationSequence` names the local scheme `99WSIANN` when it's used.
 
+**Independent of the process's locale.** In an app that sets a locale with a decimal comma,
+as Qt apps do from the environment on Linux and macOS, 0.1.0 formatted some numbers as
+`20,5`: reading DICOM, HistomicsTK and SlideViewer files failed ("not JSON", from the JSON
+it builds of what it keeps) and some written files had them. It also read XML coordinates
+such as `20.5` as 20 (Aperio, ASAP). In a single-byte locale such as ISO 8859-1 it could also change bytes of
+UTF-8 names when lowering or trimming them. Numbers and characters are now handled as in
+the C locale whatever the process's, and the corpus is run in a German locale in CI too.
+
 ## 0.1.0 (2026-12-14)
 
 The first release, under the PolyForm Noncommercial License 1.0.0: free for noncommercial

@@ -12,6 +12,8 @@
 // crashing (except a newer major version, which must be refused).
 // Geometry fixtures (corpus/geometry/<operation>/*.json): area, polygon and hole counts.
 #include <algorithm>
+#include <clocale>
+#include <locale>
 #include <cmath>
 #include <limits>
 #include <cstdio>
@@ -612,8 +614,37 @@ std::vector<fs::path> files(const fs::path& dir, const std::string& suffix, bool
 
 }  // namespace
 
+// With --comma-locale, the corpus is run in a locale with a decimal comma and a single-byte
+// character set (German, ISO 8859-1 or Windows-1252), as an app may set one: the library's
+// numbers and text must come out as they do in the C locale. Exits 77 (skipped) if the
+// system has no such locale.
+bool commaLocale() {
+    for (const char* name : {"de_DE.ISO-8859-1", "de_DE.ISO8859-1", "de_DE.iso88591", "de_DE", "de_DE@euro", "de-DE",
+                             "German_Germany.1252"}) {
+        if (!std::setlocale(LC_ALL, name)) continue;
+        const std::lconv* l = std::localeconv();
+        if (std::string(l->decimal_point) != ",") continue;
+        try {
+            std::locale::global(std::locale(name));
+        } catch (const std::runtime_error&) {
+            // the C library's locale alone
+        }
+        std::printf("locale %s\n", name);
+        return true;
+    }
+    return false;
+}
+
 int main(int argc, char** argv) {
-    const fs::path root = argc > 1 ? argv[1] : ".";
+    int arg = 1;
+    if (argc > arg && std::string(argv[arg]) == "--comma-locale") {
+        if (!commaLocale()) {
+            std::printf("skipped: no German locale with a decimal comma on this system\n");
+            return 77;
+        }
+        ++arg;
+    }
+    const fs::path root = argc > arg ? argv[arg] : ".";
     for (const auto& p : files(root / "schema/tests/valid", ".json")) canonical(p, root);
     for (const auto& p : files(root / "corpus/canonical", ".json")) canonical(p, root);
     for (const auto& p : files(root / "corpus/formats", ".expected.json")) canonical(p, root);
