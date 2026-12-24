@@ -467,7 +467,7 @@ tick them off here.
       once it does business as WSILabs, takes a signed assignment (a draft exists) and a
       check of employment or institutional agreements for IP clauses.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
-- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0`, published as a GitHub release
+- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23), published as a GitHub release
       only, not on PyPI (PyPI can be added at a later release; a PyPI version can't be
       re-uploaded). A version tag makes `wheels.yml` build every wheel and the sdist and
       publish them with the version's `CHANGELOG.md` section as notes; it refuses a tag that

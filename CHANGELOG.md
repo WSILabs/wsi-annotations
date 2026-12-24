@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-23)
 
 **macOS wheels for macOS 11 and later.** 0.1.0's macOS wheels were labeled for macOS 13.0
 but needed 13.3 (for `std::to_chars` on doubles), so on 13.0 to 13.2 pip installed a wheel

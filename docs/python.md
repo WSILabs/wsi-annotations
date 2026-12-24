@@ -18,7 +18,7 @@ aarch64, macOS 11+ arm64 and x86_64, Windows x86_64) that serves every Python 3.
 picks the right one from the release's page:
 
 ```
-pip install wsiannotations --find-links https://github.com/WSILabs/wsi-annotations/releases/expanded_assets/v0.1.0
+pip install wsiannotations --find-links https://github.com/WSILabs/wsi-annotations/releases/expanded_assets/v0.1.1
 ```
 
 To install from the repository instead (unreleased changes, or another platform), pip
