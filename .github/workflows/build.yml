@@ -88,6 +88,54 @@ jobs:
           name: fuzz-crash
           path: crash-*
 
+  go:
+    name: Go package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod  # the oldest Go the module says it takes
+      - name: Formatted
+        run: test -z "$(gofmt -l go)" || { gofmt -l go; exit 1; }
+      - name: Vet, build and test (cgo compiles the library)
+        run: |
+          go vet ./go/
+          go test -v ./go/
+
+  go-windows:
+    name: Go package (Windows, MinGW gcc)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      # msys2's MinGW gcc and Go, as wsitools' Windows builds use.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-go
+      - name: Vet, build and test (cgo compiles the library)
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          go vet ./go/
+          go test -v ./go/
+      - name: A static program (one .exe)
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          go test -c -ldflags "-extldflags -static" -o go/static.test.exe ./go/
+          cd go && ./static.test.exe -test.run 'TestMaskTiles|TestErrors'
+          ! objdump -p static.test.exe | grep -i "DLL Name: lib"
+
   browser:
     name: Browser build (Emscripten, tested in Node)
     runs-on: ubuntu-latest

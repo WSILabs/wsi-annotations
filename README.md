@@ -6,7 +6,8 @@ WSILabs apps (openscope-qt, wsi-viewer and others).
 
 Status: a C++ core over Clipper2 3.0.0, with three targets, the C library
 `libwsiannotations`, the Python package `wsiannotations` and a browser build of the
-geometry (see [plan.md](plan.md), step 4). It reads canonical JSON, plain and QuPath GeoJSON, Aperio XML,
+geometry (see [plan.md](plan.md), step 4), and Go bindings that compile the library with
+cgo. It reads canonical JSON, plain and QuPath GeoJSON, Aperio XML,
 NDPA, HALO XML, ASAP XML, HistomicsTK JSON, BioImagene XML, DICOM bulk annotations, and 3DHISTECH
 SlideViewer's annotations from an MRXS slide (and SlideMaster's XML export);
 writes canonical JSON, plain and QuPath GeoJSON, Aperio XML, NDPA, ASAP XML, HistomicsTK JSON and DICOM bulk
@@ -23,6 +24,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build   # C libra
 pip install ".[test]" && pytest                                         # Python wheel and its tests
 emcmake cmake -S . -B build-js && cmake --build build-js                # browser build (Emscripten)
 cd js && npm test
+go test ./go/                                                           # Go package (cgo) and its tests
 ```
 
 | Directory | What |
@@ -32,6 +34,7 @@ cd js && npm test
 | `capi/` | `wsiannotations.h`, the C API: `libwsiannotations` |
 | `python/` | The `wsiannotations` package: ctypes over the C library |
 | `js/` | `@wsilabs/wsiannotations-geometry`: the geometry as WebAssembly |
+| `go/` | The Go package `wsiannotations`: cgo bindings that compile the C library from these sources |
 | `tests/` | C++ tests and the corpus runner |
 | `fuzz/` | The readers' fuzz target (libFuzzer), run in CI |
 | `third_party/` | Clipper2 3.0.0 ([PolyClipping](https://github.com/PolyClipping/Clipper2)), yyjson 0.13.0, pugixml 1.16, doctest 2.5.3, vendored unchanged |
@@ -41,6 +44,7 @@ cd js && npm test
 - [docs/python.md](docs/python.md): using the library from Python, by example. The
   examples run as tests. The [Python reference](https://wsilabs.github.io/wsi-annotations/)
   is generated from the docstrings.
+- [docs/go.md](docs/go.md): using the library from Go.
 - [CHANGELOG.md](CHANGELOG.md): what each release has.
 - [plan.md](plan.md): goals, decisions so far, and the steps (spec, corpus, the
   Clipper2 spike that chose C++, library v1, vendor formats, adoption).

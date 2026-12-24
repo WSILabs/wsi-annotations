@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(wsiannotations VERSION 0.1.1 LANGUAGES C CXX)
+project(wsiannotations VERSION 0.1.2 LANGUAGES C CXX)
 
 # Targets:
 #   wsiannotations_geometry  Clipper2 and our operations; no I/O. Also built for the browser.
