@@ -7,11 +7,12 @@
 
 namespace wsiannotations::detail {
 
-// strtod, strtof and snprintf's "%.*g" in the C locale, whatever locale the process has set:
-// an app may set one from the environment (Qt does, on Linux and macOS), and in a
-// comma-decimal locale the C library writes 20.5 as "20,5" and reads "20.5" as 20.
+// strtod and snprintf's "%.*g" in the C locale, whatever locale the process has set: an
+// app may set one from the environment (Qt does, on Linux and macOS), and in a
+// comma-decimal locale the C library writes 20.5 as "20,5" and reads "20.5" as 20. There's
+// no strtof: Windows' msvcrt.dll has no _strtof_l, and only recent MinGW runtimes make one
+// up, so a float is read as float(cStrtod(...)) (see dicom.cpp).
 double cStrtod(const char* s, char** end);
-float cStrtof(const char* s, char** end);
 std::string cFormatG(double v, int precision);
 
 // <cctype>'s tests and case changes for ASCII alone, as in the C locale: in a single-byte

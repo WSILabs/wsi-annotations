@@ -399,12 +399,15 @@ std::vector<double> numbers(const Element* e) {
             const uint32_t b32 = uint32_t(bits);
             std::memcpy(&x, &b32, 4);
             // As the shortest decimal that reads back as the same float: 20.4, not 20.3999996.
+            // Read as a double and narrowed, which for these texts of at most 9 digits is
+            // the float strtof would read (test_numbers.cpp checks).
             double d = x;
             if (std::isfinite(x)) {
                 for (int p = 6; p <= 9; ++p) {
                     const std::string text = detail::cFormatG(double(x), p);
-                    if (detail::cStrtof(text.c_str(), nullptr) == x) {
-                        d = detail::cStrtod(text.c_str(), nullptr);
+                    const double read = detail::cStrtod(text.c_str(), nullptr);
+                    if (float(read) == x) {
+                        d = read;
                         break;
                     }
                 }

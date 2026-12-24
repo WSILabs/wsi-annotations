@@ -1,4 +1,5 @@
-add_executable(unit_tests test_main.cpp test_geometry.cpp test_predicates.cpp test_json.cpp test_capi.cpp test_ml.cpp)
+add_executable(unit_tests test_main.cpp test_geometry.cpp test_predicates.cpp test_json.cpp test_capi.cpp test_ml.cpp
+  test_numbers.cpp)
 target_include_directories(unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party/doctest ${PROJECT_SOURCE_DIR}/core/src)
 target_link_libraries(unit_tests PRIVATE wsiannotations_core wsiannotations yyjson)
 wsiannotations_warnings(unit_tests)

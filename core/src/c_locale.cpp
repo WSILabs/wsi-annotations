@@ -27,7 +27,6 @@ _locale_t cLocale() {
 }  // namespace
 
 double cStrtod(const char* s, char** end) { return _strtod_l(s, end, cLocale()); }
-float cStrtof(const char* s, char** end) { return _strtof_l(s, end, cLocale()); }
 
 std::string cFormatG(double v, int precision) {
     char buf[64];
@@ -39,7 +38,6 @@ std::string cFormatG(double v, int precision) {
 
 // musl's numbers are always in the C locale.
 double cStrtod(const char* s, char** end) { return std::strtod(s, end); }
-float cStrtof(const char* s, char** end) { return std::strtof(s, end); }
 
 std::string cFormatG(double v, int precision) {
     char buf[64];
@@ -73,11 +71,6 @@ private:
 double cStrtod(const char* s, char** end) {
     InC c;
     return std::strtod(s, end);
-}
-
-float cStrtof(const char* s, char** end) {
-    InC c;
-    return std::strtof(s, end);
 }
 
 std::string cFormatG(double v, int precision) {
