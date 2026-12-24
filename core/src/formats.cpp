@@ -264,6 +264,36 @@ private:
     std::string commaExample_, badExample_;
 };
 
+// Properties with a class added, unless they have one: {"classification": {"name": name}}
+// after what's there (the text is otherwise unchanged).
+std::string withClass(const std::string& props, const std::string& name) {
+    yyjson_doc* d = yyjson_read(props.data(), props.size(), 0);
+    yyjson_val* root = d ? yyjson_doc_get_root(d) : nullptr;
+    const bool usable = yyjson_is_obj(root) && !yyjson_obj_get(root, "classification");
+    const size_t keys = usable ? yyjson_obj_size(root) : 0;
+    yyjson_doc_free(d);
+    const size_t end = props.rfind('}');
+    if (!usable || end == std::string::npos) return props;
+    return props.substr(0, end) + (keys ? "," : "") + "\"classification\":" + Obj().str("name", name).json() +
+           props.substr(end);
+}
+
+// ReadOptions::groupsAsClasses (formats.md, "Groups as classes"): each named group's layer
+// is also a class of the same name, and the layer's features without a class of their own
+// get it. The class has no color, so its features draw their layer's as before, and the
+// layers stay as they are.
+void groupsAsClasses(Document* doc, const std::vector<std::string>& groups) {
+    for (Layer& layer : doc->layers) {
+        if (std::find(groups.begin(), groups.end(), layer.id) == groups.end()) continue;
+        if (std::none_of(doc->classes.begin(), doc->classes.end(), [&](const Class& k) { return k.name == layer.name; })) {
+            Class k;
+            k.name = layer.name;
+            doc->classes.push_back(std::move(k));
+        }
+        for (Feature& f : layer.features) f.properties = withClass(f.properties, layer.name);
+    }
+}
+
 // Feature and layer ids unique within the document (model.md): the first keeps its id, a
 // later one gets a suffix, and the change is reported.
 void uniqueIds(ReadResult* r) {
@@ -521,6 +551,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
     if (!root) throw ReadError("not Aperio XML: no <Annotations>", "not-a-document");
     ReadResult r;
     Numbers numbers;
+    std::vector<std::string> namedGroups;  // their layers, for groupsAsClasses
     Document& doc = r.document;
     doc.extra.push_back({"aperio", Obj().add("attributes", attributes(root)).json()});
 
@@ -544,6 +575,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         const std::string name = a.attribute("Name").value();
         Layer layer = makeLayer("aperio_" + lid, name.empty() ? "Layer " + lid : name,
                                 colorref(a.attribute("LineColor").as_string("255"), lid, lpath, &r.issues));
+        if (!name.empty()) namedGroups.push_back(layer.id);
         layer.visible = std::string(a.attribute("Visible").as_string("1")) != "0";
         layer.locked = std::string(a.attribute("ReadOnly").value()) == "1";
 
@@ -626,6 +658,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         assemble(pending, "aperio", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    if (options.groupsAsClasses) groupsAsClasses(&r.document, namedGroups);
     numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
@@ -639,6 +672,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
     if (!root) throw ReadError("not HALO XML: no <Annotations>", "not-a-document");
     ReadResult r;
     Numbers numbers;
+    std::vector<std::string> namedGroups;  // their layers, for groupsAsClasses
     Document& doc = r.document;
     if (root.first_attribute()) doc.extra.push_back({"halo", Obj().add("attributes", attributes(root)).json()});
     applySlide(&doc, options, &r.issues);
@@ -651,6 +685,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
         const std::string name = a.attribute("Name").value();
         Layer layer = makeLayer("halo_" + lid, name.empty() ? "Layer " + lid : name,
                                 colorref(a.attribute("LineColor").as_string("255"), lid, lpath, &r.issues));
+        if (!name.empty()) namedGroups.push_back(layer.id);
         const std::string visible = a.attribute("Visible").as_string("True");
         layer.visible = visible != "False" && visible != "false" && visible != "0";
         layer.extra.push_back({"halo", Obj().add("attributes", attributes(a)).json()});
@@ -704,6 +739,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
         assemble(pending, "halo", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    if (options.groupsAsClasses) groupsAsClasses(&r.document, namedGroups);
     numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
@@ -731,6 +767,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
     if (!root) throw ReadError("not ASAP XML: no <ASAP_Annotations>", "not-a-document");
     ReadResult r;
     Numbers numbers;
+    std::vector<std::string> namedGroups;  // their layers, for groupsAsClasses
     Document& doc = r.document;
     applySlide(&doc, options, &r.issues);
     const Rgb asapYellow{0xF4, 0xFA, 0x58};  // ASAP's color for anything without one
@@ -758,6 +795,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
         if (const pugi::xml_node at = g.child("Attributes"); at && hasElementChildren(at))
             asap.add("Attributes", attributeList(at));
         Layer layer = makeLayer("asap_group_" + std::to_string(gi), name, c);
+        if (!name.empty()) namedGroups.push_back(layer.id);
         layer.extra.push_back({"asap", asap.json()});
         groups[name] = {g.attribute("PartOfGroup").as_string("None"), c, doc.layers.size()};
         doc.layers.push_back(std::move(layer));
@@ -854,6 +892,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
         assemble(ungrouped, "asap", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    if (options.groupsAsClasses) groupsAsClasses(&r.document, namedGroups);
     numbers.report(&r.issues);
     uniqueIds(&r);
     return r;

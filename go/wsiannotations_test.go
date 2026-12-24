@@ -357,3 +357,24 @@ func keys(m map[string]bool) []string {
 	sort.Strings(out)
 	return out
 }
+
+func TestGroupsAsClasses(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(root, "corpus", "formats", "asap", "CMU-1-Small-Region.regrouped.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, as := range []bool{false, true} {
+		doc, err := Read(data, &ReadOptions{GroupsAsClasses: as})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := doc.Feature(1, 0) // in "pink group"
+		doc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]string{false: "", true: "pink group"}[as]; f.Class() != want {
+			t.Fatalf("GroupsAsClasses %v: class %q, want %q", as, f.Class(), want)
+		}
+	}
+}

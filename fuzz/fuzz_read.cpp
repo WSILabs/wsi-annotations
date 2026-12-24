@@ -12,6 +12,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     using namespace wsiannotations;
     const std::string_view text(reinterpret_cast<const char*>(data), size);
     ReadOptions o;
+    o.groupsAsClasses = size % 2 == 1;  // both ways, by the input's length
     // The NDP.view sample slide's geometry, so NDPA input gets past the slide check.
     Slide s;
     s.width = 51200;

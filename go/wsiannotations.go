@@ -162,6 +162,11 @@ type ReadOptions struct {
 	BestEffort bool
 	// ReproducibleIDs makes generated ids count from 0, not from the clock (for tests).
 	ReproducibleIDs bool
+	// GroupsAsClasses makes Aperio and HALO layers and ASAP groups classes as well as layers,
+	// for files whose groups say what a feature is ("Tumor"): each named group is a class
+	// of its name (no color: features keep their layer's), given to its features that have
+	// none (formats.md, "Groups as classes"). Other formats ignore it.
+	GroupsAsClasses bool
 }
 
 func (o *ReadOptions) flags() C.int {
@@ -171,6 +176,9 @@ func (o *ReadOptions) flags() C.int {
 	}
 	if o != nil && o.ReproducibleIDs {
 		f |= C.WSIANNOTATIONS_READ_REPRODUCIBLE_IDS
+	}
+	if o != nil && o.GroupsAsClasses {
+		f |= C.WSIANNOTATIONS_READ_GROUPS_AS_CLASSES
 	}
 	return f
 }

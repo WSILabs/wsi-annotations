@@ -4,6 +4,16 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.4 (unreleased)
+
+**Groups as classes** (formats.md, "Groups as classes"). Aperio and HALO layers and ASAP
+groups are sometimes what a feature is ("Tumor") and sometimes how the work was organized
+("Region set 2"). A read option, `groupsAsClasses` (C: `WSIANNOTATIONS_READ_GROUPS_AS_CLASSES`;
+Python: `groups_as_classes=True`; Go: `ReadOptions.GroupsAsClasses`), makes each named group
+a class of its name as well as a layer, and gives the class to its features that have none.
+The classes have no color, so features look as before. Without the option, files read as
+before.
+
 ## 0.1.3 (2026-12-24)
 
 **The project is `wsiannotations`**, as its packages already were: the repository is

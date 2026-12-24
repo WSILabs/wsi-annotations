@@ -410,10 +410,12 @@ and 1.0 files stay valid.
 - [x] **Style from the class** (2026-12-04): model.md, "Classes and layers". The vendor
       writers followed (2026-12-06, #46): Aperio, NDPA, ASAP and HistomicsTK color a feature
       by its own color, else its class's, else its layer's (formats.md).
-- [ ] **Vendors with one grouping used both ways** (Aperio and HALO layers, ASAP groups:
+- [x] **Vendors with one grouping used both ways** (Aperio and HALO layers, ASAP groups:
       sometimes "Tumor", sometimes "Region set 2"): a read option to take a file's groups
       as classes or as layers, rather than one fixed guess per format. Library work, after
-      the tag (decided 2026-12-04): the files it makes are ordinary 1.0 documents.
+      the tag (decided 2026-12-04): the files it makes are ordinary 1.0 documents. Done
+      (0.1.4): `groupsAsClasses` makes each named group a class too, the layers staying as
+      they are, so files write back as before (formats.md, "Groups as classes").
 Semantic annotations (discussed 2026-12-02; all after the tag, decided 2026-12-04): case-specific tool kits, such as a colon cancer
 kit based on the CAP checklist, whose annotations would fill in synoptic answers: a tumor
 greatest-dimension measure, a pT3 depth-of-invasion pin, a PNI pin, and lymph node dots
@@ -480,9 +482,10 @@ tick them off here.
       at the root (with the `Required Notice:` line), the `license` expression and file in
       `pyproject.toml`, `license` in `js/package.json`.
 - [ ] **Moving the copyrights to an LLC** (later, optional): Toby C. Cornish holds and
-      licenses them for now (2026-12-07). Moving them to Toby C. Cornish, likely
-      once it does business as WSILabs, takes a signed assignment (a draft exists) and a
-      check of employment or institutional agreements for IP clauses.
+      licenses them for now (2026-12-07). Moving them from Toby C. Cornish to Toby C.
+      Cornish's LLC, likely once the LLC does business as WSILabs, takes a signed
+      assignment (a draft exists) and a check of employment or institutional agreements
+      for IP clauses.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
 - [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23, 0.1.2, 2026-12-24, the first with the Go module, and 0.1.3, the same day, as wsiannotations), published as a GitHub release
       only, not on PyPI (PyPI can be added at a later release; a PyPI version can't be
