@@ -7,6 +7,22 @@
 
 namespace wsiannotations::detail {
 
+// strtod, strtof and snprintf's "%.*g" in the C locale, whatever locale the process has set:
+// an app may set one from the environment (Qt does, on Linux and macOS), and in a
+// comma-decimal locale the C library writes 20.5 as "20,5" and reads "20.5" as 20.
+double cStrtod(const char* s, char** end);
+float cStrtof(const char* s, char** end);
+std::string cFormatG(double v, int precision);
+
+// <cctype>'s tests and case changes for ASCII alone, as in the C locale: in a single-byte
+// locale such as ISO 8859-1, <cctype> also takes bytes from 0x80 (0xA0 as a space, 0xC3
+// lowered to 0xE3), which are pieces of UTF-8 characters here.
+inline bool asciiSpace(unsigned char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+inline bool asciiAlpha(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+inline bool asciiAlnum(unsigned char c) { return asciiAlpha(c) || (c >= '0' && c <= '9'); }
+inline char asciiLower(unsigned char c) { return char(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c); }
+inline char asciiUpper(unsigned char c) { return char(c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c); }
+
 // The model's ellipse (model.md, "Shape hints"): 128 segments from east, clockwise on screen
 // (y down), scaled so the polygon's area is the true ellipse's, closed.
 geometry::Ring ellipseRing(double cx, double cy, double rx, double ry);

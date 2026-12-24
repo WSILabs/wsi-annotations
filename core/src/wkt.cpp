@@ -38,12 +38,12 @@ public:
         if (word == "GEOMETRYCOLLECTION") fail("a GeometryCollection: not in the model");
         if (!known(word)) fail(word.empty() ? "no geometry type" : "unknown geometry type " + word);
         skipSpace();
-        if (at_ < s_.size() && std::isalpha(uint8_t(s_[at_]))) {
+        if (at_ < s_.size() && detail::asciiAlpha(uint8_t(s_[at_]))) {
             const std::string next = upper(name());
             if (next == "EMPTY") return empty(word);
             if (next != "Z" && next != "M" && next != "ZM") fail("unexpected " + next);
             skipSpace();
-            if (at_ < s_.size() && std::isalpha(uint8_t(s_[at_]))) {
+            if (at_ < s_.size() && detail::asciiAlpha(uint8_t(s_[at_]))) {
                 if (upper(name()) != "EMPTY") fail("unexpected text after the dimension");
                 return empty(word);
             }
@@ -66,7 +66,7 @@ private:
 
     static std::string upper(std::string_view w) {
         std::string u(w);
-        for (char& c : u) c = char(std::toupper(uint8_t(c)));
+        for (char& c : u) c = detail::asciiUpper(uint8_t(c));
         return u;
     }
     static bool known(const std::string& w) {
@@ -89,11 +89,11 @@ private:
     }
 
     void skipSpace() {
-        while (at_ < s_.size() && std::isspace(uint8_t(s_[at_]))) ++at_;
+        while (at_ < s_.size() && detail::asciiSpace(uint8_t(s_[at_]))) ++at_;
     }
     std::string_view name() {
         const size_t from = at_;
-        while (at_ < s_.size() && std::isalpha(uint8_t(s_[at_]))) ++at_;
+        while (at_ < s_.size() && detail::asciiAlpha(uint8_t(s_[at_]))) ++at_;
         return s_.substr(from, at_ - from);
     }
     bool take(char c) {
@@ -137,7 +137,7 @@ private:
             while (i < s_.size() && std::isdigit(uint8_t(s_[i]))) n += s_[i++], ++exp;
             if (!exp) fail("a number with an empty exponent");
         }
-        if (i < s_.size() && std::isalpha(uint8_t(s_[i]))) fail("a coordinate that isn't a finite number");
+        if (i < s_.size() && detail::asciiAlpha(uint8_t(s_[i]))) fail("a coordinate that isn't a finite number");
         at_ = i;
         *out = std::move(n);
         return true;

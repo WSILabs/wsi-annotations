@@ -49,6 +49,16 @@ def rounded(coords):
     return [rounded(c) for c in coords]
 
 
+def number(text):
+    """A number in an XML or INI file, as the library reads it: a value with one comma and no
+    point has the comma as its decimal point (1234,5), as an app may write in a locale that
+    has one."""
+    t = text.strip()
+    if t.count(",") == 1 and "." not in t:
+        t = t.replace(",", ".")
+    return float(t)
+
+
 def feature(fid, geometry_type, coordinates, properties):
     return {
         "type": "Feature",
@@ -176,10 +186,10 @@ def read_aperio(path, slide):
     mpp = root.get("MicronsPerPixel")
     geometry = dict(slide or {})
     if mpp:
-        if slide and abs(float(mpp) - slide["mppX"]) > 1e-6 * slide["mppX"]:
+        if slide and abs(number(mpp) - slide["mppX"]) > 1e-6 * slide["mppX"]:
             warnings.append(f"MicronsPerPixel {mpp} differs from the slide's {slide['mppX']}")
-        geometry.setdefault("mppX", float(mpp))
-        geometry.setdefault("mppY", float(mpp))
+        geometry.setdefault("mppX", number(mpp))
+        geometry.setdefault("mppY", number(mpp))
 
     layers = []
     for a in root.findall("Annotation"):
@@ -201,7 +211,7 @@ def read_aperio(path, slide):
         for r in (regions.findall("Region") if regions is not None else []):
             rid = r.get("Id")
             fid = f"aperio_{lid}_{rid}"
-            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.find("Vertices")]
+            vertices = [[number(v.get("X")), number(v.get("Y"))] for v in r.find("Vertices")]
             props = {}
             if r.get("Text"):
                 props["name"] = r.get("Text")
@@ -270,7 +280,7 @@ def read_halo(path, slide):
         regions = a.find("Regions")
         for ri, r in enumerate(regions.findall("Region") if regions is not None else [], 1):
             fid = f"halo_{li}_{ri}"
-            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.find("Vertices")]
+            vertices = [[number(v.get("X")), number(v.get("Y"))] for v in r.find("Vertices")]
             if not vertices:
                 warnings.append(f"region {fid} has no vertices; skipped")
                 continue
@@ -351,7 +361,7 @@ def read_asap(path, slide):
     ungrouped = []
     for ai, a in enumerate(root.iter("Annotation"), 1):
         fid = f"asap_{ai}"
-        cs = [(c.get("Order"), [float(c.get("X")), float(c.get("Y"))]) for c in a.iter("Coordinate")]
+        cs = [(c.get("Order"), [number(c.get("X")), number(c.get("Y"))]) for c in a.iter("Coordinate")]
         orders = [int(o) if o is not None and o.lstrip("-").isdigit() else -1 for o, _ in cs]
         if sorted(orders) == list(range(len(cs))):
             v = [p for _, p in sorted(zip(orders, [p for _, p in cs]))]
@@ -558,7 +568,7 @@ def read_bioimagene(path, slide):
         regions = a.find("Regions")
         for ri, r in enumerate(regions.findall("Region") if regions is not None else [], 1):
             fid = f"bioimagene_{li}_{ri}"
-            vertices = [[float(v.get("X")), float(v.get("Y"))] for v in r.iter("Vertex")]
+            vertices = [[number(v.get("X")), number(v.get("Y"))] for v in r.iter("Vertex")]
             if not vertices:
                 warnings.append(f"region {fid} has no vertices; skipped")
                 continue
@@ -1044,7 +1054,7 @@ def read_ndpa(path, slide):
     ox, oy = slide["offsetXnm"], slide["offsetYnm"]
 
     def px(xn, yn):
-        return [(float(xn) - ox) / nx + w / 2, (float(yn) - oy) / ny + h / 2]
+        return [(number(xn) - ox) / nx + w / 2, (number(yn) - oy) / ny + h / 2]
 
     root = ET.parse(path).getroot()
     warnings = []
@@ -1081,7 +1091,7 @@ def read_ndpa(path, slide):
                 geom = ("LineString", points)
         elif kind == "circle":
             cx, cy = px(get("x"), get("y"))
-            r = float(get("radius"))
+            r = number(get("radius"))
             rx, ry = r / nx, r / ny
             if abs(rx - ry) <= 1e-6 * max(rx, ry):
                 props["radius"] = round(rx, DIGITS)
@@ -1172,7 +1182,7 @@ def read_slideviewer(path, slide):
     ini.optionxform = str
     ini.read_string((folder / "Slidedat.ini").read_text(encoding="utf-8-sig"))
     level0 = ini["LAYER_0_LEVEL_0_SECTION"]
-    mpp_x, mpp_y = float(level0["MICROMETER_PER_PIXEL_X"]), float(level0["MICROMETER_PER_PIXEL_Y"])
+    mpp_x, mpp_y = number(level0["MICROMETER_PER_PIXEL_X"]), number(level0["MICROMETER_PER_PIXEL_Y"])
 
     # Index.dat's non-hierarchical records come in Slidedat.ini's order of NONHIER_<n>_VAL_<v>.
     records = []
@@ -1234,7 +1244,7 @@ def read_slideviewer(path, slide):
         shape = next((c for c in flag_data if c.tag in SV_SHAPES), None)
         if shape is not None:
             sv[shape.tag] = {k: v for k, v in shape.attrib.items()}
-            points = [[float(p.get("polypointX")), float(p.get("polypointY"))]
+            points = [[number(p.get("polypointX")), number(p.get("polypointY"))]
                       for p in shape.iter("polygon_point")]
             if shape.tag == "MeasureingBookmark":
                 props["type"] = "measure"
@@ -1247,7 +1257,7 @@ def read_slideviewer(path, slide):
             else:
                 geom = ("LineString", points)
         elif label is not None and label.tag == "SlideFlag":
-            geom = ("Point", [float(flag.get("apX")), float(flag.get("apY"))])
+            geom = ("Point", [number(flag.get("apX")), number(flag.get("apY"))])
         else:
             warnings.append(f"{fid} has no shape; skipped")
             continue
@@ -1323,12 +1333,12 @@ def read_slidemaster_xml(path, slide):
         props["color"] = "#" + (bgr[4:6] + bgr[2:4] + bgr[0:2]).lower()
         kind = a.get("type")
         if kind == "polygon":
-            points = [[float(p.get("x")), float(p.get("y"))] for p in a.iter("p")]
+            points = [[number(p.get("x")), number(p.get("y"))] for p in a.iter("p")]
             geom = ("Polygon", [closed(points)])
         elif kind == "circle":
-            r = float(a.get("r"))
+            r = number(a.get("r"))
             props["radius"] = r
-            geom = ("Polygon", [ellipse_ring(float(a.get("x")), float(a.get("y")), r, r)])
+            geom = ("Polygon", [ellipse_ring(number(a.get("x")), number(a.get("y")), r, r)])
         else:
             warnings.append(f"slidemaster_{n} has unknown type {kind}; skipped")
             continue

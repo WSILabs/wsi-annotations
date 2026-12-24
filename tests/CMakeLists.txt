@@ -10,6 +10,8 @@ add_executable(corpus_runner corpus_runner.cpp)
 target_link_libraries(corpus_runner PRIVATE wsiannotations_core yyjson)
 wsiannotations_warnings(corpus_runner)
 add_test(NAME corpus COMMAND corpus_runner ${PROJECT_SOURCE_DIR})
+add_test(NAME corpus_comma_locale COMMAND corpus_runner --comma-locale ${PROJECT_SOURCE_DIR})
+set_tests_properties(corpus_comma_locale PROPERTIES SKIP_RETURN_CODE 77)
 
 # The C API's DLL next to the test executables on Windows.
 if(WIN32 AND WSIANNOTATIONS_SHARED)

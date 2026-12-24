@@ -67,6 +67,23 @@ The rest are still to research. Every row is to be confirmed against corpus file
 | Coordinates | level-0 px | level-0 px | level-0 px | level-0 px | level-0 px (2D); mm (3D, not read) | level-0 px |
 | The library | reads | reads, writes | reads | reads | reads | reads (and SlideMaster XML) |
 
+## Numbers
+
+The JSON formats and DICOM have one way to write a number. The XML formats (Aperio, HALO,
+ASAP, BioImagene, NDPA, SlideMaster) and SlideViewer's `Slidedat.ini` hold numbers as text,
+which an app might write in its user's locale, so the readers take each value whole:
+- **With a point:** `1234.5`, spaces around it allowed, as the C locale reads it, whatever
+  locale the process has set.
+- **With a decimal comma** (`1234,5`, one comma and no point): read as `1234.5`, and
+  reported once per document (`decimal-comma`, with how many and an example). No file in the
+  corpus has one yet; `1,234` is read as 1.234.
+- **Anything else** (`1234.5px`, `1,234.5`, `inf`): not a number. What needed it is left out
+  (a vertex, a slide's Âµm per pixel, a feature that has nothing left), and that's reported
+  once per document (`not-a-number`). Before 0.1.1 the readers took what came before the
+  first character that couldn't be part of a number (`1234,5` was 1234).
+
+Writers always write numbers with a point.
+
 ## Plain GeoJSON
 
 A `FeatureCollection` with the canonical features; the property bag goes through as-is.

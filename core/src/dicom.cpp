@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "internal.hpp"
 #include "wsiannotations/json.hpp"
 
 namespace wsiannotations::dicom {
@@ -400,11 +401,10 @@ std::vector<double> numbers(const Element* e) {
             // As the shortest decimal that reads back as the same float: 20.4, not 20.3999996.
             double d = x;
             if (std::isfinite(x)) {
-                char buf[32];
                 for (int p = 6; p <= 9; ++p) {
-                    std::snprintf(buf, sizeof buf, "%.*g", p, double(x));
-                    if (std::strtof(buf, nullptr) == x) {
-                        d = std::strtod(buf, nullptr);
+                    const std::string text = detail::cFormatG(double(x), p);
+                    if (detail::cStrtof(text.c_str(), nullptr) == x) {
+                        d = detail::cStrtod(text.c_str(), nullptr);
                         break;
                     }
                 }

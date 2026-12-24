@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "internal.hpp"
 #include "yyjson.h"
 
 namespace wsiannotations {
@@ -125,9 +126,7 @@ std::vector<Extra> extras(yyjson_val* obj, std::initializer_list<const char*> kn
 }
 
 std::string formatNumberId(double d) {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.17g", d);
-    return buf;
+    return detail::cFormatG(d, 17);
 }
 
 // "#rrggbb", [r, g, b] (extra values ignored), or QuPath's packed ARGB integer.
@@ -230,7 +229,7 @@ std::string jsonNumber(double d) {
 bool equalsIgnoringCase(const std::string& a, const char* b) {
     if (a.size() != std::strlen(b)) return false;
     for (size_t i = 0; i < a.size(); ++i)
-        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+        if (detail::asciiLower(static_cast<unsigned char>(a[i])) != detail::asciiLower(static_cast<unsigned char>(b[i])))
             return false;
     return true;
 }
@@ -369,7 +368,7 @@ Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now)
         } else if (yyjson_is_str(v)) {  // a number written as a string
             const std::string s = str(v);
             char* end = nullptr;
-            d = std::strtod(s.c_str(), &end);
+            d = detail::cStrtod(s.c_str(), &end);
             if (s.empty() || end != s.c_str() + s.size() || !std::isfinite(d)) return Verdict::Invalid;
             repaired = true;
         } else {
@@ -1252,7 +1251,7 @@ private:
         else if (c) warn("property-dropped", "creator " + toText(c) + " dropped: not a string", path + "/creator");
         if (yyjson_val* m = yyjson_obj_get(v, "method"); yyjson_is_str(m)) {
             std::string s = str(m);
-            for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            for (char& ch : s) ch = detail::asciiLower(static_cast<unsigned char>(ch));
             if (s == "manual" || s == "automatic" || s == "semiautomatic") {
                 p.method = s;
                 if (s != str(m)) warn("property-repaired", "method " + toText(m) + " repaired to \"" + s + "\"", path + "/method");
