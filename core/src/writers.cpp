@@ -49,11 +49,7 @@ const Extra* extraOf(const std::vector<Extra>& ex, const char* key) {
 }
 
 // Shortest round-trip text for a coordinate, as a plain decimal (no exponent).
-std::string num(double v) {
-    char buf[400];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::fixed);
-    return std::string(buf, r.ptr);
-}
+std::string num(double v) { return detail::plainDecimal(v); }
 
 std::string fixed(double v, int digits) {
     std::ostringstream o;

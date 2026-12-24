@@ -2,10 +2,10 @@
 // QGIS print it. 2D; Z and M are read and dropped. Read through readGeometry, so WKT loads
 // exactly what GeoJSON would.
 #include <cctype>
-#include <charconv>
 #include <cstring>
 #include <string>
 
+#include "internal.hpp"
 #include "wsiannotations/json.hpp"
 
 namespace wsiannotations {
@@ -181,9 +181,7 @@ private:
 };
 
 void putNumber(std::string& out, double v) {
-    char buf[64];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v);  // shortest that reads back the same
-    out.append(buf, r.ptr);
+    out += detail::shortestNumber(v);  // shortest that reads back the same
 }
 void putPoints(std::string& out, const std::vector<geometry::Point>& pts) {
     out += '(';

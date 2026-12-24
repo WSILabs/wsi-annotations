@@ -19,6 +19,14 @@ geometry::Ring rotated(geometry::Ring r, double cx, double cy, double rotation);
 // the form has none. False for anything else.
 bool dsaColor(const std::string& s, Rgb* rgb, double* alpha);
 
+// The shortest text that reads back as v, as std::to_chars(v) writes it (the plain overload:
+// fixed or scientific, whichever is shorter, fixed on a tie) and as
+// std::to_chars(v, chars_format::fixed) does (`plainDecimal`: never an exponent).
+// Independent of the locale, and of std::to_chars for doubles, which macOS's libc++ has only
+// from 13.3 (pip can't tell 13.3 from 13.0, so the wheels mustn't need it).
+std::string shortestNumber(double v);
+std::string plainDecimal(double v);
+
 // A polygon with holes as one open ring, each hole joined to the outline by a cut walked in
 // and back out (COCO's polygons have no holes). Fills the same under even-odd and nonzero.
 geometry::Ring keyhole(const geometry::Polygon& poly);
