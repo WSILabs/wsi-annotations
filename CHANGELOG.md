@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2026-12-24)
 
 **Go bindings** (#65; [docs/go.md](docs/go.md)). The package `wsiannotations` in `go/`,
 of the module `github.com/wsilabs/wsi-annotations` (tagged with the library's versions):
