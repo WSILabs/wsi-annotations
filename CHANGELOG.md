@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.4 (unreleased)
+## 0.1.4 (2026-12-24)
 
 **Groups as classes** (formats.md, "Groups as classes"). Aperio and HALO layers and ASAP
 groups are sometimes what a feature is ("Tumor") and sometimes how the work was organized
@@ -13,6 +13,10 @@ Python: `groups_as_classes=True`; Go: `ReadOptions.GroupsAsClasses`), makes each
 a class of its name as well as a layer, and gives the class to its features that have none.
 The classes have no color, so features look as before. Without the option, files read as
 before.
+
+**Decimals in DICOM text on older C runtimes.** The library no longer needs `_strtof_l`,
+which older MinGW runtimes (msvcrt) lack, so the Go package now links statically with
+them; DICOM's float text is read like every other number.
 
 ## 0.1.3 (2026-12-24)
 
