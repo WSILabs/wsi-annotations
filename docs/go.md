@@ -1,6 +1,6 @@
-# Using wsi-annotations from Go
+# Using wsiannotations from Go
 
-The package `wsiannotations` (module `github.com/wsilabs/wsi-annotations`, folder `go/`)
+The package `wsiannotations` (module `github.com/wsilabs/wsiannotations`, folder `go/`)
 is Go bindings over the C library, `libwsiannotations`: it reads every format the library
 reads, writes the ones it writes, and has the geometry Go users have needed so far. The
 rest of the C API ([wsiannotations.h](../capi/include/wsiannotations.h)) follows as Go
@@ -9,11 +9,11 @@ users need it.
 ## Installing
 
 ```
-go get github.com/wsilabs/wsi-annotations@v0.1.2
+go get github.com/wsilabs/wsiannotations@v0.1.3
 ```
 
 ```go
-import wsiannotations "github.com/wsilabs/wsi-annotations/go"
+import wsiannotations "github.com/wsilabs/wsiannotations/go"
 ```
 
 There is no library to install first: cgo compiles it from the module's sources, so

@@ -28,7 +28,7 @@ DIGITS = 6  # coordinates are rounded to 1e-6 px, well inside the comparison tol
 # ---- shared helpers -------------------------------------------------------------
 
 def ellipse_ring(cx, cy, rx, ry):
-    """openscope-qt's ring: 128 segments from east, clockwise on screen (y down),
+    """openscope's ring: 128 segments from east, clockwise on screen (y down),
     scaled so the polygon's area equals the true ellipse's, closed."""
     n = ELLIPSE_SEGMENTS
     k = math.sqrt(2 * math.pi / (n * math.sin(2 * math.pi / n)))

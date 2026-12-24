@@ -251,7 +251,7 @@ FormatWriteResult writeCoco(const Document& doc, const CocoOptions& o) {
     yyjson_mut_val* root = yyjson_mut_obj(md);
     yyjson_mut_doc_set_root(md, root);
     yyjson_mut_val* info = yyjson_mut_obj(md);
-    yyjson_mut_obj_add_str(md, info, "description", "Exported by wsi-annotations");
+    yyjson_mut_obj_add_str(md, info, "description", "Exported by wsiannotations");
     yyjson_mut_obj_add_val(md, root, "info", info);
     yyjson_mut_obj_add_val(md, root, "licenses", yyjson_mut_arr(md));
     yyjson_mut_val* images = yyjson_mut_arr(md);

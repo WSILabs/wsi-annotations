@@ -11,7 +11,7 @@ recompute (Aperio's stored Length and Area). Readers map everything a format has
 canonical meaning in `properties`.
 
 Status: the formats documented here (Aperio XML, NDPA) come from their specs. Plain
-GeoJSON, QuPath and wsi-viewer come from what openscope-qt and wsi-viewer read and write.
+GeoJSON, QuPath and wsi-viewer come from what openscope and wsi-viewer read and write.
 The rest are still to research. Every row is to be confirmed against corpus files.
 
 **Key:** ✓ native · ~ partial or approximated (see notes) · ✗ not representable ·
@@ -104,7 +104,7 @@ A `FeatureCollection` with the canonical features; the property bag goes through
   it has no name or shares one with another layer); the class's color on each feature's
   `classification` (there's no class list to hold it), so a reader adds the classes back
   with their colors; and the layer's color as the feature's `color` when it has no class or
-  color of its own (what openscope-qt does, so other apps keep the look). A feature that
+  color of its own (what openscope does, so other apps keep the look). A feature that
   already has a `layer` property keeps it.
 - **On read:** features with a `layer` string go to a layer of that name, in the order the
   names first appear, and lose the property (the layer holds it); the rest go to one layer

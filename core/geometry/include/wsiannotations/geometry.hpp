@@ -2,7 +2,7 @@
 //
 // No I/O, threads or platform code, so this module also builds with Emscripten for the
 // browser. Coordinates are level-0 pixels (doubles); Clipper2 works on integers, so they
-// are scaled by kScale, the same constant in every target and in openscope-qt.
+// are scaled by kScale, the same constant in every target and in openscope.
 //
 // Distances and measurements can be in pixels (the default) or in µm (Units::microns),
 // with the slide's µm per pixel. With non-square pixels a µm operation works in µm space,
@@ -15,7 +15,7 @@
 
 namespace wsiannotations::geometry {
 
-// Clipper64 units per level-0 pixel: 1/256 px resolution, as openscope-qt uses.
+// Clipper64 units per level-0 pixel: 1/256 px resolution, as openscope uses.
 inline constexpr double kScale = 256;
 // Operations on Clipper2 throw std::invalid_argument for a coordinate beyond about 2e15 px
 // (or NaN), which its 64-bit integers can't hold with room to work; offset and buffer also
@@ -68,7 +68,7 @@ struct BufferOptions {
 // ---- booleans ----
 // Each polygon is read even-odd on its own, so ring orientation doesn't matter and holes
 // stay holes; overlapping polygons merge (NonZero). Results have outer rings with their
-// holes; islands inside holes are polygons of their own. As openscope-qt.
+// holes; islands inside holes are polygons of their own. As openscope.
 
 // The union of every polygon in `all`.
 MultiPolygon unite(const std::vector<MultiPolygon>& all);
@@ -89,7 +89,7 @@ MultiPolygon buffer(const Line& line, double distance, const BufferOptions& opti
 // ---- simplify ----
 
 // Fewer vertices, each within `tolerance` of the original (Ramer-Douglas-Peucker on
-// Clipper2's integers), then tidied so the rings don't cross. As Clipper2 (and openscope-qt),
+// Clipper2's integers), then tidied so the rings don't cross. As Clipper2 (and openscope),
 // a path of fewer than 4 points is left as it is.
 MultiPolygon simplify(const MultiPolygon& a, double tolerance, const Units& units = {});
 Line simplify(const Line& line, double tolerance, const Units& units = {});
@@ -97,7 +97,7 @@ Line simplify(const Line& line, double tolerance, const Units& units = {});
 // ---- split ----
 
 // Cuts the polygons along the lines: each line is buffered by a hair (kCutWidth px) and
-// subtracted, as openscope-qt does, but with square ends, so the cut reaches a hair past
+// subtracted, as openscope does, but with square ends, so the cut reaches a hair past
 // the line's ends and a line drawn exactly to a boundary still cuts (a band split along
 // the line it was buffered from). Lines that don't cross an area leave it whole.
 inline constexpr double kCutWidth = 0.05;
@@ -261,7 +261,7 @@ struct Validity {
 };
 Validity validity(const MultiPolygon& areas);
 
-// Valid areas covering what the input encloses, read as every operation (and openscope-qt)
+// Valid areas covering what the input encloses, read as every operation (and openscope)
 // reads areas: each polygon's rings even-odd (a bow tie becomes two triangles; a hole
 // crossing its shell adds its outside part), then the parts merged (overlapping parts
 // count once). In shapely's terms, its "linework" make_valid on each part, then a union.

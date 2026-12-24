@@ -17,15 +17,15 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Question | Decision |
 |----------|----------|
 | What the library is for | Reading and writing every annotation format through one model. Shape operations are an optional extra. |
-| Partial use | An app may use only the model and I/O and keep its own geometry. openscope-qt keeps its own Clipper2 code for its interactive tools, built against the library's Clipper2. |
+| Partial use | An app may use only the model and I/O and keep its own geometry. openscope keeps its own Clipper2 code for its interactive tools, built against the library's Clipper2. |
 | Operations nobody has thought of | Interop rather than plugins: hand geometry to the libraries people already use and take the result back without losing properties, classes or layers. That means `__geo_interface__`/shapely in Python, and WKB and GeoJSON in the C API and Go. |
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
 | Slidebox (web) | Import, export and batch operations run server side through the library; the browser speaks canonical GeoJSON. Interactive editing (brush and eraser, cutting along a line, live buffers) is probably coming (2026-11-30) and needs geometry in the browser, since a server round trip per mouse move is too slow: the library's geometry module, built with Emscripten, so browser and server run the same Clipper2. Never a separate JavaScript geometry library, and no file readers in the browser. |
-| Geometry engine | **Clipper2**, not GEOS (2026-11-30). GEOS is GIS software (a port of JTS, LGPL 2.1); Clipper2 is built for clipping and offsetting drawn shapes, works on integers (no rounding failures, which the prior art hit in GEOS: `poly.buffer(-0.1)` to keep polygonize working), is Boost-licensed (static linking and WASM are free of conditions) and is what openscope-qt uses. What GEOS has and Clipper2 doesn't is added on top, starting with what the prior-art Python code used (step 4, operations); more as needed. Python users reach the rest of GEOS through shapely. |
-| Core language | **C++**, over Clipper2 vendored (2.0.1 when decided; 3.0.0 from PolyClipping since #54, after the original repository was archived), behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope-qt's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs. |
-| Layers and classes | **Separate concepts, both kept** (2026-12-02). A class is what a feature *is* (tumor, stroma: meaning, ML labels, codes); a layer is how the work is organized and where it came from (who or what drew it, which pass or model run), and is also a display group (visibility, lock, order). The same class appears in many layers and a layer holds many classes. Apps may hide either or both for a simpler experience (openscope-qt, by a setting: one layer, no classes, or neither, turned back on at any time or case by case); hiding is presentation only, so the file keeps both and nothing is lost. |
-| Library repo | This one, `wsi-annotations`, created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
+| Geometry engine | **Clipper2**, not GEOS (2026-11-30). GEOS is GIS software (a port of JTS, LGPL 2.1); Clipper2 is built for clipping and offsetting drawn shapes, works on integers (no rounding failures, which the prior art hit in GEOS: `poly.buffer(-0.1)` to keep polygonize working), is Boost-licensed (static linking and WASM are free of conditions) and is what openscope uses. What GEOS has and Clipper2 doesn't is added on top, starting with what the prior-art Python code used (step 4, operations); more as needed. Python users reach the rest of GEOS through shapely. |
+| Core language | **C++**, over Clipper2 vendored (2.0.1 when decided; 3.0.0 from PolyClipping since #54, after the original repository was archived), behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs. |
+| Layers and classes | **Separate concepts, both kept** (2026-12-02). A class is what a feature *is* (tumor, stroma: meaning, ML labels, codes); a layer is how the work is organized and where it came from (who or what drew it, which pass or model run), and is also a display group (visibility, lock, order). The same class appears in many layers and a layer holds many classes. Apps may hide either or both for a simpler experience (openscope, by a setting: one layer, no classes, or neither, turned back on at any time or case by case); hiding is presentation only, so the file keeps both and nothing is lost. |
+| Library repo | This one, `wsiannotations` (`wsi-annotations` until 2026-12-24, like `wsireader` and `wsitools` since), created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
 
 ## Consumers
 
@@ -33,7 +33,7 @@ Expected in the next few months:
 
 | Consumer | Language | Uses |
 |----------|----------|------|
-| openscope-qt | C++ (`wsiannotations_core`) | I/O and model; keeps its own geometry |
+| openscope | C++ (`wsiannotations_core`) | I/O and model; keeps its own geometry |
 | Slidebox | server side | I/O and occasional operations |
 | Slidebox editing (probable) | browser (WASM) | Geometry only, for interactive editing |
 | Python tooling (e.g. wsi-annotation-tools) | Python | I/O, model, operations, shapely interop |
@@ -43,7 +43,7 @@ Expected in the next few months:
 
 ### 1. Canonical model spec: [model.md](model.md)
 
-- [x] First draft from what openscope-qt reads and writes today.
+- [x] First draft from what openscope reads and writes today.
 - [x] Settle the open questions in model.md (draft 1, 2026-11-29).
 - [x] A JSON Schema for the document ([schema/](schema/README.md)), checked against the corpus
       by `schema/validate.py`, with the rules the schema can't express (2026-11-29).
@@ -81,7 +81,7 @@ own implementation.
 ### 3. Spike: is pure-Go Clipper2 good enough?
 
 [bolom009/go-clipper2](https://pkg.go.dev/github.com/bolom009/go-clipper2) claims to be a
-pure-Go port of Clipper2, the engine openscope-qt uses. Go's other options buffer only
+pure-Go port of Clipper2, the engine openscope uses. Go's other options buffer only
 through GEOS via cgo.
 
 - [x] Correctness: Clipper2's own test cases and generated cases (random, openscope-style,
@@ -105,7 +105,7 @@ speed is close to C++'s. Details and the harness: [spike/clipper2-ports/](spike/
       `clipper2` (over the C++), `i_overlay`.
 - [x] Decide: **C++** (2026-11-30). The Rust ports were close to C++ but not exact, and
       Rust would have been an island: WSILabs has no other Rust project (and no
-      coherent cross-platform Rust GUI toolkit). C++ shares openscope-qt's
+      coherent cross-platform Rust GUI toolkit). C++ shares openscope's
       language and Clipper2, and the vcpkg/MinGW pipeline opentile-go already uses for
       C++ codecs. The cost is memory safety on untrusted files, covered by fuzzing every
       reader and running tests under sanitizers. Dropped as moot: tracing the Rust ports'
@@ -137,13 +137,13 @@ Speed: on 10k-vertex smooth outlines everything takes milliseconds (`clipper2-rs
 | | Go | Rust | C++ |
 |---|---|---|---|
 | Geometry | go-clipper2, fixed in a fork of ours | `clipper2-rs` or `clipper2-rust` | Clipper2 2.0.1, vendored |
-| Parity with openscope-qt | Only after the fork's fixes | Every openscope-style case exact; ~10% of random self-intersecting cases close, not exact | Always |
+| Parity with openscope | Only after the fork's fixes | Every openscope-style case exact; ~10% of random self-intersecting cases close, not exact | Always |
 | Safety on untrusted files | Memory safe | Memory safe | Fuzzing and sanitizers in CI |
 | C API | cgo `c-shared`, like libopentile | cbindgen header | Hand-written header |
 | Python | Over the C API | PyO3, maturin wheels | nanobind, cibuildwheel |
 | Go consumers | Native | cgo, statically linked, like opentile-go's codecs (below) | The same; could be a vcpkg port |
-| Beside libopentile in one process (openscope-qt, Python) | Two Go runtimes in one process | No conflict | No conflict |
-| openscope-qt | C API | C API | C++ or C API |
+| Beside libopentile in one process (openscope, Python) | Two Go runtimes in one process | No conflict | No conflict |
+| openscope | C API | C API | C++ or C API |
 | WASM | Possible, large | Native target | Emscripten |
 | Build and release | Go plus cgo and vcpkg, as opentile-go already is | cargo, plus the existing cgo/vcpkg setup for Go consumers | CMake and vcpkg, the same setup as the codecs |
 
@@ -183,7 +183,7 @@ same kind, not a new burden:
 This weakens the Go option's main argument: "one toolchain shared with opentile-go" is
 already Go plus cgo plus vcpkg, and a Rust or C++ library fits it about as well. It also
 adds a point against a Go core: if `libwsiannotations` were a Go `c-shared` library like
-`libopentile`, openscope-qt and Python processes using both bindings would load two Go
+`libopentile`, openscope and Python processes using both bindings would load two Go
 runtimes into one process, which is known to be fragile (not tested here). A Rust or C++
 library sits beside `libopentile` without that problem.
 
@@ -216,7 +216,7 @@ the Emscripten and wheel builds then need nothing but a compiler.
   slow or awkward.)
 - **Browser.** Geometry only: no readers, so the browser never parses files, and the
   bundle stays small. Coordinates cross as flat `Float64Array` rings in level-0 pixels.
-  Same Clipper2 code as the server and openscope-qt.
+  Same Clipper2 code as the server and openscope.
   - *Possible later (2026-12-05):* a second, optional module with the readers and writers,
     for hosts with no server to convert files (wsi-viewer on its own, the PowerPoint
     add-in). Measured at `-Oz`: geometry alone is 226 KB of wasm (83 KB gzip); readers and
@@ -224,7 +224,7 @@ the Emscripten and wheel builds then need nothing but a compiler.
     separate module keeps geometry-only hosts at today's size. Not built for now:
     wsi-viewer reads and writes canonical JSON, and hosts convert vendor files.
 - **One integer scale everywhere.** Clipper2 works on integers; the scale from level-0
-  pixels to Clipper64 units (openscope-qt uses 256 per pixel) is a library constant, the
+  pixels to Clipper64 units (openscope uses 256 per pixel) is a library constant, the
   same in every target, so the browser and the server give identical results.
 - **No feature lands in the core alone.** Each one comes with its C API, its Python
   binding, its JS binding if it's geometry, and corpus tests, in the same change.
@@ -290,7 +290,8 @@ Steps:
       is which is the caller's logic, with a predicate. The corpus has the band split as a
       fixture (`split/band-along-its-line`).
 - [x] Go bindings (2026-12-24, #65, for wsitools' `sparsify --mask`): `go/`, package
-      `wsiannotations` of the module `github.com/wsilabs/wsi-annotations`. Reading (any
+      `wsiannotations` of the module `github.com/wsilabs/wsiannotations` (in 0.1.2 alone,
+      `github.com/wsilabs/wsi-annotations`, before the rename). Reading (any
       format, issues), layers and features (properties, class, geometry), writing, geometry
       from and to GeoJSON, WKT and WKB, and the operations wsitools needs (union, offset,
       buffer, make-valid, bounds, predicates, clipping to a rectangle); the rest of the C
@@ -381,7 +382,7 @@ writer, once there's output to check and corpus samples to derive it from:
 
 ### 6. Adoption
 
-- [x] openscope-qt switches its file I/O to the library (2026-12-05, WSILabs/openscope-qt#17,
+- [x] openscope switches its file I/O to the library (2026-12-05, WSILabs/openscope-qt#17,
       closing #2): every format the library reads and writes, pinned to `spec-1.0`, with
       the library's Clipper2 in place of its vendored copy; the pin moved to the class-color
       writers on 2026-12-06 (WSILabs/openscope-qt#20). Later: move its
@@ -389,7 +390,7 @@ writer, once there's output to check and corpus samples to derive it from:
 - [x] wsi-viewer reads and writes the canonical document, spec 1.0, without loss
       (2026-12-05, WSILabs/wsi-viewer#9, 0.2.0). Its open issues: no UI for a class's color
       (wsi-viewer#12), and locked layers still take new features (wsi-viewer#10). Its hosts
-      follow: openscope (WSILabs/openscope#36, #3) and Slidebox.
+      follow: openscope-webgpu (WSILabs/openscope-webgpu#36, #3), then called openscope, and Slidebox.
 - Slidebox: server side, as above.
 - Python tools and Go services move over as they're touched.
 

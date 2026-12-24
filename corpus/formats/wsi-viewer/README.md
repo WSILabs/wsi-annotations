@@ -1,6 +1,6 @@
 # wsi-viewer layers
 
-Layer documents written by wsi-viewer, or by openscope-qt (**Export > wsi-viewer layers**, and its autosave files). The canonical model is built on this format.
+Layer documents written by wsi-viewer, or by openscope (**Export > wsi-viewer layers**, and its autosave files). The canonical model is built on this format.
 
 **Slide:** `CMU-1-Small-Region.svs`, linked into this folder by `python tools/fetch_slides.py` (never committed).
 

@@ -1,4 +1,4 @@
-/* libwsiannotations: the C API of the wsi-annotations library.
+/* libwsiannotations: the C API of the wsiannotations library.
  *
  * Conventions:
  * - Enums are 32-bit (each has a *_FORCE_32BIT_ value, never valid as an argument), so any
@@ -350,7 +350,7 @@ WSIANNOTATIONS_API wsiannotations_status wsiannotations_remove_small_pieces(
     const wsiannotations_geometry* g, double min_area, const wsiannotations_units* units,
     wsiannotations_geometry** out);
 
-/* Cuts areas along lines (each a LineString or MultiLineString), as openscope-qt does: the
+/* Cuts areas along lines (each a LineString or MultiLineString), as openscope does: the
  * lines are buffered by a hair (0.05 px) and subtracted. The cut reaches a hair past the
  * lines' ends, so a line drawn exactly to a boundary still cuts through it. */
 WSIANNOTATIONS_API wsiannotations_status wsiannotations_split(

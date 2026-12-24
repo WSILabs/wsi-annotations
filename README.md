@@ -1,8 +1,8 @@
-# wsi-annotations
+# wsiannotations
 
 One annotation model for whole-slide images, readers and writers for the vendor formats,
 and the conformance corpus they're tested against: the shared annotation library for
-WSILabs apps (openscope-qt, wsi-viewer and others).
+WSILabs apps (openscope, wsi-viewer and others).
 
 Status: a C++ core over Clipper2 3.0.0, with three targets, the C library
 `libwsiannotations`, the Python package `wsiannotations` and a browser build of the
@@ -42,7 +42,7 @@ go test ./go/                                                           # Go pac
 ## Contents
 
 - [docs/python.md](docs/python.md): using the library from Python, by example. The
-  examples run as tests. The [Python reference](https://wsilabs.github.io/wsi-annotations/)
+  examples run as tests. The [Python reference](https://wsilabs.github.io/wsiannotations/)
   is generated from the docstrings.
 - [docs/go.md](docs/go.md): using the library from Go.
 - [CHANGELOG.md](CHANGELOG.md): what each release has.

@@ -3,7 +3,7 @@
 **Status:** spec 1.0, tagged `spec-1.0` on 2026-12-04. Draft 1 (2026-11-29) settled the
 questions left open in draft 0, and the 1.0 scope (classes and layers, codes, provenance,
 colors) was settled on 2026-12-04; see [Decisions](#decisions). It started from what
-openscope-qt reads and writes: QuPath's GeoJSON conventions plus wsi-viewer's layer
+openscope reads and writes: QuPath's GeoJSON conventions plus wsi-viewer's layer
 documents. Every app should be able to read and write it without loss. Later changes are
 minor versions that only add optional keys ([Versioning](#versioning)). The written form is
 also a JSON Schema, [schema/](schema/README.md).
@@ -55,7 +55,7 @@ A canonical document is a JSON object. Its layer list is wsi-viewer's:
 | `slide` | object | Optional: the slide's geometry, so formats in physical units convert without the slide at hand. See [Slide geometry](#slide-geometry). |
 | `classes` | array | The document's class list, in display order. Optional. |
 | `layers` | array | The layers, in drawing order (the first is drawn first, at the bottom). Required, and may be empty. |
-| anything else | any | Kept as-is (for example openscope-qt's `openscope` block in autosave files). |
+| anything else | any | Kept as-is (for example openscope's `openscope` block in autosave files). |
 
 ### Classes and layers
 
@@ -197,7 +197,7 @@ than WGS 84):
 
 - A string, **unique within the document** (across all layers). Readers turn numeric ids
   into strings (`'g'`, 17 digits).
-- openscope-qt generates `<tool>_<epoch ms>` (wsi-viewer style), for example
+- openscope generates `<tool>_<epoch ms>` (wsi-viewer style), for example
   `polygon_1764400000123`.
 - **Missing id:** readers generate one in the same style. For tests, readers can count
   generated ids from 0 instead of the clock (`polygon_0`, `line_1`, …; the library's
@@ -235,17 +235,17 @@ writers write it back.** These are the ones with a defined meaning:
 | `description` | string | NDPA, QuPath | Free text about the feature (NDPA's `details`, QuPath's description in `metadata`). |
 | `classification` | `{name}` | QuPath | The feature's class, by name. Its color is the class list's (see [Classes](#classes)). |
 | `color` | string | QuPath | `#rrggbb`. The feature's own color, above its class's and its layer's. |
-| `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope-qt keeps them but doesn't use them yet. |
+| `fillOpacity`, `strokeWidth` | number | wsi-viewer | Per-feature overrides of the layer's values. openscope keeps them but doesn't use them yet. |
 | `isLocked` | bool | QuPath | The feature can't be edited or deleted. |
 | `objectType` | string | QuPath | `"annotation"` or `"detection"`. The QuPath GeoJSON writer adds `"annotation"` when it's missing, so QuPath imports the file. Its presence marks a feature, and a file, as QuPath's. |
-| `created` | string | openscope-qt | When it was made: ISO 8601, UTC, milliseconds. |
-| `type` | string | openscope-qt | What a line is: `"arrow"` (head at the last position, unless `arrowhead` says otherwise) or `"measure"` (drawn with end ticks and its length). Absent for plain features. |
+| `created` | string | openscope | When it was made: ISO 8601, UTC, milliseconds. |
+| `type` | string | openscope | What a line is: `"arrow"` (head at the last position, unless `arrowhead` says otherwise) or `"measure"` (drawn with end ticks and its length). Absent for plain features. |
 | `arrowhead` | string | QuPath | With `type: "arrow"`: where its heads are, `"end"` (the last position; the default, so usually absent), `"start"` (the first) or `"both"`. Formats whose arrows have one head at a fixed end get a start arrow reversed (the same picture) and lose the second head of a both (reported). |
-| `arrowSize` | number | openscope-qt | Arrowhead size in screen px, 4–30, default 15. |
-| `markerShape` | string | openscope-qt | Point marker: `"circle"` (default), `"square"`, `"diamond"`, `"cross"`. |
-| `markerSize` | number | openscope-qt | Point marker size in screen px, 4–24, default 10. |
-| `radius` | number | openscope-qt | Shape hint: the polygon is a circle of this radius (level-0 px). |
-| `shape` | string | openscope-qt, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
+| `arrowSize` | number | openscope | Arrowhead size in screen px, 4–30, default 15. |
+| `markerShape` | string | openscope | Point marker: `"circle"` (default), `"square"`, `"diamond"`, `"cross"`. |
+| `markerSize` | number | openscope | Point marker size in screen px, 4–24, default 10. |
+| `radius` | number | openscope | Shape hint: the polygon is a circle of this radius (level-0 px). |
+| `shape` | string | openscope, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
 | `unclosed` | array of integers | Aperio, HALO | Shape hint: which of a polygon's rings are drawn without their closing side (see [Shape hints](#shape-hints)). |
 | `negative` | bool | Aperio, HALO, BioImagene | An exclusion: the feature's area is taken out of its layer's other regions, as Aperio's and HALO's negative regions are. Readers make a negative region inside a polygon of its layer a hole of that polygon, and mark the rest `negative: true`. Absent means false. The library's geometry operations don't apply it yet: they see the feature as drawn. |
 
@@ -375,11 +375,11 @@ it, and a document can carry it in an optional `slide` block:
 - A reader given a newer major version reports it and either stops or reads best effort
   (the app chooses). It never writes that version back.
 - A file without `wsiAnnotations` is read as 1.0. That covers today's wsi-viewer and
-  openscope-qt files, and plain GeoJSON.
+  openscope files, and plain GeoJSON.
 
 ## Gaps in today's apps
 
-**openscope-qt:**
+**openscope:**
 
 - It keeps unknown feature properties, but not unknown document or layer keys.
 - It writes no `wsiAnnotations` block and no `slide` block.

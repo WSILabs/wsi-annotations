@@ -204,7 +204,7 @@ TEST_CASE("simplify drops vertices within the tolerance") {
     CHECK(simplify(three, 0.5).size() == 3);  // Clipper2 leaves paths under 4 points as they are
 }
 
-TEST_CASE("split along a line, as openscope-qt cuts") {
+TEST_CASE("split along a line, as openscope cuts") {
     const MultiPolygon sq{{rect(0, 0, 10, 10)}};
     MultiPolygon two = splitByLines(sq, {Line{{5, -1}, {5, 11}}});
     CHECK(two.size() == 2);
