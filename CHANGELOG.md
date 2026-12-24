@@ -30,6 +30,12 @@ such as `20.5` as 20 (Aperio, ASAP). In a single-byte locale such as ISO 8859-1 
 UTF-8 names when lowering or trimming them. Numbers and characters are now handled as in
 the C locale whatever the process's, and the corpus is run in a German locale in CI too.
 
+**Numbers in XML read whole** (formats.md, "Numbers"). The XML and INI readers took what
+came before the first character that couldn't be part of a number, so `1234,5`, as an app
+might write it in a German locale, was read as 1234 without a word. A decimal comma is now
+read as a point and reported (`decimal-comma`); any other value that isn't wholly a number
+is left out and reported (`not-a-number`).
+
 ## 0.1.0 (2026-12-14)
 
 The first release, under the PolyForm Noncommercial License 1.0.0: free for noncommercial

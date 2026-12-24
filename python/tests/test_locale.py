@@ -64,3 +64,34 @@ def test_a_comma_locale_reads_and_writes_as_the_c_locale_does(path, request):
     want = outputs(path)
     request.getfixturevalue("comma_locale")
     assert outputs(path) == want
+
+
+def aperio(vertices, mpp="0.499000"):
+    rows = "".join(f'<Vertex X="{x}" Y="{y}" Z="0"/>' for x, y in vertices)
+    return (f'<Annotations MicronsPerPixel="{mpp}"><Annotation Id="1" Type="4" LineColor="65280">'
+            f'<Regions><Region Id="1" Type="0"><Vertices>{rows}</Vertices></Region></Regions>'
+            '</Annotation></Annotations>')
+
+
+def coordinates(doc):
+    j = json.loads(doc.to_json())
+    return [[tuple(p) for p in f["geometry"]["coordinates"][0]] for f in j["layers"][0]["features"]["features"]]
+
+
+def test_a_decimal_comma_is_read_as_a_point_and_reported():
+    # As an app may write numbers in a German locale.
+    doc = wa.Document.from_data(aperio([("1234,5", "20,25"), ("1300", "20"), ("1300,75", "90")], mpp="0,499"))
+    assert coordinates(doc) == [[(1234.5, 20.25), (1300, 20), (1300.75, 90), (1234.5, 20.25)]]
+    assert json.loads(doc.to_json())["slide"]["mppX"] == 0.499
+    assert [(i.code, i.message) for i in doc.issues] == [
+        ("decimal-comma", '4 numbers written with a decimal comma ("0,499"), read as decimal points')]
+
+
+def test_a_value_that_isnt_a_whole_number_is_left_out_and_reported():
+    # Before 0.1.1 "1234.5px" was read as 1234.5 and "1,234.5" as 1: what came before the
+    # first character that couldn't be part of a number.
+    doc = wa.Document.from_data(aperio([(" 10 ", "20"), ("1234.5px", "20"), ("1,234.5", "20"), ("30", "40"),
+                                        ("10", "90")]))
+    assert coordinates(doc) == [[(10, 20), (30, 40), (10, 90), (10, 20)]]
+    assert [(i.code, i.message) for i in doc.issues] == [
+        ("not-a-number", '2 values that should be numbers but aren\'t ("1234.5px"); what needed them was left out')]

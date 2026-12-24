@@ -128,11 +128,34 @@ std::string trim(std::string s) {
     return s;
 }
 
-double toNumber(const char* text, bool* ok) {
-    char* end = nullptr;
-    const double v = detail::cStrtod(text, &end);
-    *ok = end != text && std::isfinite(v);
-    return v;
+// A number: the whole value but for spaces around it, as the C locale reads it (whatever
+// the process's locale), and finite. With decimalComma, a value with one comma and no point
+// is read with the comma as its decimal point (1234,5), and *comma says so.
+double parseNumber(const char* text, bool* ok, bool decimalComma = false, bool* comma = nullptr) {
+    std::string s = trim(text);
+    *ok = false;
+    if (comma) *comma = false;
+    const auto whole = [](const std::string& t, double* v) {
+        char* end = nullptr;
+        *v = detail::cStrtod(t.c_str(), &end);
+        return !t.empty() && end == t.c_str() + t.size() && std::isfinite(*v);
+    };
+    double v = 0;
+    if (whole(s, &v)) {
+        *ok = true;
+        return v;
+    }
+    const size_t c = s.find(',');
+    if (decimalComma && c != std::string::npos && s.find(',', c + 1) == std::string::npos &&
+        s.find('.') == std::string::npos) {
+        s[c] = '.';
+        if (whole(s, &v)) {
+            *ok = true;
+            *comma = true;
+            return v;
+        }
+    }
+    return 0;
 }
 
 // openscope-qt's ring: 128 segments from east, clockwise on screen (y down), scaled so the
@@ -204,6 +227,42 @@ void applySlide(Document* doc, const ReadOptions& o, std::vector<Issue>* issues)
 void warn(std::vector<Issue>* issues, std::string code, std::string message, std::string path) {
     issues->push_back({Issue::Severity::Warning, std::move(code), std::move(message), std::move(path)});
 }
+
+// The numbers of an XML or INI file (formats.md, "Numbers"), each value whole. A decimal
+// comma (1234,5), as an app may write numbers in a locale that has one, is read as a point;
+// those and the values that aren't numbers at all are reported, once each per document.
+class Numbers {
+public:
+    double operator()(const char* text, bool* ok) {
+        bool comma = false;
+        const double v = parseNumber(text, ok, true, &comma);
+        if (comma && !commas_++) commaExample_ = example(text);
+        if (!*ok && !trim(text).empty() && !bad_++) badExample_ = example(text);
+        return v;
+    }
+
+    void report(std::vector<Issue>* issues) const {
+        if (commas_)
+            warn(issues, "decimal-comma",
+                 count(commas_, "number") + " written with a decimal comma" + commaExample_ + ", read as decimal points", "");
+        if (bad_)
+            warn(issues, "not-a-number",
+                 count(bad_, "value") + " that should be numbers but aren't" + badExample_ + "; what needed them was left out", "");
+    }
+
+private:
+    // The value quoted, if it's short printable ASCII.
+    static std::string example(const char* text) {
+        const std::string s = trim(text);
+        if (s.size() > 40 || std::any_of(s.begin(), s.end(), [](char c) { return c < 0x20 || c > 0x7E; })) return "";
+        return " (\"" + s + "\")";
+    }
+    static std::string count(size_t n, const char* what) {
+        return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
+    }
+    size_t commas_ = 0, bad_ = 0;
+    std::string commaExample_, badExample_;
+};
 
 // Feature and layer ids unique within the document (model.md): the first keeps its id, a
 // later one gets a suffix, and the change is reported.
@@ -461,13 +520,14 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
     const pugi::xml_node root = x.child("Annotations");
     if (!root) throw ReadError("not Aperio XML: no <Annotations>", "not-a-document");
     ReadResult r;
+    Numbers numbers;
     Document& doc = r.document;
     doc.extra.push_back({"aperio", Obj().add("attributes", attributes(root)).json()});
 
     // MicronsPerPixel, unless the slide says.
     if (const pugi::xml_attribute mpp = root.attribute("MicronsPerPixel")) {
         bool ok = false;
-        const double v = toNumber(mpp.value(), &ok);
+        const double v = numbers(mpp.value(), &ok);
         if (ok && v > 0) {
             Slide s;
             s.mppX = v;
@@ -509,7 +569,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
             geometry::Ring v;
             for (const pugi::xml_node vx : reg.child("Vertices").children("Vertex")) {
                 bool okx = false, oky = false;
-                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                const double px = numbers(vx.attribute("X").value(), &okx), py = numbers(vx.attribute("Y").value(), &oky);
                 if (okx && oky) v.push_back({px, py});
             }
             if (v.empty()) {
@@ -566,6 +626,7 @@ ReadResult readAperio(std::string_view xml, const ReadOptions& options) {
         assemble(pending, "aperio", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -577,6 +638,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
     const pugi::xml_node root = x.child("Annotations");
     if (!root) throw ReadError("not HALO XML: no <Annotations>", "not-a-document");
     ReadResult r;
+    Numbers numbers;
     Document& doc = r.document;
     if (root.first_attribute()) doc.extra.push_back({"halo", Obj().add("attributes", attributes(root)).json()});
     applySlide(&doc, options, &r.issues);
@@ -600,7 +662,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
             geometry::Ring v;
             for (const pugi::xml_node vx : reg.child("Vertices").children("V")) {
                 bool okx = false, oky = false;
-                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                const double px = numbers(vx.attribute("X").value(), &okx), py = numbers(vx.attribute("Y").value(), &oky);
                 if (okx && oky) v.push_back({px, py});
             }
             if (v.empty()) {
@@ -642,6 +704,7 @@ ReadResult readHalo(std::string_view xml, const ReadOptions& options) {
         assemble(pending, "halo", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -667,6 +730,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
     const pugi::xml_node root = x.child("ASAP_Annotations");
     if (!root) throw ReadError("not ASAP XML: no <ASAP_Annotations>", "not-a-document");
     ReadResult r;
+    Numbers numbers;
     Document& doc = r.document;
     applySlide(&doc, options, &r.issues);
     const Rgb asapYellow{0xF4, 0xFA, 0x58};  // ASAP's color for anything without one
@@ -721,7 +785,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
         std::vector<std::pair<long, geometry::Point>> cs;
         for (const pugi::xml_node c : a.child("Coordinates").children("Coordinate")) {
             bool okx = false, oky = false;
-            const double px = toNumber(c.attribute("X").value(), &okx), py = toNumber(c.attribute("Y").value(), &oky);
+            const double px = numbers(c.attribute("X").value(), &okx), py = numbers(c.attribute("Y").value(), &oky);
             if (okx && oky) cs.push_back({c.attribute("Order").as_int(-1), {px, py}});
         }
         geometry::Ring v;
@@ -790,6 +854,7 @@ ReadResult readAsap(std::string_view xml, const ReadOptions& options) {
         assemble(ungrouped, "asap", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -840,7 +905,7 @@ bool dsaColor(const std::string& s, Rgb* rgb, double* alpha) {
         const size_t comma = body.find(',', start);
         std::string part = body.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
         bool ok = false;
-        const double x = toNumber(part.c_str(), &ok);
+        const double x = parseNumber(part.c_str(), &ok);
         if (!ok) return false;
         v.push_back(x);
         if (comma == std::string::npos) break;
@@ -1124,6 +1189,7 @@ ReadResult readBioimagene(std::string_view xml, const ReadOptions& options) {
     const pugi::xml_node root = x.child("Annotations");
     if (!root) throw ReadError("not BioImagene XML: no <Annotations>", "not-a-document");
     ReadResult r;
+    Numbers numbers;
     Document& doc = r.document;
     {
         Obj kept;
@@ -1153,7 +1219,7 @@ ReadResult readBioimagene(std::string_view xml, const ReadOptions& options) {
             geometry::Ring v;
             for (const pugi::xml_node vx : reg.child("Vertices").children("Vertex")) {
                 bool okx = false, oky = false;
-                const double px = toNumber(vx.attribute("X").value(), &okx), py = toNumber(vx.attribute("Y").value(), &oky);
+                const double px = numbers(vx.attribute("X").value(), &okx), py = numbers(vx.attribute("Y").value(), &oky);
                 if (okx && oky) v.push_back({px, py});
             }
             if (v.empty()) {
@@ -1185,6 +1251,7 @@ ReadResult readBioimagene(std::string_view xml, const ReadOptions& options) {
         assemble(pending, "bioimagene", &layer);
         doc.layers.push_back(std::move(layer));
     }
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -1636,9 +1703,10 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
                         "needs-slide");
     const double w = *s.width, h = *s.height, nx = *s.mppX * 1000, ny = *s.mppY * 1000, ox = *s.offsetXnm,
                  oy = *s.offsetYnm;
+    Numbers numbers;
     auto px = [&](const char* xs, const char* ys, bool* ok) {
         bool okx = false, oky = false;
-        const double xn = toNumber(xs, &okx), yn = toNumber(ys, &oky);
+        const double xn = numbers(xs, &okx), yn = numbers(ys, &oky);
         *ok = okx && oky;
         return geometry::Point{(xn - ox) / nx + w / 2, (yn - oy) / ny + h / 2};
     };
@@ -1693,7 +1761,7 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
         } else if (kind == "circle") {
             const geometry::Point c = px(ann.child_value("x"), ann.child_value("y"), &ok);
             bool rok = false;
-            const double rn = toNumber(ann.child_value("radius"), &rok);
+            const double rn = numbers(ann.child_value("radius"), &rok);
             ok = ok && rok;
             const double rx = rn / nx, ry = rn / ny;
             if (std::abs(rx - ry) <= 1e-6 * std::max(rx, ry)) props.add("radius", number(std::round(rx * 1e6) / 1e6));
@@ -1722,6 +1790,7 @@ ReadResult readNdpa(std::string_view xml, const ReadOptions& options) {
         layer.features.push_back(std::move(f));
     }
     r.document.layers.push_back(std::move(layer));
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -2044,6 +2113,7 @@ ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) 
     };
 
     ReadResult r;
+    Numbers numbers;
     Document& doc = r.document;
     // µm per pixel: the slide's level 0, unless the slide says.
     std::optional<double> mppX, mppY;
@@ -2051,7 +2121,7 @@ ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) 
                                      {"MICROMETER_PER_PIXEL_Y", &mppY}}) {
         if (const std::string* v = iniValue(ini, "LAYER_0_LEVEL_0_SECTION", key)) {
             bool ok = false;
-            const double d = toNumber(v->c_str(), &ok);
+            const double d = numbers(v->c_str(), &ok);
             if (ok && d > 0) *field = d;
         }
     }
@@ -2149,7 +2219,7 @@ ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) 
                 geometry::Ring points;
                 for (const pugi::xml_node p : nodes) {
                     bool okx = false, oky = false;
-                    const double px = toNumber(p.attribute("polypointX").value(), &okx), py = toNumber(p.attribute("polypointY").value(), &oky);
+                    const double px = numbers(p.attribute("polypointX").value(), &okx), py = numbers(p.attribute("polypointY").value(), &oky);
                     if (okx && oky) points.push_back({px, py});
                 }
                 if (points.size() < 2) {
@@ -2168,7 +2238,7 @@ ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) 
                 }
             } else if (label && std::strcmp(label.name(), "SlideFlag") == 0) {  // an arrow: its tip
                 bool okx = false, oky = false;
-                const double ax = toNumber(flag.attribute("apX").value(), &okx), ay = toNumber(flag.attribute("apY").value(), &oky);
+                const double ax = numbers(flag.attribute("apX").value(), &okx), ay = numbers(flag.attribute("apY").value(), &oky);
                 if (!okx || !oky) {
                     warn(&r.issues, "feature-skipped", fid + " is an arrow without its point; skipped", path);
                     continue;
@@ -2300,6 +2370,7 @@ ReadResult readSlideviewer(const SlideFiles& files, const ReadOptions& options) 
             doc.layers.push_back(std::move(layer));
         }
     }
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
@@ -2349,6 +2420,7 @@ ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options) {
     const pugi::xml_node root = x.child("annotation_meta_data");
     if (!root) throw ReadError("not SlideMaster XML: no <annotation_meta_data>", "not-a-document");
     ReadResult r;
+    Numbers numbers;
     applySlide(&r.document, options, &r.issues);
     const pugi::xml_node dest = root.child("destination");
     Layer layer = makeLayer("slidemaster", "SlideMaster export", Rgb{0, 0, 255});
@@ -2374,7 +2446,7 @@ ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options) {
             geometry::Ring points;
             for (const pugi::xml_node p : nodes) {
                 bool okx = false, oky = false;
-                const double px = toNumber(p.attribute("x").value(), &okx), py = toNumber(p.attribute("y").value(), &oky);
+                const double px = numbers(p.attribute("x").value(), &okx), py = numbers(p.attribute("y").value(), &oky);
                 if (okx && oky) points.push_back({px, py});
             }
             points = closedRing(points);
@@ -2385,8 +2457,8 @@ ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options) {
             f.geometry = makeGeometry(GeometryType::Polygon, {points});
         } else if (kind == "circle") {
             bool okx = false, oky = false, okr = false;
-            const double cx = toNumber(a.attribute("x").value(), &okx), cy = toNumber(a.attribute("y").value(), &oky);
-            const double radius = toNumber(a.attribute("r").value(), &okr);
+            const double cx = numbers(a.attribute("x").value(), &okx), cy = numbers(a.attribute("y").value(), &oky);
+            const double radius = numbers(a.attribute("r").value(), &okr);
             if (!okx || !oky || !okr || radius <= 0) {
                 warn(&r.issues, "feature-skipped", fid + " is a circle without its center or radius; skipped", path);
                 continue;
@@ -2421,6 +2493,7 @@ ReadResult readSlidemaster(std::string_view xml, const ReadOptions& options) {
     sm.add("destination", merged({dest, dest.child("region_of_interest")}, nullptr, nullptr));
     layer.extra.push_back({"slidemaster", sm.json()});
     r.document.layers.push_back(std::move(layer));
+    numbers.report(&r.issues);
     uniqueIds(&r);
     return r;
 }
