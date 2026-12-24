@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.3 (unreleased)
+## 0.1.3 (2026-12-24)
 
 **The project is `wsiannotations`**, as its packages already were: the repository is
 `WSILabs/wsiannotations` (the old URLs redirect), and the Python reference moved to
