@@ -35,6 +35,11 @@ struct ReadOptions {
     // Where generated ids (<tool>_<epoch ms>, model.md) count from: now when unset. Tests
     // set it (0) so a file without ids reads the same every time.
     std::optional<long long> idClock;
+    // Aperio and HALO layers and ASAP groups as classes as well as layers (formats.md,
+    // "Groups as classes"): each named group is a class of its name (no color: features
+    // keep drawing their layer's), and its features without a class get it. For files whose groups mean what a feature is
+    // ("Tumor"), not only how the work was organized ("Region set 2").
+    bool groupsAsClasses = false;
 };
 
 struct ReadResult {

@@ -111,6 +111,11 @@ WSIANNOTATIONS_API void wsiannotations_free(void* p);
 /* Flags for wsiannotations_document_read_json. */
 #define WSIANNOTATIONS_READ_BEST_EFFORT 1 /* read a newer major version best effort */
 #define WSIANNOTATIONS_READ_REPRODUCIBLE_IDS 2 /* generated ids count from 0, not the clock (tests) */
+/* Aperio and HALO layers and ASAP groups are classes too: each named group a class of its
+ * name (no color), given to its features that have none (formats.md, "Groups as classes").
+ * Other formats ignore it. For wsiannotations_document_read, _read_file and
+ * _read_slideviewer. */
+#define WSIANNOTATIONS_READ_GROUPS_AS_CLASSES 4
 
 /* Reads a canonical document, or plain/QuPath GeoJSON (a FeatureCollection, a Feature or
  * a bare array of features, put in one layer called `name`; null means "Annotations").

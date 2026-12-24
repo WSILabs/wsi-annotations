@@ -188,6 +188,7 @@ ReadOptions readOptions(const char* name, const wsiannotations_slide* slide, int
     if (name) o.name = name;
     o.bestEffortNewerMajor = (flags & WSIANNOTATIONS_READ_BEST_EFFORT) != 0;
     if (flags & WSIANNOTATIONS_READ_REPRODUCIBLE_IDS) o.idClock = 0;
+    o.groupsAsClasses = (flags & WSIANNOTATIONS_READ_GROUPS_AS_CLASSES) != 0;
     o.slide = slideOf(slide);
     return o;
 }

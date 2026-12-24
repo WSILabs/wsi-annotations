@@ -84,6 +84,30 @@ which an app might write in its user's locale, so the readers take each value wh
 
 Writers always write numbers with a point.
 
+## Groups as classes
+
+Aperio and HALO layers and ASAP groups are used two ways: as what a feature is ("Tumor",
+"Stroma") and as how the work was organized ("Region set 2", "Layer 1"). The readers make
+them layers, the model's word for the second, unless the caller says otherwise: the read
+option `groupsAsClasses` (C: `WSIANNOTATIONS_READ_GROUPS_AS_CLASSES`; Python:
+`groups_as_classes=True`; Go: `ReadOptions.GroupsAsClasses`) makes them classes as well.
+- **Each named group is a class** of its name, in layer order; two layers of the same name
+  are one class. The class has no color: its features draw their layer's, as before.
+- **Its features get the class**, unless they have one of their own (an Aperio region's
+  `Class` column, as the library writes it).
+- **The layers stay as they are.** Written back to its format, a file differs only where
+  the format holds a feature's class: Aperio's region `Class` column, which ImageScope lists
+  but doesn't draw. ASAP's files come out as without the option (the library doesn't write
+  HALO). Either way the class list itself is reported as dropped, as for any document with
+  classes.
+- **Groups without a name aren't classes:** an Aperio or HALO layer whose `Name` is empty
+  (read as `Layer <Id>`), and ASAP's annotations in no group (the `Ungrouped` layer).
+- Other formats ignore the option. BioImagene's layers have no names; HistomicsTK, DICOM and
+  QuPath have classes of their own, and NDPA and SlideViewer have no groups.
+
+Which way a file means its groups is the caller's to say: a lab that names its layers after
+tissue classes reads with the option, one that numbers its region sets reads without it.
+
 ## Plain GeoJSON
 
 A `FeatureCollection` with the canonical features; the property bag goes through as-is.
@@ -195,7 +219,8 @@ implements and the corpus's expected JSON follows.
 - **Document:** `slide.mppX`/`mppY` from the root's `MicronsPerPixel` (the slide's own
   values win when known; a difference is reported). The root's attributes are kept as
   `aperio.attributes`.
-- **Layers:** one per `<Annotation>`, in file order. `id` is `aperio_<Id>`; `name` is
+- **Layers:** one per `<Annotation>`, in file order (and classes too with the read option
+  `groupsAsClasses`: "Groups as classes", above). `id` is `aperio_<Id>`; `name` is
   `Name`, or `Layer <Id>` when it's empty; `color` from `LineColor` (a COLORREF,
   `0x00BBGGRR`); `visible` from `Visible`; `locked` when `ReadOnly="1"`; `fillOpacity`
   0, since ImageScope draws outlines only. Empty layers are kept. The layer's attributes
@@ -367,7 +392,7 @@ checked against HALO's own rendering of it. It looks like Aperio's XML, simplifi
   image.
 - **Layers:** `<Annotation>`, with `Name`, `Visible` (`True`/`False`) and `LineColor` (a
   COLORREF, as Aperio). No ids: layers are `halo_<n>` and regions `halo_<n>_<m>`, numbered
-  from 1 in order.
+  from 1 in order. Classes too with `groupsAsClasses` ("Groups as classes", above).
 - **Region types:**
   - `Polygon`: an **area**, closed by the reader when its last vertex isn't its first. HALO
     draws an unclosed one open, but measures it closed: its area is the closed polygon's,
@@ -437,7 +462,9 @@ what follows is from ASAP's source (2.x, `annotation/XmlRepository.cpp` and the
 - **Coordinates:** level-0 pixels, as floats. Placed by `Order`, as ASAP does; if the
   Orders aren't 0 to n-1, document order, reported.
 - **Layers:** one per `<Group>`, in order (`asap_group_<n>`, named after the group). Groups
-  can nest (`PartOfGroup`); layers are flat, and the nesting is kept under `asap`.
+  can nest (`PartOfGroup`); layers are flat, and the nesting is kept under `asap`. Classes
+  too with `groupsAsClasses` ("Groups as classes", above): a feature's class is its own
+  group.
 - **Colors:** ASAP draws an annotation in a group in the color of its *root* group,
   ignoring its own `Color` and any inner group's. So a layer's color is its root group's,
   and its features carry no color of their own (their `Color` is kept under `asap`).

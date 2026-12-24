@@ -821,8 +821,9 @@ def slideviewer_data_files(slidedat_ini: bytes, index_dat: bytes) -> List[str]:
     return json.loads(_capi.take_string(out.value, len(ctypes.string_at(out.value))))
 
 
-def _flags(best_effort: bool, reproducible_ids: bool) -> int:
-    return (_capi.READ_BEST_EFFORT if best_effort else 0) | (_capi.READ_REPRODUCIBLE_IDS if reproducible_ids else 0)
+def _flags(best_effort: bool, reproducible_ids: bool, groups_as_classes: bool = False) -> int:
+    return ((_capi.READ_BEST_EFFORT if best_effort else 0) | (_capi.READ_REPRODUCIBLE_IDS if reproducible_ids else 0)
+            | (_capi.READ_GROUPS_AS_CLASSES if groups_as_classes else 0))
 
 
 class Mask:
@@ -883,33 +884,40 @@ class Document:
 
     @classmethod
     def from_data(cls, data: Union[str, bytes], name: Optional[str] = None, slide: Optional[Slide] = None,
-                  best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
+                  best_effort: bool = False, reproducible_ids: bool = False,
+                  groups_as_classes: bool = False) -> "Document":
         """Reads any supported format, detected from its content: canonical JSON, plain or
         QuPath GeoJSON, Aperio, HALO, ASAP or BioImagene XML, HistomicsTK JSON, Hamamatsu NDPA
         (which needs the slide's geometry), DICOM bulk annotations or 3DHISTECH SlideMaster
-        XML. SlideViewer's annotations are a slide's files: see read and from_slideviewer."""
+        XML. SlideViewer's annotations are a slide's files: see read and from_slideviewer.
+
+        groups_as_classes makes Aperio and HALO layers and ASAP groups classes as well as
+        layers, for files whose groups say what a feature is ("Tumor"): each named group is a
+        class of its name (no color: features keep their layer's), given to its features
+        that have none. Other formats ignore it."""
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
-        flags = _flags(best_effort, reproducible_ids)
+        flags = _flags(best_effort, reproducible_ids, groups_as_classes)
         _check(lib.wsiannotations_document_read(raw, len(raw), name.encode("utf-8") if name else None,
                                                 _slide(slide), flags, ctypes.byref(out), ctypes.byref(fmt)))
         return cls(out.value, fmt.value.decode())
 
     @classmethod
     def read(cls, path: Union[str, os.PathLike], slide: Optional[Slide] = None,
-             best_effort: bool = False, reproducible_ids: bool = False) -> "Document":
-        """Reads a file in any supported format (see from_data), or 3DHISTECH SlideViewer's
-        annotations from an MRXS slide: path is its .mrxs file or its data folder, of which
-        only the files holding annotations are read."""
+             best_effort: bool = False, reproducible_ids: bool = False,
+             groups_as_classes: bool = False) -> "Document":
+        """Reads a file in any supported format (see from_data, also for groups_as_classes),
+        or 3DHISTECH SlideViewer's annotations from an MRXS slide: path is its .mrxs file or
+        its data folder, of which only the files holding annotations are read."""
         if os.path.isdir(path) or os.fspath(path).lower().endswith(".mrxs"):
             out, fmt = ctypes.c_void_p(), ctypes.c_char_p()
             _check(lib.wsiannotations_document_read_file(
                 os.fsencode(path), None, _slide(slide),
-                _flags(best_effort, reproducible_ids), ctypes.byref(out), ctypes.byref(fmt)))
+                _flags(best_effort, reproducible_ids, groups_as_classes), ctypes.byref(out), ctypes.byref(fmt)))
             return cls(out.value, fmt.value.decode())
         with open(path, "rb") as f:
             return cls.from_data(f.read(), name=os.path.basename(path), slide=slide, best_effort=best_effort,
-                                 reproducible_ids=reproducible_ids)
+                                 reproducible_ids=reproducible_ids, groups_as_classes=groups_as_classes)
 
     @classmethod
     def from_slideviewer(cls, files: Dict[str, bytes], slide: Optional[Slide] = None,
