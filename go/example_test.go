@@ -5,7 +5,7 @@ import (
 	"log"
 	"os"
 
-	wsiannotations "github.com/wsilabs/wsi-annotations/go"
+	wsiannotations "github.com/wsilabs/wsiannotations/go"
 )
 
 // The tiles of a slide that a class's annotations touch, with a margin: what wsitools'

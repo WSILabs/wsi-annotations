@@ -21,8 +21,8 @@ pixels unless `units` says µm (wa.microns(mpp_x, mpp_y), or a document's slide 
 doc.units). With non-square pixels µm operations work in µm space, so a µm buffer is round
 in µm.
 
-The guide, by example: https://github.com/WSILabs/wsi-annotations/blob/master/docs/python.md.
-The reference: https://wsilabs.github.io/wsi-annotations/.
+The guide, by example: https://github.com/WSILabs/wsiannotations/blob/master/docs/python.md.
+The reference: https://wsilabs.github.io/wsiannotations/.
 """
 
 import ctypes
@@ -302,7 +302,7 @@ def simplify(geometry: GeometryLike, tolerance: float, units: Optional[Units] = 
 
 
 def split(areas: GeometryLike, lines: Iterable[GeometryLike]) -> Geometry:
-    """Cuts polygons along lines, as openscope-qt does: the pieces as a MultiPolygon. Each
+    """Cuts polygons along lines, as openscope does: the pieces as a MultiPolygon. Each
     cut is 0.05 px wide, so the pieces don't touch and their areas add up to a hair less."""
     g = _geom(areas)
     owned = [_geom(l) for l in lines]

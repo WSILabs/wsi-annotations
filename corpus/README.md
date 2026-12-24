@@ -128,7 +128,7 @@ tolerances, set per fixture.
   The rest expect `bounds` (`[x0, y0, x1, y1]`), a `point` (`[x, y]`), `within` (the point is
   inside the shape: implementations may pick different points), `radius`, `length` (a
   clipped line's, the Feret diameter, the minimum width), or `area` (the hull's, the
-  minimum rotated rectangle's). openscope-qt's operation tests (`tests/test_annotations.cpp`)
+  minimum rotated rectangle's). openscope's operation tests (`tests/test_annotations.cpp`)
 are the first source of cases: holes, multipolygons, touching edges, self-intersecting
 input.
 
@@ -157,7 +157,7 @@ within a format it does.
 
 ## Files we can commit
 
-- Files we make ourselves (in openscope-qt, ImageScope, NDP.view, QuPath, …), on our own
+- Files we make ourselves (in openscope, ImageScope, NDP.view, QuPath, …), on our own
   or synthetic slides, with any personal paths and user names removed.
 - Public files only when their license allows redistribution, recorded in `SOURCES.md`.
 - **Never** files that carry patient information. Slides are never committed: they're

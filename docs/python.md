@@ -1,4 +1,4 @@
-# Using wsi-annotations from Python
+# Using wsiannotations from Python
 
 The `wsiannotations` package reads whole-slide image annotations from the formats the
 viewers write, holds them in one model ([model.md](../model.md)), does geometry on them
@@ -6,7 +6,7 @@ viewers write, holds them in one model ([model.md](../model.md)), does geometry 
 training data. This guide walks through it with the sample files in the repository's
 [corpus](../corpus/README.md). Each function's own documentation is in its docstring
 (`help(wa.buffer)`), and all of them are in the
-[reference](https://wsilabs.github.io/wsi-annotations/).
+[reference](https://wsilabs.github.io/wsiannotations/).
 
 Every example here runs as a test (`python/tests/test_docs.py`, from the repository's
 root), so what it shows is what the library does.
@@ -18,7 +18,7 @@ aarch64, macOS 11+ arm64 and x86_64, Windows x86_64) that serves every Python 3.
 picks the right one from the release's page:
 
 ```
-pip install wsiannotations --find-links https://github.com/WSILabs/wsi-annotations/releases/expanded_assets/v0.1.2
+pip install wsiannotations --find-links https://github.com/WSILabs/wsiannotations/releases/expanded_assets/v0.1.2
 ```
 
 To install from the repository instead (unreleased changes, or another platform), pip
@@ -26,7 +26,7 @@ builds the C++ library, so it needs CMake and a C++ compiler (on Windows, the Vi
 Build Tools):
 
 ```
-pip install "git+https://github.com/WSILabs/wsi-annotations"
+pip install "git+https://github.com/WSILabs/wsiannotations"
 ```
 
 To pin a commit, add `@<commit>` to the URL. shapely and numpy are optional: the package

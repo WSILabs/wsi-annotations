@@ -158,7 +158,7 @@ double parseNumber(const char* text, bool* ok, bool decimalComma = false, bool* 
     return 0;
 }
 
-// openscope-qt's ring: 128 segments from east, clockwise on screen (y down), scaled so the
+// openscope's ring: 128 segments from east, clockwise on screen (y down), scaled so the
 // polygon's area equals the true ellipse's, closed.
 geometry::Ring ellipseRing(double cx, double cy, double rx, double ry) {
     const double pi = 3.14159265358979323846;

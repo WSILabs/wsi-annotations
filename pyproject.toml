@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "wsiannotations"
-version = "0.1.2"
+version = "0.1.3"
 description = "Whole-slide image annotations in one model: canonical JSON, vendor formats and geometry (libwsiannotations)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -27,9 +27,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/WSILabs/wsi-annotations"
-Changelog = "https://github.com/WSILabs/wsi-annotations/blob/master/CHANGELOG.md"
-Issues = "https://github.com/WSILabs/wsi-annotations/issues"
+Homepage = "https://github.com/WSILabs/wsiannotations"
+Changelog = "https://github.com/WSILabs/wsiannotations/blob/master/CHANGELOG.md"
+Issues = "https://github.com/WSILabs/wsiannotations/issues"
 
 [project.optional-dependencies]
 test = ["pytest", "jsonschema", "shapely"]

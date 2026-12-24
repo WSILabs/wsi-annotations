@@ -4,6 +4,20 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.3 (unreleased)
+
+**The project is `wsiannotations`**, as its packages already were: the repository is
+`WSILabs/wsiannotations` (the old URLs redirect), and the Python reference moved to
+https://wsilabs.github.io/wsiannotations/.
+- **The Go module is `github.com/wsilabs/wsiannotations`** from this version. 0.1.2's
+  `github.com/wsilabs/wsi-annotations` stays at 0.1.2: change the import path and
+  require `github.com/wsilabs/wsiannotations v0.1.3`.
+- **What the library writes into files** says `wsiannotations`: DICOM's Manufacturer's
+  Model Name, content description and local coding scheme's name, and COCO's
+  description.
+- **Spec 1.0's schema** keeps its file name and `$id`
+  (`wsi-annotations-1.0.schema.json`).
+
 ## 0.1.2 (2026-12-24)
 
 **Go bindings** (#65; [docs/go.md](docs/go.md)). The package `wsiannotations` in `go/`,

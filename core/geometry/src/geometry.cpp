@@ -42,7 +42,7 @@ C::EndType endType(End e) {
 }
 
 // Round joins: Clipper's default (0) keeps the arc within 0.2% of the offset distance,
-// about 50 segments per full turn at any size. As openscope-qt.
+// about 50 segments per full turn at any size. As openscope.
 constexpr double kArcTolerance = 0;
 
 void requireFinite(double v, const char* what) {

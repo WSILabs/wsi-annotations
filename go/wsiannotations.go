@@ -1,5 +1,5 @@
 // Package wsiannotations reads, writes and measures whole-slide image annotations: Go
-// bindings over libwsiannotations, the wsi-annotations library's C API
+// bindings over libwsiannotations, the wsiannotations library's C API
 // (capi/include/wsiannotations.h).
 //
 // cgo compiles the library from this module's own sources, so building needs a C++17

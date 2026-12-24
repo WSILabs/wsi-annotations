@@ -1,7 +1,7 @@
 name: docs
 
 # The Python API reference, generated from the docstrings with pdoc and published to
-# GitHub Pages (https://wsilabs.github.io/wsi-annotations/) from master. Pull requests
+# GitHub Pages (https://wsilabs.github.io/wsiannotations/) from master. Pull requests
 # build it, so a docstring that breaks the build shows there. The guide, docs/python.md,
 # is tested with the package (python/tests/test_docs.py).
 
@@ -31,8 +31,8 @@ jobs:
         run: |
           pip install . pdoc==16.0.0
           pdoc wsiannotations -o site \
-            -e wsiannotations=https://github.com/WSILabs/wsi-annotations/blob/master/python/wsiannotations/ \
-            --footer-text "wsi-annotations $(python -c 'import wsiannotations as wa; print(wa.__version__)')"
+            -e wsiannotations=https://github.com/WSILabs/wsiannotations/blob/master/python/wsiannotations/ \
+            --footer-text "wsiannotations $(python -c 'import wsiannotations as wa; print(wa.__version__)')"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

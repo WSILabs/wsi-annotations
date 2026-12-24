@@ -413,7 +413,7 @@ Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now)
 
 // ---- shape hints (model.md, "Shape hints") ------------------------------------------------
 
-// openscope-qt draws circles and ellipses as 128 segments with the true shape's area, so
+// openscope draws circles and ellipses as 128 segments with the true shape's area, so
 // the ring's points lie this factor outside the radius.
 constexpr int kEllipseSegments = 128;
 double ellipseScale() {

@@ -171,7 +171,7 @@ FeatureColor featureColor(const Document& doc, const Layer& l, const Json& props
     return {l.color, ColorFrom::Layer};
 }
 
-// openscope-qt's ellipse ring is scaled so its area is the ellipse's: its box is this much
+// openscope's ellipse ring is scaled so its area is the ellipse's: its box is this much
 // larger than the ellipse's.
 double ellipseScale() {
     const double pi = 3.14159265358979323846, n = 128;
@@ -2362,7 +2362,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         dstr(tag(0x0008, 0x0060), "CS", "ANN"),
         dstr(tag(0x0008, 0x0070), "LO", "WSILabs"),
         dstr(tag(0x0008, 0x0090), "PN", referring),
-        dstr(tag(0x0008, 0x1090), "LO", "wsi-annotations"),
+        dstr(tag(0x0008, 0x1090), "LO", "wsiannotations"),
         dstr(tag(0x0010, 0x0010), "PN", patientName),
         dstr(tag(0x0010, 0x0020), "LO", patientId),
         dstr(tag(0x0010, 0x0030), "DA", birthDate),
@@ -2378,7 +2378,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         dstr(tag(0x006A, 0x0001), "CS", "2D"),
         dseq(tag(0x006A, 0x0002), items),
         dstr(tag(0x0070, 0x0080), "CS", "ANNOTATIONS"),
-        dstr(tag(0x0070, 0x0081), "LO", "Annotations written by wsi-annotations"),
+        dstr(tag(0x0070, 0x0081), "LO", "Annotations written by wsiannotations"),
         dstr(tag(0x0070, 0x0084), "PN", creator),
     };
     if (!studyDescription.empty()) ds.push_back(dstr(tag(0x0008, 0x1030), "LO", studyDescription));
@@ -2386,7 +2386,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
     // Our local codes' scheme, named for readers (PS3.3 C.12.1.1.4; "99" marks a local one).
     if (std::any_of(items.begin(), items.end(), [](const OutSet& g) { return usesValue(g, "99WSIANN"); }))
         ds.push_back(dseq(tag(0x0008, 0x0110), {{dstr(tag(0x0008, 0x0102), "SH", "99WSIANN"),
-                                                  dstr(tag(0x0008, 0x0115), "ST", "wsi-annotations local codes"),
+                                                  dstr(tag(0x0008, 0x0115), "ST", "wsiannotations local codes"),
                                                   dstr(tag(0x0008, 0x0116), "ST", "WSILabs")}}));
     OutSet ref{dstr(tag(0x0008, 0x1150), "UI", refClass.empty() ? kWsiSopClass : refClass),
                dstr(tag(0x0008, 0x1155), "UI", refInstance)};

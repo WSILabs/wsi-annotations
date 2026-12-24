@@ -1,4 +1,4 @@
-// @wsilabs/wsiannotations-geometry: the library's geometry (Clipper2 3.0.0, as openscope-qt
+// @wsilabs/wsiannotations-geometry: the library's geometry (Clipper2 3.0.0, as openscope
 // and the server use) in the browser, on GeoJSON geometries in level-0 pixels.
 //
 //   import { load } from '@wsilabs/wsiannotations-geometry';
@@ -50,7 +50,7 @@ function api(m) {
       }
       return toGeoJSON(m.simplifyAreas(areas(geom), tolerance, options));
     },
-    /** Cuts polygons along lines (as openscope-qt does); the pieces as a MultiPolygon. */
+    /** Cuts polygons along lines (as openscope does); the pieces as a MultiPolygon. */
     split: (g, lines) => toGeoJSON(m.split(areas(g), lines.flatMap(toFlatLines)), true),
 
     /** Outer rings minus holes: square pixels, or µm² with options.units. */

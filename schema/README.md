@@ -1,6 +1,7 @@
 # JSON Schema
 
-[`wsi-annotations-1.0.schema.json`](wsi-annotations-1.0.schema.json) is the
+[`wsi-annotations-1.0.schema.json`](wsi-annotations-1.0.schema.json) (named, with its
+`$id`, before the repository became `wsiannotations`; spec 1.0's schema keeps both) is the
 [canonical model](../model.md) as a JSON Schema (draft 2020-12): **a document as writers
 write it.** Readers accept more than this (open rings, numeric ids, `"#rrggbb"` or packed
 ARGB feature colors, a bare array of features, files with no `wsiAnnotations` block), as

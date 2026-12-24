@@ -156,7 +156,7 @@ TEST_CASE("defined properties out of type or range are repaired or dropped, and 
 
 namespace {
 
-// A ring as openscope-qt draws circles and ellipses: 128 segments, with the true shape's area.
+// A ring as openscope draws circles and ellipses: 128 segments, with the true shape's area.
 std::string ellipseGeometry(double cx, double cy, double rx, double ry) {
     const double pi = 3.14159265358979323846;
     const double k = std::sqrt(2 * pi / (128 * std::sin(2 * pi / 128)));
