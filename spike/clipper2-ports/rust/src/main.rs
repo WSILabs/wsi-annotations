@@ -124,7 +124,7 @@ mod lars {
             }
             "offset" => {
                 let mut co = c::ClipperOffset::new(f(&k.op[4]), f(&k.op[5]), false, false);
-                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                // Closed paths are united first, as wsiannotations and openscope do.
                 let mut subjects = paths(&k.subjects);
                 if k.op[3] == "polygon" && !subjects.is_empty() {
                     let mut cl = c::Clipper64::new();
@@ -233,7 +233,7 @@ mod serdar {
             }
             "offset" => {
                 let mut co = c::ClipperOffset::new(f(&k.op[4]), f(&k.op[5]), false, false);
-                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                // Closed paths are united first, as wsiannotations and openscope do.
                 let mut subjects = paths(&k.subjects);
                 if k.op[3] == "polygon" && !subjects.is_empty() {
                     let mut cl = c::Clipper64::new();
@@ -322,7 +322,7 @@ mod wrap {
             }
             "offset" => {
                 if f(&k.op[5]) != 0.0 { return unsupported("arc tolerance"); }
-                // Closed paths are united first, as wsi-annotations and openscope-qt do.
+                // Closed paths are united first, as wsiannotations and openscope do.
                 let mut all = if k.op[3] == "polygon" && !k.subjects.is_empty() {
                     match c::union(paths(&k.subjects), paths(&[]), c::FillRule::NonZero) {
                         Ok(p) => back(&p),

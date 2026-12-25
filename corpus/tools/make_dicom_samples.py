@@ -85,7 +85,7 @@ def dataset(implicit):
     ds.SOPClassUID = SOP_CLASS
     ds.SOPInstanceUID = f"{ROOT}1.{2 if implicit else 1}"
     ds.Modality = "ANN"
-    ds.Manufacturer = "wsi-annotations"  # the library's name when the samples were made (now wsiannotations)
+    ds.Manufacturer = "wsiannotations"
     ds.ManufacturerModelName = "make_dicom_samples.py"
     ref = Dataset()
     ref.ReferencedSOPClassUID = "1.2.840.10008.5.1.4.1.1.77.1.6"

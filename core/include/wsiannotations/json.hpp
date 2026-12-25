@@ -56,7 +56,7 @@ struct WriteOptions {
     bool pretty = false;  // two-space indent
 };
 
-// Writes a valid spec 1.0 document (schema/wsi-annotations-1.0.schema.json).
+// Writes a valid spec 1.0 document (schema/wsiannotations-1.0.schema.json).
 std::string writeJson(const Document& doc, const WriteOptions& options = {});
 
 // One geometry as a GeoJSON geometry object, and back. readGeometry throws ReadError for

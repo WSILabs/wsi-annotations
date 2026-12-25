@@ -174,7 +174,7 @@ enum class Verdict { Valid, Normalized, Repaired, Invalid };
 
 enum class Kind { String, Bool, Range, Positive, Enum, Timestamp, Color };
 
-// A property model.md defines, and what a valid value is (schema/wsi-annotations-1.0).
+// A property model.md defines, and what a valid value is (schema/wsiannotations-1.0).
 struct PropertyRule {
     const char* key;
     Kind kind;

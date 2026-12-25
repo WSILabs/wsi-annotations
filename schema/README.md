@@ -1,7 +1,7 @@
 # JSON Schema
 
-[`wsi-annotations-1.0.schema.json`](wsi-annotations-1.0.schema.json) (named, with its
-`$id`, before the repository became `wsiannotations`; spec 1.0's schema keeps both) is the
+[`wsiannotations-1.0.schema.json`](wsiannotations-1.0.schema.json) (`wsi-annotations-1.0.schema.json`
+until 2026-12-25, the same schema) is the
 [canonical model](../model.md) as a JSON Schema (draft 2020-12): **a document as writers
 write it.** Readers accept more than this (open rings, numeric ids, `"#rrggbb"` or packed
 ARGB feature colors, a bare array of features, files with no `wsiAnnotations` block), as
@@ -44,7 +44,7 @@ JSON Schema can't compare values across a document, so `validate.py` checks the 
 
 ## Versions
 
-One schema per spec version, named `wsi-annotations-<major>.<minor>.schema.json`.
+One schema per spec version, named `wsiannotations-<major>.<minor>.schema.json`.
 `validate.py` picks the schema by the document's `wsiAnnotations.version`, so a 1.1
 document is checked against the 1.1 schema once it exists. A minor version only adds
 optional keys and values, so it starts as a copy of the previous schema.

@@ -1,4 +1,4 @@
-module github.com/WSILabs/wsi-annotations/spike/go-clipper2
+module github.com/WSILabs/wsiannotations/spike/go-clipper2
 
 go 1.26.1
 

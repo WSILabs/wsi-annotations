@@ -4,6 +4,14 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.5 (unreleased)
+
+**The schema is `schema/wsiannotations-1.0.schema.json`**, with `$id`
+`https://raw.githubusercontent.com/WSILabs/wsiannotations/master/schema/wsiannotations-1.0.schema.json`
+and the old name gone from its title: it was `wsi-annotations-1.0.schema.json`, named before the
+project became `wsiannotations`. The schema itself is unchanged, and still spec 1.0.
+Schemas are named `wsiannotations-<major>.<minor>.schema.json` from now on.
+
 ## 0.1.4 (2026-12-24)
 
 **Groups as classes** (formats.md, "Groups as classes"). Aperio and HALO layers and ASAP
