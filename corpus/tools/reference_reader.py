@@ -976,8 +976,12 @@ def read_geojson(path, slide):
     classification.colorRGB), and the classes the features name. Ids a feature lacks are
     generated as <tool>_<n>, counting from 0 (the readers' reproducible ids, model.md).
     QuPath's metadata.ANNOTATION_DESCRIPTION becomes description, and its arrowhead on a line
-    type "arrow" (">"; "<" with arrowhead "start", "<>" "both"), both moved out of metadata. A repeated key keeps its last value (as
-    Python's json does), which the readers report."""
+    type "arrow" (">"; "<" with arrowhead "start", "<>" "both"), both moved out of metadata,
+    only on QuPath's features (with objectType or object_type): other tools use "metadata" too.
+    Plain GeoJSON's features with a "layer" string go to a layer of that name, in the order the
+    names first appear, and lose the property; the rest stay in the file's layer, first, which
+    goes when it's left empty. A repeated key keeps its last value (as Python's json does),
+    which the readers report."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if isinstance(data, list):  # QuPath's plain array of features
         items = data
@@ -989,6 +993,8 @@ def read_geojson(path, slide):
     for item in items:
         g = item["geometry"]
         fid = item.get("id")
+        if isinstance(fid, (int, float)) and not isinstance(fid, bool):
+            fid = f"{fid:.17g}"  # model.md, "id": numeric ids as strings
         if not isinstance(fid, str) or not fid:
             fid = f"{tools.get(g['type'], 'polygon')}_{n}"
             n += 1
@@ -1014,9 +1020,9 @@ def read_geojson(path, slide):
                 classes.append({"name": cls["name"]})
             entry = next(c for c in classes if c["name"] == cls["name"])
             if color is not None and "color" not in entry:
-                entry["color"] = rgb_hex(color)
+                entry["color"] = color.lower() if isinstance(color, str) else rgb_hex(color)  # "#rrggbb" or [r, g, b]
         meta = props.get("metadata")
-        if isinstance(meta, dict):
+        if isinstance(meta, dict) and ("objectType" in props or "object_type" in props):
             meta, moved = dict(meta), False
             if isinstance(meta.get("ANNOTATION_DESCRIPTION"), str) and "description" not in props:
                 props["description"] = meta.pop("ANNOTATION_DESCRIPTION")
@@ -1035,8 +1041,17 @@ def read_geojson(path, slide):
                 props["metadata"] = meta
         features.append(feature(fid, g["type"], g["coordinates"], props))
     extra = {"classes": classes} if classes else None
-    return document(dict(slide or {}), [layer("layer_0", Path(path).name, "#ff0000", features, fill_opacity=0.3)],
-                    extra), []
+    named, kept = {}, []
+    for f in features:
+        name = f["properties"].get("layer")
+        if isinstance(name, str) and name:
+            del f["properties"]["layer"]
+            named.setdefault(name, []).append(f)
+        else:
+            kept.append(f)
+    layers = [layer("layer_0", Path(path).name, "#ff0000", kept, fill_opacity=0.3)] if kept or not named else []
+    layers += [layer(f"layer_{i}", name, "#ff0000", fs, fill_opacity=0.3) for i, (name, fs) in enumerate(named.items(), 1)]
+    return document(dict(slide or {}), layers, extra), []
 
 
 # ---- Hamamatsu NDPA ---------------------------------------------------------------
