@@ -1,0 +1,56 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Polygon", "coordinates": [[[200, 200], [900, 200], [900, 800], [200, 800], [200, 200]],
+                                                      [[400, 400], [600, 400], [600, 600], [400, 600], [400, 400]]]},
+      "properties": {"name": "square with a hole, no layer", "classification": {"name": "Tumor", "color": "#c83232"}}
+    },
+    {
+      "type": "Feature",
+      "id": "pin-1",
+      "geometry": {"type": "Point", "coordinates": [1100, 300]},
+      "properties": {"name": "a point in layer Pins", "layer": "Pins", "classification": {"name": "Lymph node", "color": [40, 90, 220]}}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "MultiPoint", "coordinates": [[1200, 300], [1250, 350], [1300, 300]]},
+      "properties": {"name": "three points in layer Pins", "layer": "Pins", "classification": {"name": "Lymph node"}}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[1100, 600], [1500, 700]]},
+      "properties": {"name": "an arrow, heads at both ends, in layer Lines", "layer": "Lines", "type": "arrow", "arrowhead": "both"}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "MultiLineString", "coordinates": [[[1100, 800], [1300, 850], [1500, 800]], [[1100, 900], [1500, 950]]]},
+      "properties": {"name": "two lines in layer Lines", "layer": "Lines", "color": "#00aa00"}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "MultiPolygon", "coordinates": [[[[200, 1000], [500, 1000], [350, 1300], [200, 1000]]],
+                                                           [[[600, 1000], [900, 1000], [750, 1300], [600, 1000]]]]},
+      "properties": {"name": "two triangles, layer an empty string: the file's layer", "layer": "", "classification": {"name": "Tumor"}}
+    },
+    {
+      "type": "Feature",
+      "id": 7,
+      "geometry": {"type": "Polygon", "coordinates": [[[200, 1500], [800, 1500], [800, 1900], [200, 1500]]]},
+      "properties": {"name": "a numeric id, and metadata that isn't QuPath's", "description": "the model's description",
+                     "metadata": {"ANNOTATION_DESCRIPTION": "kept in metadata: no objectType", "arrowhead": ">"}}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Polygon", "coordinates": [[[1100, 1500], [1700, 1500], [1700, 2100], [1100, 2100], [1100, 1500]]]},
+      "properties": {"name": "unknown properties of every JSON type, in layer Pins", "layer": "Pins", "score": 0.875,
+                     "reviewed": false, "reviewer": null, "tags": ["one", 2], "source": {"tool": "hand-written", "version": 1}}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[200, 2300], [700, 2400], [1200, 2300], [1700, 2500]]},
+      "properties": {"name": "a polyline, layer a number: the file's layer, the property kept", "layer": 3}
+    }
+  ]
+}

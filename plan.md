@@ -68,11 +68,11 @@ own implementation.
 - [x] Canonical documents covering every geometry type, holes, multi-part shapes, classes,
       layers and unknown properties: `schema/tests/valid/` (`every-key.json`), with the
       invalid cases in `schema/tests/invalid/`.
-- [ ] Format samples with their expected canonical JSON. **Done** for Aperio, NDPA, HALO,
+- [x] Format samples with their expected canonical JSON. **Done** for Aperio, NDPA, HALO,
       ASAP, HistomicsTK, BioImagene, DICOM, QuPath GeoJSON and wsi-viewer (#44,
-      2026-12-06), and 3DHISTECH SlideViewer (2026-12-12; the library reads it from
-      2026-12-13). Plain GeoJSON has none yet: its writer is tested in
-      `tests/test_json.cpp`.
+      2026-12-06), 3DHISTECH SlideViewer (2026-12-12; the library reads it from
+      2026-12-13), and plain GeoJSON (hand-written, 2026-12-24; its writer is tested in
+      `tests/test_json.cpp`).
 - [x] Geometry fixtures with expected results for each operation (`corpus/geometry/`, one
       folder per operation).
 - [x] A small runner contract (what a binding must report): corpus/README.md, "Runner
