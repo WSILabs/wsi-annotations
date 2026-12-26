@@ -12,6 +12,16 @@ and the old name gone from its title: it was `wsi-annotations-1.0.schema.json`, 
 project became `wsiannotations`. The schema itself is unchanged, and still spec 1.0.
 Schemas are named `wsiannotations-<major>.<minor>.schema.json` from now on.
 
+**Geometry: holes are where the fill changes** (#78). An offset or buffer could return a
+hole where Clipper2 fills the area: a sliver, a few 1/256 px grid units across, that
+Clipper2's result tree puts at a hole's level while it turns the way outlines do. A ring's
+role is now decided by winding, so such a sliver is no hole.
+
+**Geometry: faster on large rings** (#79). On a shape with a 50,000-point outline and 2,000
+holes, turning Clipper2's result into polygons took about 68 ms and now takes about 22.
+Unite, difference and offset of that shape take about 60, 60 and 170 ms, down from 100, 105
+and 240. The results are the same.
+
 ## 0.1.4 (2026-12-24)
 
 **Groups as classes** (formats.md, "Groups as classes"). Aperio and HALO layers and ASAP
