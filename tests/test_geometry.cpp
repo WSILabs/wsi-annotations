@@ -142,7 +142,7 @@ TEST_CASE("unite: a large ring touching itself is split there, on an edge or at 
         CHECK(r.size() == 2);
         CHECK(holes(r) == 0);
         CHECK(area(r) == doctest::Approx(900000));
-        if (per <= 8) CHECK(validity(r).valid);  // slow on long rings of collinear points
+        CHECK(validity(r).valid);
     }
 }
 
@@ -224,7 +224,8 @@ TEST_CASE("buffer: slivers Clipper2's offset puts at a hole's level stay filled 
     // A band's outline, overlapping itself, buffered again: Clipper2's tree has tiny rings at
     // a hole's level that turn the way outlines do. Clipper2 fills them (NonZero winding 2),
     // so they aren't holes; they were, turning the way their outline does. Every hole turns
-    // the other way.
+    // the other way. Some of the holes are slivers Clipper2 rounds into crossing themselves
+    // (issue 83); they're untangled, so the result is valid.
     Line stroke;
     for (int i = 0; i <= 200; ++i) stroke.push_back({1000 + i * 7.3, 2000 + 120 * std::sin(i * 0.11) + 0.37 * i});
     const Line outline = buffer(stroke, 20)[0][0];
@@ -236,6 +237,7 @@ TEST_CASE("buffer: slivers Clipper2's offset puts at a hole's level stay filled 
         for (const Polygon& p : r)
             for (size_t k = 1; k < p.size(); ++k) backwards += (ringArea(p[k]) > 0) == (ringArea(p[0]) > 0);
         CHECK(backwards == 0);
+        CHECK(validity(r).valid);
     }
 }
 

@@ -4,6 +4,18 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.6 (unreleased)
+
+**Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
+sliver thinner than Clipper2's grid (1/256 px), Clipper2 rounds the points where its edges
+cross, and the sliver can come out crossing itself, which isn't valid. Such a ring is now
+split where it crosses and united again on its own, keeping what it encloses the way it turns.
+
+**Validity is quick on large shapes** (#82). Checking a ring took time growing with the square
+of its points: a 50,000-point circle took about 6 s, a square with 8,400 points to a side about
+10 s, and a 50,000-point outline with 2,000 holes about 2.5 s. They now take about 25, 15 and
+50 ms.
+
 ## 0.1.5 (2026-12-25)
 
 **The schema is `schema/wsiannotations-1.0.schema.json`**, with `$id`

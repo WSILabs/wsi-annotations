@@ -158,19 +158,8 @@ std::vector<Point> allVertices(const Shape& s) {
 
 struct RingSeg {
     P a, b;
-    int64_t x0, x1;
     size_t ring, index;
 };
-
-// Calls f for segment pairs whose x-ranges overlap; stops when f returns true.
-template <typename F>
-bool anyPair(std::vector<RingSeg>& segs, F f) {
-    std::sort(segs.begin(), segs.end(), [](const RingSeg& a, const RingSeg& b) { return a.x0 < b.x0; });
-    for (size_t i = 0; i < segs.size(); ++i)
-        for (size_t j = i + 1; j < segs.size() && segs[j].x0 <= segs[i].x1; ++j)
-            if (f(segs[i], segs[j])) return true;
-    return false;
-}
 
 // Winding test of one ring: 0 outside, 1 on it, 2 inside.
 int inRing(const P& p, const C::Path64& ring) {
@@ -380,9 +369,9 @@ Validity validity(const MultiPolygon& areas) {
         std::vector<C::Path64> rings;
         for (const Ring& r : poly) {
             C::Path64 path = ringPath(r);
-            C::Path64 distinct;
-            for (const P& p : path)
-                if (std::find(distinct.begin(), distinct.end(), p) == distinct.end()) distinct.push_back(p);
+            C::Path64 distinct;  // the first 3 different points, if there are 3
+            for (size_t i = 0; i < path.size() && distinct.size() < 3; ++i)
+                if (std::find(distinct.begin(), distinct.end(), path[i]) == distinct.end()) distinct.push_back(path[i]);
             if (path.size() < 3 || distinct.size() < 3) return invalid("Too few points", path.empty() ? P{} : path.front());
             rings.push_back(std::move(path));
         }
@@ -399,11 +388,13 @@ Validity validity(const MultiPolygon& areas) {
             for (size_t i = 0; i < ring.size(); ++i) {
                 const P& a = ring[i];
                 const P& b = ring[(i + 1) % ring.size()];
-                segs.push_back({a, b, std::min(a.x, b.x), std::max(a.x, b.x), r, i});
+                segs.push_back({a, b, r, i});
             }
         }
     std::optional<Validity> found;
-    anyPair(segs, [&](const RingSeg& s, const RingSeg& t) {
+    // Segments that meet share a cell of the grid (edgeCells); pairs sharing several are
+    // tested in each.
+    const auto test = [&](const RingSeg& s, const RingSeg& t) {
         if (s.ring == t.ring) {
             const size_t n = ringSize[s.ring];
             const bool adjacent = (s.index + 1) % n == t.index || (t.index + 1) % n == s.index;
@@ -417,22 +408,55 @@ Validity validity(const MultiPolygon& areas) {
             found = invalid("Self-intersection", s.a);
         }
         return found.has_value();
-    });
+    };
+    if (segs.size() >= (size_t(1) << 32)) throw std::length_error("too many points to check");
+    edgeCells(
+        segs.size(), [&](size_t i) { return std::pair<const P&, const P&>(segs[i].a, segs[i].b); },
+        [&](const std::vector<uint32_t>& edges, const auto&) {
+            for (size_t x = 0; x < edges.size() && !found; ++x)
+                for (size_t y = x + 1; y < edges.size() && !found; ++y) test(segs[edges[x]], segs[edges[y]]);
+        });
     if (found) return *found;
-    // Holes inside their shell and not inside each other; shells not inside other parts.
+    // Holes inside their shell and not inside each other; shells not inside other parts. A ring
+    // inside another lies in its bounding box, so only those are tested; shells, which may be
+    // long, are tested through a RingLocator.
+    struct Box {
+        int64_t x0, y0, x1, y1;
+        bool holds(const Box& o) const { return x0 <= o.x0 && y0 <= o.y0 && o.x1 <= x1 && o.y1 <= y1; }
+    };
+    const auto boxOf = [](const C::Path64& r) {
+        Box b{r[0].x, r[0].y, r[0].x, r[0].y};
+        for (const P& p : r) b = {std::min(b.x0, p.x), std::min(b.y0, p.y), std::max(b.x1, p.x), std::max(b.y1, p.y)};
+        return b;
+    };
+    std::vector<Box> shellBox;
+    std::vector<RingLocator> shells;
+    shells.reserve(polys.size());
+    for (const auto& rings : polys) {
+        shellBox.push_back(boxOf(rings[0]));
+        shells.emplace_back(rings[0]);
+    }
+    // A vertex of `inner` that isn't on the shell `s`, or its first vertex.
+    const auto offShell = [&](const C::Path64& inner, size_t s) {
+        for (const P& p : inner)
+            if (shells[s].side(p) != 1) return p;
+        return inner.front();
+    };
     for (size_t pi = 0; pi < polys.size(); ++pi) {
         const auto& rings = polys[pi];
+        std::vector<Box> holeBox;
+        for (size_t h = 1; h < rings.size(); ++h) holeBox.push_back(boxOf(rings[h]));
         for (size_t h = 1; h < rings.size(); ++h) {
-            const P p = offBoundaryVertex(rings[h], rings[0]);
-            if (inRing(p, rings[0]) == 0) return invalid("Hole lies outside shell", p);
+            const P p = offShell(rings[h], pi);
+            if (shells[pi].side(p) == 0) return invalid("Hole lies outside shell", p);
             for (size_t g = 1; g < rings.size(); ++g)
-                if (g != h && inRing(offBoundaryVertex(rings[h], rings[g]), rings[g]) == 2)
+                if (g != h && holeBox[g - 1].holds(holeBox[h - 1]) && inRing(offBoundaryVertex(rings[h], rings[g]), rings[g]) == 2)
                     return invalid("Nested holes", rings[h].front());
         }
         for (size_t qi = 0; qi < polys.size(); ++qi) {
-            if (qi == pi) continue;
-            const P p = offBoundaryVertex(rings[0], polys[qi][0]);
-            if (inRing(p, polys[qi][0]) != 2) continue;
+            if (qi == pi || !shellBox[qi].holds(shellBox[pi])) continue;
+            const P p = offShell(rings[0], qi);
+            if (shells[qi].side(p) != 2) continue;
             bool inHole = false;
             for (size_t h = 1; h < polys[qi].size() && !inHole; ++h) inHole = inRing(p, polys[qi][h]) != 0;
             if (!inHole) return invalid("Nested shells", p);

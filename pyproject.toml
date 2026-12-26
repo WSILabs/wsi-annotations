@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "wsiannotations"
-version = "0.1.5"
+version = "0.1.6"
 description = "Whole-slide image annotations in one model: canonical JSON, vendor formats and geometry (libwsiannotations)"
 readme = "README.md"
 requires-python = ">=3.9"

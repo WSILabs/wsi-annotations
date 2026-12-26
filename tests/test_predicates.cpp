@@ -367,6 +367,35 @@ TEST_CASE("validity, with reasons") {
     CHECK(makeValid(overlapping).size() == 1);
 }
 
+TEST_CASE("validity: large rings, with long straight runs (issue 82)") {
+    // A square 1,000 px wide with 50,000 points along each side: every point of a side lies on
+    // one line, and the check stays quick.
+    const int per = 50000;
+    Ring square;
+    const std::vector<Point> corners{{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
+    for (size_t c = 0; c < corners.size(); ++c) {
+        const Point& a = corners[c];
+        const Point& b = corners[(c + 1) % corners.size()];
+        for (int k = 0; k < per; ++k) square.push_back({a.x + (b.x - a.x) * k / per, a.y + (b.y - a.y) * k / per});
+    }
+    square.push_back(square.front());
+    CHECK(validity({{square}}).valid);
+    // A point of the right side pulled across the left one.
+    Ring crossed = square;
+    crossed[size_t(per + per / 2)] = {-10, 500};
+    CHECK(validity({{crossed}}).reason == "Ring self-intersection");
+    // A point of the top folded back over its neighbor: a spike along the side.
+    Ring spike = square;
+    spike[size_t(2 * per + 10)] = spike[size_t(2 * per + 8)];
+    CHECK(validity({{spike}}).reason == "Ring self-intersection");
+    // A large circle.
+    const double kPi = std::acos(-1.0);
+    Ring circle;
+    for (int k = 0; k < 200000; ++k) circle.push_back({5000 + 4000 * std::cos(k * 2 * kPi / 200000), 5000 + 4000 * std::sin(k * 2 * kPi / 200000)});
+    circle.push_back(circle.front());
+    CHECK(validity({{circle}}).valid);
+}
+
 TEST_CASE("affine transforms") {
     const Shape sq = area(0, 0, 10, 10);
     Shape moved = affineTransform(sq, Affine{1, 0, 0, 1, 5, -2});
