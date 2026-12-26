@@ -164,52 +164,36 @@ void radixSort(std::vector<T>* items, uint64_t top, const F& cellOf) {
     }
 }
 
-// Clipper2 may return a ring that touches itself at a vertex (where a hole meets its outline,
-// or two parts meet at a point). OGC calls that invalid, so such rings are split there into
-// simple loops: loops turning the way the ring does keep its role, the others take the
-// opposite one (an outline's inward loop is a hole, a hole's outward loop an island), and
-// holes go to the outline that holds them.
-// A vertex lying on another edge of the same ring (not at its ends) is inserted into that
-// edge, so the touch becomes a repeated vertex that simpleLoops splits at.
+inline bool properlyCross(const P& a, const P& b, const P& c, const P& d) {
+    return orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0;
+}
+
+// Edges 0..n-1 (ends(i) gives edge i's two ends) in a grid of square cells about as wide as
+// the edges are long on average, each edge in the cells it passes through, so an edge meets
+// only the edges near it. Rings are curves, so they pass through few of the cells in their
+// bounding box: only those are kept, as (cell, edge) items sorted by cell (a radix sort) and
+// read in order, so memory is read in order too.
 //
-// The edges go into a grid of square cells about as wide as the ring's edges are long on
-// average, each edge into the cells it passes through, so a vertex is tested against the
-// edges near it. A ring is a curve, so it passes through few of the cells in its bounding box:
-// only those are kept, as (cell, edge) items sorted by cell (a radix sort) and read in order,
-// so memory is read in order too. Rings of up to 16 points are checked vertex by edge.
-//
-// *repeats, when given, says whether the result has a repeated vertex (equal points fall in
-// the same cell, so they're found on the way); without one it's its own only simple loop.
-inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr) {
-    const size_t n = ring.size();
-    if (repeats) *repeats = true;  // unless found otherwise
-    if (n < 3) return ring;
-    if (n <= 16) {  // small: each vertex against each edge, with nothing to set up
-        bool touched = false;
-        for (size_t v = 0; v < n && !touched; ++v)
-            for (size_t i = 0; i < n && !touched; ++i) {
-                const size_t j = i + 1 == n ? 0 : i + 1;
-                if (v == i || v == j) continue;
-                touched = ring[v] == ring[i] || onSegment(ring[v], ring[i], ring[j]);
-            }
-        if (!touched) {
-            if (repeats) *repeats = false;
-            return ring;
-        }  // else as any ring, below
-    }
-    int64_t x0 = ring[0].x, x1 = x0, y0 = ring[0].y, y1 = y0;
+// visit(edges, inCell) is called for each cell an edge passes through, in order, with those
+// edges (ascending) and inCell(p), whether point p lies in that cell: two edges that meet
+// share a cell, and a point is in one cell only. n must be below 2^32.
+template <typename Ends, typename Visit>
+void edgeCells(size_t n, const Ends& ends, const Visit& visit) {
+    if (n == 0) return;
+    int64_t x0 = ends(0).first.x, x1 = x0, y0 = ends(0).first.y, y1 = y0;
     double travel = 0;  // the edges' lengths along their longer axis
     for (size_t i = 0; i < n; ++i) {
-        const P& p = ring[i];
-        const P& q = ring[(i + 1 == n ? 0 : i + 1)];
-        x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
-        y0 = std::min(y0, p.y), y1 = std::max(y1, p.y);
-        travel += std::max(std::fabs(double(q.x - p.x)), std::fabs(double(q.y - p.y)));
+        const auto e = ends(i);
+        for (const P& p : {e.first, e.second}) {
+            x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
+            y0 = std::min(y0, p.y), y1 = std::max(y1, p.y);
+        }
+        travel += std::max(std::fabs(double(e.second.x - e.first.x)), std::fabs(double(e.second.y - e.first.y)));
     }
     // Cells of at least travel / n, a power of 2 so a coordinate's cell is a shift, and large
     // enough that cell numbers fit 32 bits. A closed ring travels at least twice its width and
-    // its height, so there are at most n / 2 + 1 columns and rows: up to about 130,000 points
-    // the first size fits, and a larger ring gets larger cells, a few more edges in each.
+    // its height, so there are at most n / 2 + 1 columns and rows: up to about 130,000 edges
+    // the first size fits, and more edges get larger cells, a few more edges in each.
     int shift = 0;
     while (shift < 62 && double(int64_t(1) << shift) < travel / double(n)) ++shift;
     const auto cellsUpTo = [&](int sh) {  // above every cell number
@@ -218,11 +202,13 @@ inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr) {
     while (cellsUpTo(shift) > (uint64_t(1) << 32)) ++shift;
     const int64_t cs = int64_t(1) << shift;
     const uint64_t rows = uint64_t((y1 - y0) >> shift) + 1;
+    const auto key = [&](int64_t col, int64_t row) { return uint64_t(col) * rows + uint64_t(row); };
 
     // Calls f(column, row) with each cell edge i may pass through.
     const auto cellsOf = [&](size_t i, const auto& f) {
-        const P& a = ring[i];
-        const P& b = ring[(i + 1 == n ? 0 : i + 1)];
+        const auto e = ends(i);
+        const P& a = e.first;
+        const P& b = e.second;
         const int64_t ex0 = std::min(a.x, b.x), ex1 = std::max(a.x, b.x), ey0 = std::min(a.y, b.y), ey1 = std::max(a.y, b.y);
         const int64_t c0 = (ex0 - x0) >> shift, c1 = (ex1 - x0) >> shift, r0 = (ey0 - y0) >> shift, r1 = (ey1 - y0) >> shift;
         if (c0 == c1 || r0 == r1) {  // one column or one row: its bounding box is its cells
@@ -242,44 +228,98 @@ inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr) {
             for (int64_t r = (lo - y0) >> shift, re = (hi - y0) >> shift; r <= re; ++r) f(c, r);
         }
     };
-    // Each edge in the cells it passes through, as items sorted by cell (a radix sort) and
-    // read in order: the cell in the high 32 bits, the edge in the low 32 (a ring of 2^32
-    // points would take 64 GB). Every vertex is in a cell of the edge it starts, so it's
-    // tested in that cell against the edges there.
-    const auto key = [&](int64_t col, int64_t row) { return uint64_t(col) * rows + uint64_t(row); };
-    const auto vertexCell = [&](size_t v) { return key((ring[v].x - x0) >> shift, (ring[v].y - y0) >> shift); };
-    std::vector<std::pair<size_t, P>> extra;  // (edge, a vertex to insert into it)
-    bool repeated = false;
+    // The cell in the high 32 bits, the edge in the low 32.
+    std::vector<uint64_t> items;
+    items.reserve(2 * n);
+    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](int64_t col, int64_t row) { items.push_back(key(col, row) << 32 | i); });
+    radixSort(&items, cellsUpTo(shift), [](uint64_t it) { return it >> 32; });
     std::vector<uint32_t> edges;  // the edges in the cell being read
-    // Reads the cell numbered `cell`, whose items are edge(k) for k in [g, e).
-    const auto readCell = [&](uint64_t cell, size_t g, size_t e, const auto& edge) {
+    for (size_t g = 0; g < items.size();) {
+        const uint64_t cell = items[g] >> 32;
         edges.clear();
-        for (size_t k = g; k < e; ++k) edges.push_back(edge(k));
+        size_t e = g;
+        for (; e < items.size() && (items[e] >> 32) == cell; ++e) edges.push_back(uint32_t(items[e]));
+        visit(edges, [&](const P& p) { return key((p.x - x0) >> shift, (p.y - y0) >> shift) == cell; });
+        g = e;
+    }
+}
+
+// Clipper2 may return a ring that touches itself at a vertex (where a hole meets its outline,
+// or two parts meet at a point). OGC calls that invalid, so such rings are split there into
+// simple loops: loops turning the way the ring does keep its role, the others take the
+// opposite one (an outline's inward loop is a hole, a hole's outward loop an island), and
+// holes go to the outline that holds them.
+// A vertex lying on another edge of the same ring (not at its ends) is inserted into that
+// edge, so the touch becomes a repeated vertex that simpleLoops splits at.
+//
+// The edges go into a grid of cells (edgeCells), so a vertex is tested against the edges
+// near it. Rings of up to 16 points are checked vertex by edge.
+//
+// *repeats, when given, says whether the result has a repeated vertex (equal points fall in
+// the same cell, so they're found on the way); without one it's its own only simple loop.
+// *crosses, when given, says whether two edges of the ring cross (each passing from one side
+// of the other to the other side): Clipper2 rounds the points where edges cross to its grid,
+// which can leave a thin sliver crossing itself. Where they cross, the nearest grid point is
+// then inserted into both edges too.
+inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr, bool* crosses = nullptr) {
+    const size_t n = ring.size();
+    if (repeats) *repeats = true;  // unless found otherwise
+    if (crosses) *crosses = false;
+    if (n < 3) return ring;
+    const auto next = [n](size_t i) { return i + 1 == n ? 0 : i + 1; };
+    std::vector<std::pair<size_t, P>> extra;  // (edge, a vertex to insert into it)
+    // Whether two edges that aren't neighbors cross; if so, where goes into both.
+    const auto crossing = [&](size_t i, size_t k) {
+        if (k == i || next(i) == k || next(k) == i) return false;
+        const P &a = ring[i], &b = ring[next(i)], &c = ring[k], &d = ring[next(k)];
+        if (!properlyCross(a, b, c, d)) return false;
+        const double ex = double(b.x - a.x), ey = double(b.y - a.y), fx = double(d.x - c.x), fy = double(d.y - c.y);
+        const double t = (double(c.x - a.x) * fy - double(c.y - a.y) * fx) / (ex * fy - ey * fx);
+        const P at{a.x + static_cast<int64_t>(std::llround(t * ex)), a.y + static_cast<int64_t>(std::llround(t * ey))};
+        extra.emplace_back(i, at);
+        extra.emplace_back(k, at);
+        return true;
+    };
+    if (n <= 16) {  // small: each vertex against each edge, with nothing to set up
+        bool touched = false;
+        for (size_t v = 0; v < n && !touched; ++v)
+            for (size_t i = 0; i < n && !touched; ++i) {
+                const size_t j = next(i);
+                if (v == i || v == j) continue;
+                touched = ring[v] == ring[i] || onSegment(ring[v], ring[i], ring[j]);
+            }
+        if (crosses)
+            for (size_t i = 0; i < n; ++i)
+                for (size_t k = i + 2; k < n; ++k) *crosses |= crossing(i, k);
+        if (!touched && extra.empty()) {
+            if (repeats) *repeats = false;
+            return ring;
+        }  // else as any ring, below
+    }
+    if (n <= 16) extra.clear();  // the crossings are found again below
+    bool repeated = false;
+    // Every vertex is in a cell of the edge it starts, so it's tested in that cell against the
+    // edges there.
+    const auto visit = [&](const std::vector<uint32_t>& edges, const auto& inCell) {
         for (const uint32_t v : edges) {
-            if (vertexCell(v) != cell) continue;
             const P& p = ring[v];
+            if (!inCell(p)) continue;
             for (const uint32_t i : edges) {
-                const size_t j = i + 1 == n ? 0 : i + 1;
                 const P& a = ring[i];
-                const P& b = ring[j];
+                const P& b = ring[next(i)];
                 if (p == a || p == b) {
-                    repeated |= (p == a && i != v) || (p == b && j != v);
+                    repeated |= (p == a && i != v) || (p == b && next(i) != v);
                     continue;
                 }
                 if (onSegment(p, a, b)) extra.emplace_back(i, p);
             }
         }
+        // A pair of edges in several cells is found in each; the repeats go below.
+        if (crosses)
+            for (size_t x = 0; x < edges.size(); ++x)
+                for (size_t y = x + 1; y < edges.size(); ++y) *crosses |= crossing(edges[x], edges[y]);
     };
-    std::vector<uint64_t> items;
-    items.reserve(2 * n);
-    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](int64_t col, int64_t row) { items.push_back(key(col, row) << 32 | i); });
-    radixSort(&items, cellsUpTo(shift), [](uint64_t it) { return it >> 32; });
-    for (size_t g = 0; g < items.size();) {
-        size_t e = g;
-        while (e < items.size() && (items[e] >> 32) == (items[g] >> 32)) ++e;
-        readCell(items[g] >> 32, g, e, [&](size_t k) { return uint32_t(items[k]); });
-        g = e;
-    }
+    edgeCells(n, [&](size_t i) { return std::pair<const P&, const P&>(ring[i], ring[next(i)]); }, visit);
     if (repeats) *repeats = repeated || !extra.empty();  // an inserted vertex repeats one
     if (extra.empty()) return ring;
     // By edge, and along each edge from its start.
@@ -300,9 +340,9 @@ inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr) {
     return out;
 }
 
-inline std::vector<C::Path64> simpleLoops(const C::Path64& input) {
+inline std::vector<C::Path64> simpleLoops(const C::Path64& input, bool* crosses = nullptr) {
     bool repeats = true;
-    const C::Path64 ring = noded(input, &repeats);
+    const C::Path64 ring = noded(input, &repeats, crosses);
     const size_t n = ring.size();
     if (!repeats) return {ring};  // n >= 3
     constexpr size_t kNone = static_cast<size_t>(-1);
@@ -400,6 +440,29 @@ private:
     std::vector<size_t> start_, items_;  // band -> its range in items_, which holds edge numbers
 };
 
+// A ring's simple loops (simpleLoops), each turning the way the ring does or the other way.
+//
+// A ring crossing itself (a thin sliver whose crossings Clipper2 rounded to its grid) is first
+// united on its own with the fill rule of its turn, Positive or Negative: what's inside it once,
+// the way it turns, is kept as its own, and a lobe turning the other way, which only adds to
+// the fill around it, goes. Clipper2 doesn't split edges this close to parallel where they
+// cross, so the crossings go in as vertices first (noded). That rounds them to the grid too,
+// which can leave a new crossing, so this is tried a few times.
+inline std::vector<C::Path64> untangledLoops(const C::Path64& ring, int tries = 3) {
+    bool crosses = false;
+    std::vector<C::Path64> loops = simpleLoops(ring, tries > 0 ? &crosses : nullptr);
+    if (!crosses) return loops;
+    const bool positive = C::Area(ring) > 0;
+    C::Paths64 parts = C::Union(C::Paths64{noded(ring, nullptr, &crosses)}, positive ? C::FillRule::Positive : C::FillRule::Negative);
+    loops.clear();
+    for (C::Path64& part : parts) {
+        // Clipper2 gives outlines turning positively: turn them back the ring's way.
+        if (!positive) std::reverse(part.begin(), part.end());
+        for (C::Path64& loop : untangledLoops(part, tries - 1)) loops.push_back(std::move(loop));
+    }
+    return loops;
+}
+
 // The rings of a Clipper2 tree, split into simple loops (simpleLoops), as outlines and holes.
 //
 // A ring's role is where the fill changes across it, by NonZero winding over the tree (each
@@ -428,7 +491,7 @@ inline void collectSimple(const C::PolyPath64& node, int parentWinding, size_t p
             collectSimple(*child, winding, filled ? parentOuter : Collected::kNone, out);
             continue;
         }
-        std::vector<C::Path64> loops = simpleLoops(ring);
+        std::vector<C::Path64> loops = untangledLoops(ring);
         const bool whole = loops.size() == 1;
         size_t inner = Collected::kNone;  // the outer holding the region inside this ring
         for (auto& loop : loops) {

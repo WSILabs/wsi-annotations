@@ -1,6 +1,6 @@
 {
   "name": "@wsilabs/wsiannotations-geometry",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "The wsiannotations geometry (Clipper2) in the browser, as WebAssembly",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
