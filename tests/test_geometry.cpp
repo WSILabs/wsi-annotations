@@ -124,6 +124,28 @@ TEST_CASE("unite: a ring with a vertex on its own edge is split there") {
     CHECK(validity(r).valid);
 }
 
+TEST_CASE("unite: a large ring touching itself is split there, on an edge or at a vertex") {
+    // The notched square, 1,000 px wide, with points along its edges: few (checked vertex by
+    // edge) and thousands (in cells). With 7 segments a side the touch at (500, 0) is on an
+    // edge of the bottom; with 8 it's one of its points.
+    const std::vector<Point> corners{{0, 0}, {1000, 0}, {1000, 1000}, {600, 1000}, {500, 0}, {400, 1000}, {0, 1000}};
+    for (int per : {1, 7, 8, 700, 800}) {
+        Ring ring;
+        for (size_t c = 0; c < corners.size(); ++c) {
+            const Point& a = corners[c];
+            const Point& b = corners[(c + 1) % corners.size()];
+            for (int k = 0; k < per; ++k) ring.push_back({a.x + (b.x - a.x) * k / per, a.y + (b.y - a.y) * k / per});
+        }
+        ring.push_back(ring.front());
+        CAPTURE(per);
+        const MultiPolygon r = unite({{{ring}}});
+        CHECK(r.size() == 2);
+        CHECK(holes(r) == 0);
+        CHECK(area(r) == doctest::Approx(900000));
+        if (per <= 8) CHECK(validity(r).valid);  // slow on long rings of collinear points
+    }
+}
+
 TEST_CASE("unite: results are closed rings; open input is fine") {
     Ring open{{0, 0}, {10, 0}, {10, 10}, {0, 10}};
     MultiPolygon r = unite({{{open}}});
