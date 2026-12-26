@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.5 (unreleased)
+## 0.1.5 (2026-12-25)
 
 **The schema is `schema/wsiannotations-1.0.schema.json`**, with `$id`
 `https://raw.githubusercontent.com/WSILabs/wsiannotations/master/schema/wsiannotations-1.0.schema.json`
@@ -18,9 +18,9 @@ Clipper2's result tree puts at a hole's level while it turns the way outlines do
 role is now decided by winding, so such a sliver is no hole.
 
 **Geometry: faster on large rings** (#79). On a shape with a 50,000-point outline and 2,000
-holes, turning Clipper2's result into polygons took about 68 ms and now takes about 22.
-Unite, difference and offset of that shape take about 60, 60 and 170 ms, down from 100, 105
-and 240. The results are the same.
+holes, unite and difference take about 48 ms, down from 100 and 105, and offset about 150,
+down from 240. Most of the time went to finding where rings touch themselves, which is now
+done by sorting edges into cells. The results are the same.
 
 ## 0.1.4 (2026-12-24)
 
