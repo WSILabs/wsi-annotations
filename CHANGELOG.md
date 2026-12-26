@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.6 (unreleased)
+## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
 sliver thinner than Clipper2's grid (1/256 px), Clipper2 rounds the points where its edges

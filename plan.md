@@ -487,7 +487,7 @@ tick them off here.
       assignment (a draft exists) and a check of employment or institutional agreements
       for IP clauses.
 - [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
-- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23, 0.1.2, 2026-12-24, the first with the Go module, 0.1.3, the same day, as wsiannotations, 0.1.4, with groups as classes, and 0.1.5, 2026-12-25, with the geometry fixes), published as a GitHub release
+- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23, 0.1.2, 2026-12-24, the first with the Go module, 0.1.3, the same day, as wsiannotations, 0.1.4, with groups as classes, 0.1.5, 2026-12-25, with the geometry fixes, and 0.1.6, 2026-12-26, with valid slivers and quick validity), published as a GitHub release
       only, not on PyPI (PyPI can be added at a later release; a PyPI version can't be
       re-uploaded). A version tag makes `wheels.yml` build every wheel and the sdist and
       publish them with the version's `CHANGELOG.md` section as notes; it refuses a tag that
