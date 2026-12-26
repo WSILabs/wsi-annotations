@@ -113,6 +113,17 @@ TEST_CASE("unite: thousands of holes in a large outline stay fast") {
     CHECK(seconds < 15);
 }
 
+TEST_CASE("unite: a ring with a vertex on its own edge is split there") {
+    // A notch from the top edge down to (5, 0), on the bottom edge: two pieces touching at a
+    // point, which OGC calls two polygons, not one ring touching itself.
+    const Ring notched{{0, 0}, {10, 0}, {10, 10}, {6, 10}, {5, 0}, {4, 10}, {0, 10}, {0, 0}};
+    const MultiPolygon r = unite({{{notched}}});
+    CHECK(r.size() == 2);
+    CHECK(holes(r) == 0);
+    CHECK(area(r) == 90);
+    CHECK(validity(r).valid);
+}
+
 TEST_CASE("unite: results are closed rings; open input is fine") {
     Ring open{{0, 0}, {10, 0}, {10, 10}, {0, 10}};
     MultiPolygon r = unite({{{open}}});
@@ -185,6 +196,25 @@ TEST_CASE("buffer a line: round, flat or square ends") {
     CHECK(area(buffer(l, 1, o)) == 24);
     CHECK(buffer(l, 0, o).empty());
     CHECK(buffer(Line{{0, 0}}, 1, o).empty());
+}
+
+TEST_CASE("buffer: slivers Clipper2's offset puts at a hole's level stay filled (issue 78)") {
+    // A band's outline, overlapping itself, buffered again: Clipper2's tree has tiny rings at
+    // a hole's level that turn the way outlines do. Clipper2 fills them (NonZero winding 2),
+    // so they aren't holes; they were, turning the way their outline does. Every hole turns
+    // the other way.
+    Line stroke;
+    for (int i = 0; i <= 200; ++i) stroke.push_back({1000 + i * 7.3, 2000 + 120 * std::sin(i * 0.11) + 0.37 * i});
+    const Line outline = buffer(stroke, 20)[0][0];
+    for (Join join : {Join::Round, Join::Miter, Join::Square}) {
+        BufferOptions o;
+        o.join = join;
+        const MultiPolygon r = buffer(outline, 20, o);
+        size_t backwards = 0;
+        for (const Polygon& p : r)
+            for (size_t k = 1; k < p.size(); ++k) backwards += (ringArea(p[k]) > 0) == (ringArea(p[0]) > 0);
+        CHECK(backwards == 0);
+    }
 }
 
 // ---- simplify and split ----

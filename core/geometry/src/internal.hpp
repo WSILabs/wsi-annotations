@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "clipper2/clipper.h"
@@ -153,26 +154,41 @@ inline void collect(const C::PolyPath64& node, const Frame& f, MultiPolygon* out
 // A vertex lying on another edge of the same ring (not at its ends) is inserted into that
 // edge, so the touch becomes a repeated vertex that simpleLoops splits at.
 //
-// The edges go into a uniform grid of about one cell per vertex, each edge into the cells it
-// passes through, so a vertex is tested against the edges near it and not against them all.
-inline C::Path64 noded(const C::Path64& ring) {
+// The edges go into a grid of square cells about as wide as the ring's edges are long on
+// average, each edge into the cells it passes through, so a vertex is tested against the
+// edges near it. A ring is a curve, so it passes through few of the cells in its bounding box:
+// only those are kept, in a hash table.
+//
+// *repeats, when given, says whether the result has a repeated vertex (equal points fall in
+// the same cell, so they're found on the way); without one it's its own only simple loop.
+inline C::Path64 noded(const C::Path64& ring, bool* repeats = nullptr) {
     const size_t n = ring.size();
+    if (repeats) *repeats = true;  // unless found otherwise
     if (n < 3) return ring;
     int64_t x0 = ring[0].x, x1 = x0, y0 = ring[0].y, y1 = y0;
-    for (const P& p : ring) {
+    double travel = 0;  // the edges' lengths along their longer axis
+    for (size_t i = 0; i < n; ++i) {
+        const P& p = ring[i];
+        const P& q = ring[(i + 1) % n];
         x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
         y0 = std::min(y0, p.y), y1 = std::max(y1, p.y);
+        travel += std::max(std::fabs(double(q.x - p.x)), std::fabs(double(q.y - p.y)));
     }
-    const int64_t g = std::max<int64_t>(1, std::llround(std::ceil(std::sqrt(double(n)))));
-    const int64_t cw = (x1 - x0) / g + 1, ch = (y1 - y0) / g + 1;  // every column and row index is below g
-    const auto cell = [&](int64_t col, int64_t row) { return size_t(col * g + row); };
+    // Cells of at least travel / n, a power of 2 so a coordinate's cell is a shift. A closed
+    // ring travels at least twice its width and its height, so there are at most n / 2 + 1
+    // columns and rows: a cell's number fits 64 bits.
+    int shift = 0;
+    while (shift < 62 && double(int64_t(1) << shift) < travel / double(n)) ++shift;
+    const int64_t cs = int64_t(1) << shift;
+    const uint64_t rows = uint64_t((y1 - y0) >> shift) + 1;
+    const auto cell = [&](int64_t col, int64_t row) { return uint64_t(col) * rows + uint64_t(row); };
 
     // Calls f with each cell edge i may pass through.
     const auto cellsOf = [&](size_t i, const auto& f) {
         const P& a = ring[i];
         const P& b = ring[(i + 1) % n];
         const int64_t ex0 = std::min(a.x, b.x), ex1 = std::max(a.x, b.x), ey0 = std::min(a.y, b.y), ey1 = std::max(a.y, b.y);
-        const int64_t c0 = (ex0 - x0) / cw, c1 = (ex1 - x0) / cw, r0 = (ey0 - y0) / ch, r1 = (ey1 - y0) / ch;
+        const int64_t c0 = (ex0 - x0) >> shift, c1 = (ex1 - x0) >> shift, r0 = (ey0 - y0) >> shift, r1 = (ey1 - y0) >> shift;
         if (c0 == c1 || r0 == r1) {  // one column or one row: its bounding box is its cells
             for (int64_t c = c0; c <= c1; ++c)
                 for (int64_t r = r0; r <= r1; ++r) f(cell(c, r));
@@ -183,52 +199,79 @@ inline C::Path64 noded(const C::Path64& ring) {
         const double dx = double(b.x - a.x), dy = double(b.y - a.y);
         const double margin = std::fabs(dy) * 0x1p-48 + 1;
         for (int64_t c = c0; c <= c1; ++c) {
-            const int64_t xl = std::max(ex0, x0 + c * cw), xr = std::min(ex1, x0 + c * cw + (cw - 1));
+            const int64_t xl = std::max(ex0, x0 + c * cs), xr = std::min(ex1, x0 + c * cs + (cs - 1));
             const double ya = dy * (double(xl - a.x) / dx), yb = dy * (double(xr - a.x) / dx);
             const int64_t lo = std::max(ey0, a.y + static_cast<int64_t>(std::floor(std::min(ya, yb) - margin)));
             const int64_t hi = std::min(ey1, a.y + static_cast<int64_t>(std::ceil(std::max(ya, yb) + margin)));
-            for (int64_t r = (lo - y0) / ch, re = (hi - y0) / ch; r <= re; ++r) f(cell(c, r));
+            for (int64_t r = (lo - y0) >> shift, re = (hi - y0) >> shift; r <= re; ++r) f(cell(c, r));
         }
     };
-    std::vector<size_t> start(size_t(g * g) + 1, 0);  // cell -> its range in `items`
-    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](size_t c) { ++start[c + 1]; });
-    for (size_t c = 1; c < start.size(); ++c) start[c] += start[c - 1];
-    std::vector<size_t> items(start.back()), fill(start.begin(), start.end() - 1);
-    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](size_t c) { items[fill[c]++] = i; });
+    // The cells in an open-addressing table, each heading a list of its edges.
+    size_t entries = 0;
+    for (size_t i = 0; i < n; ++i) cellsOf(i, [&](uint64_t) { ++entries; });
+    int bits = 4;
+    while ((size_t(1) << bits) < 2 * entries) ++bits;
+    const size_t cap = size_t(1) << bits;
+    constexpr uint64_t kEmpty = ~uint64_t(0);  // no cell has this number: there are fewer than 2^64
+    constexpr size_t kEnd = static_cast<size_t>(-1);
+    std::vector<uint64_t> keys(cap, kEmpty);
+    std::vector<size_t> head(cap, kEnd), next(entries), edgeOf(entries);
+    const auto slot = [&](uint64_t c) {
+        size_t h = size_t((c * 0x9E3779B97F4A7C15ull) >> (64 - bits));
+        while (keys[h] != kEmpty && keys[h] != c) h = (h + 1) & (cap - 1);
+        return h;
+    };
+    size_t used = 0;
+    for (size_t i = 0; i < n; ++i)
+        cellsOf(i, [&](uint64_t c) {
+            const size_t h = slot(c);
+            keys[h] = c;
+            edgeOf[used] = i;
+            next[used] = head[h];
+            head[h] = used++;
+        });
 
-    std::vector<std::vector<P>> extra(n);  // vertices to insert into each edge
-    bool any = false;
-    for (const P& p : ring) {
-        const size_t c = cell((p.x - x0) / cw, (p.y - y0) / ch);
-        for (size_t k = start[c]; k < start[c + 1]; ++k) {
-            const size_t i = items[k];
+    std::vector<std::pair<size_t, P>> extra;  // (edge, a vertex to insert into it)
+    bool repeated = false;
+    for (size_t v = 0; v < n; ++v) {
+        const P& p = ring[v];
+        const size_t h = slot(cell((p.x - x0) >> shift, (p.y - y0) >> shift));
+        for (size_t e = head[h]; e != kEnd; e = next[e]) {
+            const size_t i = edgeOf[e], j = (i + 1) % n;
             const P& a = ring[i];
-            const P& b = ring[(i + 1) % n];
-            if (p == a || p == b || !onSegment(p, a, b)) continue;
-            extra[i].push_back(p);
-            any = true;
+            const P& b = ring[j];
+            if (p == a || p == b) {
+                repeated |= (p == a && i != v) || (p == b && j != v);
+                continue;
+            }
+            if (onSegment(p, a, b)) extra.emplace_back(i, p);
         }
     }
-    if (!any) return ring;
+    if (repeats) *repeats = repeated || !extra.empty();  // an inserted vertex repeats one
+    if (extra.empty()) return ring;
+    // By edge, and along each edge from its start.
+    std::sort(extra.begin(), extra.end(), [&](const std::pair<size_t, P>& u, const std::pair<size_t, P>& w) {
+        if (u.first != w.first) return u.first < w.first;
+        const P& a = ring[u.first];
+        return std::llabs(u.second.x - a.x) + std::llabs(u.second.y - a.y) <
+               std::llabs(w.second.x - a.x) + std::llabs(w.second.y - a.y);
+    });
+    extra.erase(std::unique(extra.begin(), extra.end()), extra.end());
     C::Path64 out;
-    out.reserve(n);
+    out.reserve(n + extra.size());
+    size_t k = 0;
     for (size_t i = 0; i < n; ++i) {
         out.push_back(ring[i]);
-        auto& add = extra[i];
-        if (add.empty()) continue;
-        const P& a = ring[i];
-        std::sort(add.begin(), add.end(), [&](const P& u, const P& w) {
-            return std::llabs(u.x - a.x) + std::llabs(u.y - a.y) < std::llabs(w.x - a.x) + std::llabs(w.y - a.y);
-        });
-        add.erase(std::unique(add.begin(), add.end()), add.end());
-        out.insert(out.end(), add.begin(), add.end());
+        for (; k < extra.size() && extra[k].first == i; ++k) out.push_back(extra[k].second);
     }
     return out;
 }
 
 inline std::vector<C::Path64> simpleLoops(const C::Path64& input) {
-    const C::Path64 ring = noded(input);
+    bool repeats = true;
+    const C::Path64 ring = noded(input, &repeats);
     const size_t n = ring.size();
+    if (!repeats) return {ring};  // n >= 3
     constexpr size_t kNone = static_cast<size_t>(-1);
     // Equal points get equal ids, so "is this point on the stack, and where" is a lookup.
     std::vector<size_t> order(n), id(n);
@@ -324,70 +367,112 @@ private:
     std::vector<size_t> start_, items_;  // band -> its range in items_, which holds edge numbers
 };
 
-inline void collectSimple(const C::PolyPath64& node, std::vector<C::Path64>* outers, std::vector<C::Path64>* holes) {
-    for (const auto& outer : node) {
-        const bool positive = C::Area(outer->Polygon()) > 0;
-        for (auto& loop : simpleLoops(outer->Polygon())) ((C::Area(loop) > 0) == positive ? outers : holes)->push_back(std::move(loop));
-        for (const auto& hole : *outer) {
-            const bool hpos = C::Area(hole->Polygon()) > 0;
-            for (auto& loop : simpleLoops(hole->Polygon())) ((C::Area(loop) > 0) == hpos ? holes : outers)->push_back(std::move(loop));
-            collectSimple(*hole, outers, holes);
+// The rings of a Clipper2 tree, split into simple loops (simpleLoops), as outlines and holes.
+//
+// A ring's role is where the fill changes across it, by NonZero winding over the tree (each
+// ring adds 1 turning the way outlines do, -1 the other way), not its level: an offset can
+// put a ring turning the way outlines do at a hole's level, a sliver inside the filled area.
+// It would punch a hole there, but it changes nothing (2 is filled, as 1 is), so it's
+// dropped, as is any ring the fill doesn't change across (#78).
+//
+// A hole whose outline is a ring of its own (not split) is that outline's; the others, holes
+// of split outlines and the inward loops of split rings, are found by fromTree.
+struct Collected {
+    static constexpr size_t kNone = static_cast<size_t>(-1);
+    std::vector<C::Path64> outers, holes;
+    std::vector<size_t> owner;  // each hole's outer, or kNone to be found
+};
+
+// parentWinding: the winding just inside node's ring (0 for the tree); parentOuter: the outer
+// whose polygon holds the region just inside it, when that's known.
+inline void collectSimple(const C::PolyPath64& node, int parentWinding, size_t parentOuter, Collected* out) {
+    for (const auto& child : node) {
+        const C::Path64& ring = child->Polygon();
+        const double a = C::Area(ring);
+        const int winding = parentWinding + (a > 0 ? 1 : a < 0 ? -1 : 0);
+        const bool was = parentWinding != 0, filled = winding != 0;
+        if (was == filled) {  // not a boundary
+            collectSimple(*child, winding, filled ? parentOuter : Collected::kNone, out);
+            continue;
         }
+        std::vector<C::Path64> loops = simpleLoops(ring);
+        const bool whole = loops.size() == 1;
+        size_t inner = Collected::kNone;  // the outer holding the region inside this ring
+        for (auto& loop : loops) {
+            // Loops turning the way the ring does keep its role; the others take the opposite.
+            const bool asRing = (C::Area(loop) > 0) == (a > 0);
+            if (asRing == filled) {
+                if (whole) inner = out->outers.size();
+                out->outers.push_back(std::move(loop));
+            } else {
+                out->owner.push_back(asRing ? parentOuter : Collected::kNone);
+                out->holes.push_back(std::move(loop));
+            }
+        }
+        collectSimple(*child, winding, inner, out);
     }
 }
 
 inline MultiPolygon fromTree(const C::PolyTree64& tree, const Frame& f = Frame(Units{})) {
-    std::vector<C::Path64> outers, holes;
-    collectSimple(tree, &outers, &holes);
+    Collected c;
+    collectSimple(tree, 0, Collected::kNone, &c);
+    const std::vector<C::Path64>& outers = c.outers;
+    const std::vector<C::Path64>& holes = c.holes;
+    std::vector<size_t>& owner = c.owner;
     MultiPolygon out;
     for (const auto& o : outers) out.push_back({toRing(o, f)});
     if (holes.empty()) return out;
 
-    // Each hole to the smallest outline it lies in (a vertex off that outline's boundary);
-    // of equal ones, the first. Holes are taken left to right by their first vertex, with the
-    // outlines whose extent in x holds that vertex kept at hand: no other can hold the hole.
-    const size_t none = outers.size();
-    std::vector<RingLocator> locators;
-    locators.reserve(outers.size());
-    std::vector<double> areas;
-    areas.reserve(outers.size());
-    for (const auto& o : outers) {
-        locators.emplace_back(o);
-        areas.push_back(std::abs(C::Area(o)));
-    }
-    std::vector<size_t> byX(outers.size()), holeOrder(holes.size());
-    for (size_t i = 0; i < byX.size(); ++i) byX[i] = i;
-    for (size_t i = 0; i < holeOrder.size(); ++i) holeOrder[i] = i;
-    std::sort(byX.begin(), byX.end(), [&](size_t a, size_t b) { return locators[a].minX() < locators[b].minX(); });
-    std::sort(holeOrder.begin(), holeOrder.end(), [&](size_t a, size_t b) { return holes[a][0].x < holes[b][0].x; });
-
-    std::vector<size_t> owner(holes.size(), none), open;
-    size_t next = 0;
-    for (const size_t hi : holeOrder) {
-        const C::Path64& h = holes[hi];
-        const int64_t x = h[0].x;
-        while (next < byX.size() && locators[byX[next]].minX() <= x) open.push_back(byX[next++]);
-        size_t best = none;
-        for (size_t k = 0; k < open.size();) {
-            const size_t i = open[k];
-            if (locators[i].maxX() < x) {  // behind every hole still to come
-                open[k] = open.back();
-                open.pop_back();
-                continue;
-            }
-            ++k;
-            int side = 1;
-            for (const P& p : h) {
-                side = locators[i].side(p);
-                if (side != 1) break;
-            }
-            if (side != 2) continue;
-            if (best == none || areas[i] < areas[best] || (areas[i] == areas[best] && i < best)) best = i;
+    // Each hole still without an outline to the smallest outline it lies in (a vertex off that
+    // outline's boundary); of equal ones, the first. Holes are taken left to right by their
+    // first vertex, with the outlines whose extent in x holds that vertex kept at hand: no
+    // other can hold the hole.
+    std::vector<size_t> holeOrder;
+    for (size_t i = 0; i < holes.size(); ++i)
+        if (owner[i] == Collected::kNone) holeOrder.push_back(i);
+    if (!holeOrder.empty()) {
+        const size_t none = outers.size();
+        std::vector<RingLocator> locators;
+        locators.reserve(outers.size());
+        std::vector<double> areas;
+        areas.reserve(outers.size());
+        for (const auto& o : outers) {
+            locators.emplace_back(o);
+            areas.push_back(std::abs(C::Area(o)));
         }
-        owner[hi] = best;
+        std::vector<size_t> byX(outers.size());
+        for (size_t i = 0; i < byX.size(); ++i) byX[i] = i;
+        std::sort(byX.begin(), byX.end(), [&](size_t a, size_t b) { return locators[a].minX() < locators[b].minX(); });
+        std::sort(holeOrder.begin(), holeOrder.end(), [&](size_t a, size_t b) { return holes[a][0].x < holes[b][0].x; });
+
+        std::vector<size_t> open;
+        size_t next = 0;
+        for (const size_t hi : holeOrder) {
+            const C::Path64& h = holes[hi];
+            const int64_t x = h[0].x;
+            while (next < byX.size() && locators[byX[next]].minX() <= x) open.push_back(byX[next++]);
+            size_t best = none;
+            for (size_t k = 0; k < open.size();) {
+                const size_t i = open[k];
+                if (locators[i].maxX() < x) {  // behind every hole still to come
+                    open[k] = open.back();
+                    open.pop_back();
+                    continue;
+                }
+                ++k;
+                int side = 1;
+                for (const P& p : h) {
+                    side = locators[i].side(p);
+                    if (side != 1) break;
+                }
+                if (side != 2) continue;
+                if (best == none || areas[i] < areas[best] || (areas[i] == areas[best] && i < best)) best = i;
+            }
+            owner[hi] = best == none ? Collected::kNone : best;
+        }
     }
     for (size_t hi = 0; hi < holes.size(); ++hi)
-        if (owner[hi] != none) out[owner[hi]].push_back(toRing(holes[hi], f));
+        if (owner[hi] != Collected::kNone) out[owner[hi]].push_back(toRing(holes[hi], f));
     return out;
 }
 
