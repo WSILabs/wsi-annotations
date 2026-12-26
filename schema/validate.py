@@ -4,7 +4,7 @@
     python schema/validate.py FILE [FILE...]  # just these documents
 
 Errors (the document is invalid):
-  - anything the schema rejects (wsi-annotations-<version>.schema.json, by the file's version);
+  - anything the schema rejects (wsiannotations-<version>.schema.json, by the file's version);
   - duplicate layer ids, feature ids (across all layers) or class names;
   - a ring that isn't closed (its last position must repeat the first).
 
@@ -37,7 +37,7 @@ HINT_TOLERANCE = 1e-6  # relative to the bounding box's larger side
 
 
 def load_schema(version):
-    path = SCHEMA_DIR / f"wsi-annotations-{version}.schema.json"
+    path = SCHEMA_DIR / f"wsiannotations-{version}.schema.json"
     if not path.exists():
         return None
     schema = json.loads(path.read_text(encoding="utf-8"))

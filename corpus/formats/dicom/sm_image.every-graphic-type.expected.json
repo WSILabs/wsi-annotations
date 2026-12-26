@@ -76,7 +76,7 @@
     "StudyInstanceUID": "1.2.826.0.1.3680043.10.1385.3",
     "SeriesInstanceUID": "1.2.826.0.1.3680043.10.1385.4.1",
     "Modality": "ANN",
-    "Manufacturer": "wsi-annotations",
+    "Manufacturer": "wsiannotations",
     "ManufacturerModelName": "make_dicom_samples.py",
     "SeriesNumber": "1",
     "InstanceNumber": "1",

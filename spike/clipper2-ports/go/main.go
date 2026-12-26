@@ -129,7 +129,7 @@ func run(c *testCase) (r result) {
 		}
 	case "offset":
 		co := clipper.NewClipperOffset(float(c.op[4]), float(c.op[5]), false, false)
-		// Closed paths are united first, as wsi-annotations and openscope-qt do.
+		// Closed paths are united first, as wsiannotations and openscope do.
 		subjects := c.subjects
 		if c.op[3] == "polygon" && len(subjects) > 0 {
 			cl := clipper.NewClipper64()
