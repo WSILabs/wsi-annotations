@@ -21,8 +21,9 @@ building needs cgo and a C++17 compiler, and nothing else:
 
 - **Linux:** gcc (or clang).
 - **macOS:** Apple clang (the Xcode command-line tools).
-- **Windows:** MinGW-w64 gcc from msys2 (`mingw-w64-x86_64-toolchain`). MSVC can't build
-  cgo.
+- **Windows:** MinGW-w64 gcc, such as [winlibs](https://winlibs.com/) GCC 15.3 (as wsitools'
+  and wsireader's Windows builds use) or MSYS2 UCRT64's (`mingw-w64-ucrt-x86_64-toolchain`).
+  MSVC can't build cgo.
 
 The first build compiles about twenty C++ files and takes a minute or two; Go caches it.
 
@@ -105,4 +106,4 @@ go test ./go/
 The tests read every corpus sample and compare it with its expected reading, as the C++
 and Python tests do. They also check that the cgo build compiles the same sources as
 `CMakeLists.txt`, at the same version. CI runs them on Linux (gcc), macOS (Apple clang)
-and Windows (MinGW gcc).
+and Windows (winlibs gcc, and MSYS2 UCRT64 gcc).
