@@ -17,7 +17,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Question | Decision |
 |----------|----------|
 | What the library is for | Reading and writing every annotation format through one model. Shape operations are an optional extra. |
-| Partial use | An app may use only the model and I/O and keep its own geometry. openscope keeps its own Clipper2 code for its interactive tools, built against the library's Clipper2. |
+| Partial use | An app may use only the model and I/O and keep its own geometry. openscope used to keep its own Clipper2 code for its interactive tools; since 2026-12-26 it uses the library's geometry, and calls Clipper2 directly only to clip shapes for display (`RectClip`, much faster than a general intersection). |
 | Operations nobody has thought of | Interop rather than plugins: hand geometry to the libraries people already use and take the result back without losing properties, classes or layers. That means `__geo_interface__`/shapely in Python, and WKB and GeoJSON in the C API and Go. |
 | Coordinates | Level-0 pixels, top-left origin, y down. Physical units only where a format demands them, converted with the slide's geometry. |
 | Where formats are implemented | Only in the library. Apps don't grow their own vendor readers (WSILabs/openscope-qt#2 points here). |
@@ -26,6 +26,7 @@ writers and spike land where the library will live. The spike (step 3) is done.
 | Core language | **C++**, over Clipper2 vendored (2.0.1 when decided; 3.0.0 from PolyClipping since #54, after the original repository was archived), behind the C API `libwsiannotations` (decided 2026-11-30, step 3). Geometry is then openscope's by construction, and the languages keep their roles: Go for slide formats and tools, C++ for the desktop app and geometry. Rust was the alternative and would have been the only Rust in WSILabs. |
 | Layers and classes | **Separate concepts, both kept** (2026-12-02). A class is what a feature *is* (tumor, stroma: meaning, ML labels, codes); a layer is how the work is organized and where it came from (who or what drew it, which pass or model run), and is also a display group (visibility, lock, order). The same class appears in many layers and a layer holds many classes. Apps may hide either or both for a simpler experience (openscope, by a setting: one layer, no classes, or neither, turned back on at any time or case by case); hiding is presentation only, so the file keeps both and nothing is lost. |
 | Library repo | This one, `wsiannotations` (`wsi-annotations` until 2026-12-24, like `wsireader` and `wsitools` since), created early (2026-11-29) so the spec, corpus and code share one history. The C library is released as `libwsiannotations`, the way opentile-go releases libopentile. |
+| Versions | **The spec is versioned on its own** (CHANGELOG.md): the library, C API, Python package and browser build share one version, and several library versions read the same spec version (`wsiAnnotations.version`, 1.0). An additive change is a minor spec version (1.1), with its own schema file, and 1.0 files stay valid. |
 
 ## Consumers
 
@@ -33,7 +34,7 @@ Expected in the next few months:
 
 | Consumer | Language | Uses |
 |----------|----------|------|
-| openscope | C++ (`wsiannotations_core`) | I/O and model; keeps its own geometry |
+| openscope | C++ (`wsiannotations_core`) | I/O, model and geometry (`wsiannotations::geometry`) |
 | Slidebox | server side | I/O and occasional operations |
 | Slidebox editing (probable) | browser (WASM) | Geometry only, for interactive editing |
 | Python tooling (e.g. wsi-annotation-tools) | Python | I/O, model, operations, shapely interop |
@@ -385,8 +386,12 @@ writer, once there's output to check and corpus samples to derive it from:
 - [x] openscope switches its file I/O to the library (2026-12-05, WSILabs/openscope-qt#17,
       closing #2): every format the library reads and writes, pinned to `spec-1.0`, with
       the library's Clipper2 in place of its vendored copy; the pin moved to the class-color
-      writers on 2026-12-06 (WSILabs/openscope-qt#20). Later: move its
-      `Operations.cpp`/`Geometry.cpp` onto the library's geometry.
+      writers on 2026-12-06 (WSILabs/openscope-qt#20).
+- [x] openscope's geometry moves onto the library (2026-12-26, WSILabs/openscope#22, on
+      0.1.5; 0.1.6 since WSILabs/openscope#25): its booleans, offset, buffer, simplify and
+      hull, checked against the old code on the corpus and app-like shapes. The work turned
+      up #78 (slivers made into holes) and #79 (slow on shapes with many holes). Display
+      clipping stays on Clipper2's `RectClip`.
 - [x] wsi-viewer reads and writes the canonical document, spec 1.0, without loss
       (2026-12-05, WSILabs/wsi-viewer#9, 0.2.0). Its open issues: no UI for a class's color
       (wsi-viewer#12), and locked layers still take new features (wsi-viewer#10). Its hosts
@@ -497,6 +502,4 @@ tick them off here.
 
 ## Open questions
 
-- Whether the spec's version follows the library's releases or is versioned separately.
-  Separately seems safer: several library versions will read the same spec version.
 - Which real-world sample files we're allowed to commit (see [corpus/](corpus/README.md)).
