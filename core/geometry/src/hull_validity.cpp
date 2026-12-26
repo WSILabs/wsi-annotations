@@ -409,7 +409,7 @@ Validity validity(const MultiPolygon& areas) {
         }
         return found.has_value();
     };
-    if (segs.size() >= (size_t(1) << 32)) throw std::length_error("too many points to check");
+    if (uint64_t(segs.size()) >= (uint64_t(1) << 32)) throw std::length_error("too many points to check");
     edgeCells(
         segs.size(), [&](size_t i) { return std::pair<const P&, const P&>(segs[i].a, segs[i].b); },
         [&](const std::vector<uint32_t>& edges, const auto&) {
